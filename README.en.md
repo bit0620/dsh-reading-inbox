@@ -1,0 +1,202 @@
+# dsh-reading-inbox
+
+> **A reading inbox for DeepSeek Harness.** Clip a web page into clean Markdown, keep the original HTML, tag it, search it, and let the agent use it.
+
+[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
+[![node](https://img.shields.io/badge/node-%3E%3D22.12-339933)](package.json)
+[![dsh](https://img.shields.io/badge/dsh-%3E%3D0.2.0%20%3C0.3.0-1f6feb)](package.json)
+
+[中文](README.md) | English
+
+![Reading inbox](docs/demo.jpg)
+
+## Why an inbox
+
+Pages disappear. Links rot. Bookmarks turn into a pile nobody opens again.
+
+DSH already has `web_fetch` and `read_url` for reading a page once. They do not solve three things:
+
+1. **Keep it** — turn the article into Markdown, keep the original HTML as an archive, so a dead link is still readable.
+2. **Find it later** — full-text search over title, body, tags and source; unread / reading / read / archived states.
+3. **Let the agent use it** — the model can clip, search, read and update clips instead of only seeing the current page.
+
+This plugin is the small implementation of those three things. Everything stays on your machine.
+
+## Features
+
+- **One-step clipping** — paste a URL; Readability extracts the article; Markdown + original HTML + title/author/date/source/excerpt are saved.
+- **Inbox UI** — unread / reading / read / archived, search, tag filters, reading view, copy link, export Markdown.
+- **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title and tags are boosted. No model call.
+- **Agent tools** — `reading_clip`, `reading_search`, `reading_list`, `reading_read`, `reading_update`.
+- **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
+- **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
+- **Safe defaults** — http/https only; every redirect hop is re-validated; DNS answers are checked again at connect time (DNS rebinding defense); loopback, private networks, CGNAT, link-local and cloud metadata addresses are rejected; hard caps of 5 MB, 20 seconds and 5 redirects.
+- **Local-first** — no telemetry, no account, no third-party service.
+- **Exportable** — Markdown with YAML frontmatter, ready for Obsidian / Logseq / any notes folder.
+
+## Install
+
+Requires **DSH >= 0.2.0 < 0.3.0** and **Node.js >= 22.12**. DSH 0.2.2 itself requires Node.js >= 24.9, so the DSH runtime is the effective floor.
+
+From npm (after publishing):
+
+```sh
+dsh plugin --profile web add dsh-reading-inbox
+```
+
+From GitHub:
+
+```sh
+dsh plugin --profile web add github:Bit0620/dsh-reading-inbox
+```
+
+Local development:
+
+```sh
+dsh plugin --profile web add file:/absolute/path/to/dsh-reading-inbox
+```
+
+Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` is available in chat.
+
+> DSH Desktop manages its own profile. If the row does not appear after a CLI install, install `dsh-reading-inbox` through **Plugins → Add plugin** in the desktop app, or install it into the profile the app uses.
+
+## Usage
+
+### In the inbox
+
+1. Paste a URL into the top bar and press Enter.
+2. Click an item to read it. Mark read, archive, copy the link, export Markdown, or edit tags on the right.
+3. The search box searches title, body, tags and source as you type.
+4. Click any tag to filter by it.
+
+### Ask the agent
+
+```text
+Clip https://example.com/article into my reading inbox, tags: architecture, reading
+```
+
+```text
+Search my saved articles about SSRF and read the key paragraphs
+```
+
+```text
+Mark that article as read and add the tag security
+```
+
+The model calls `reading_clip`, `reading_search`, `reading_read` and `reading_update`. The plugin adds a system-prompt section explaining when to use them.
+
+### Slash command
+
+```text
+/inbox https://example.com/article architecture, reading
+```
+
+Command output is shown in the UI only; the full article is not pushed into model context.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `reading_clip` | Fetch a URL, extract the article, save Markdown + original HTML, update the index. Duplicate URLs return the existing clip; `force: true` re-fetches. |
+| `reading_search` | Full-text search with `status` / `tag` filters and pagination. Metadata only, not the body. |
+| `reading_list` | List by date, filtered by status/tag. |
+| `reading_read` | Read a Markdown slice by id; use `offset` / `nextOffset` for long articles and `hasMore` to know whether it is complete. |
+| `reading_update` | Change status or tags. Status: `unread` / `reading` / `read` / `archived`. |
+
+## Configuration
+
+Set these in the shell that starts DSH, or in the profile's `.env`, then restart.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DSH_READING_INBOX_DIR` | `~/.dsh-reading-inbox` | Data directory |
+| `DSH_READING_INBOX_TIMEOUT_MS` | `20000` | Per-fetch timeout |
+| `DSH_READING_INBOX_MAX_BYTES` | `5242880` | Max page size (5 MB) |
+| `DSH_READING_INBOX_MAX_MARKDOWN_CHARS` | `400000` | Max Markdown chars per article; longer content is truncated and flagged |
+| `DSH_READING_INBOX_MAX_REDIRECTS` | `5` | Max redirects |
+| `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.1 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
+| `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
+| `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
+
+## Data layout
+
+```text
+~/.dsh-reading-inbox/
+├── index.json                  # metadata + the source for full-text search
+└── clips/
+    └── <id>/
+        ├── article.md          # clean Markdown body
+        ├── original.html       # original HTML snapshot (archive only, never rendered)
+        └── meta.json           # title, URL, author, date, tags, status
+```
+
+Back up the whole directory, or sync `clips/` and `index.json`.
+
+## Security and boundaries
+
+- **Loopback only** — every route accepts `127.0.0.1` / `::1` only, and checks Host, Origin and `Sec-Fetch-Site`; cross-site requests get 403.
+- **SSRF fence** — each redirect hop is re-resolved and re-validated; the DNS answer is checked again when the socket connects, closing the DNS rebinding window; loopback, private networks, CGNAT, link-local, multicast and cloud metadata addresses are rejected.
+- **Clash/Mihomo TUN exception** — fake-IPs in `198.18.0.0/15` are allowed by default, because blocking them would break clipping for many Chinese networks. In fake-IP mode the local pre-check only sees the fake address and cannot learn the real destination, so SSRF protection then depends on the proxy's routing rules. Set `DSH_READING_INBOX_BLOCK_FAKE_IP=1` to reject the range. With an HTTP proxy the destination is resolved by the proxy; use a trusted proxy.
+- **Bounded fetches** — hard limits of 5 MB, 20 seconds and 5 redirects.
+- **Raw HTML is never rendered** — `original.html` is an archive; the UI renders Turndown Markdown through a `sanitize-html` allowlist.
+- **No credentials** — the plugin does not read, store or print account passwords, and does not reuse page login sessions.
+- **No telemetry** — the only network requests are the URLs you explicitly clip.
+- **Copyright** — keep a personal reading copy only; do not use this to redistribute copyrighted content.
+
+## Verify (source checkout)
+
+These commands run from a source checkout; the npm package ships runtime files only, without tests or development scripts.
+
+```sh
+npm install
+npm test
+npm run verify
+```
+
+`npm run verify` starts a local test page and walks the whole path: fetch → extract → index → search → read → export. It prints machine-readable JSON.
+
+Local UI:
+
+```sh
+npm run seed     # write four demo articles into .dev-inbox
+npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
+```
+
+See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
+
+## Development
+
+```sh
+npm run build:client   # rebuild client/client.js with esbuild
+npm test               # 15 tests: extraction, rendering, SSRF, DNS checks, store races, search, routes, client bundle
+npm run verify         # end-to-end self-check
+```
+
+Layout:
+
+- `index.js` — DSH plugin entry: tools, routes, command, system prompt.
+- `src/store.js` — clipping, Markdown files, index, search, status.
+- `src/markdown.js` — Readability + Turndown + sanitize-html.
+- `src/fetch.js` — redirect loop, SSRF checks, charset detection, byte caps.
+- `src/routes.js` — loopback-only HTTP routes and JSON API.
+- `src/tools.js` — `reading_*` tools.
+- `web/` — the inbox UI (plain HTML/CSS/JS, no build).
+- `src/client.js` — DSH sidebar entry that frames `web/`.
+
+## Limits and roadmap
+
+0.1.0 is deliberately small:
+
+- [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
+- [ ] Images still point at remote URLs; download them into `clips/<id>/assets/` for a full offline archive.
+- [ ] No PDF support; use `dsh-pdf-mineru` or a document reader for PDFs.
+- [ ] No browser extension or RSS import yet.
+- [ ] No sync/backup yet; the directory is portable.
+- [ ] Search is local BM25-style ranking; add chunking and highlighting next.
+
+## License
+
+MIT © 2026 Bit0620. See [LICENSE](LICENSE).

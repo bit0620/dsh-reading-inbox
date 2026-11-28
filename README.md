@@ -1,0 +1,202 @@
+# dsh-reading-inbox
+
+> **把网页剪进 DeepSeek Harness 的阅读收件箱。** 干净正文、原文快照、标签、全文检索，以及给 Agent 的 `reading_*` 工具。
+
+[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
+[![node](https://img.shields.io/badge/node-%3E%3D22.12-339933)](package.json)
+[![dsh](https://img.shields.io/badge/dsh-%3E%3D0.2.0%20%3C0.3.0-1f6feb)](package.json)
+
+中文 | [English](README.en.md)
+
+![阅读收件箱](docs/demo.jpg)
+
+## 为什么是收件箱
+
+网页会消失，链接会失效，收藏夹会变成一个再也不打开的垃圾场。
+
+DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它们不解决三件事：
+
+1. **存下来**：正文变成 Markdown，原文 HTML 也留一份，链接失效还能读。
+2. **找得到**：标题、正文、标签、来源全文检索；按未读/在读/已读/归档管理。
+3. **Agent 能用**：模型可以剪藏、搜索、读取、改状态，而不是只能看当前这一页。
+
+`dsh-reading-inbox` 就是这三件事的最小实现。数据全部在本机，不经过任何第三方服务。
+
+## 功能
+
+- **一键剪藏**：粘贴 URL → Readability 提取正文 → Markdown + 原文 HTML + 标题/作者/日期/来源/摘要。
+- **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、详情阅读、复制链接、导出 Markdown。
+- **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题和标签权重更高。纯本地，不调用模型。
+- **Agent 工具**：`reading_clip`、`reading_search`、`reading_list`、`reading_read`、`reading_update`。
+- **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
+- **中文网页友好**：自动识别 GBK / GB2312 / UTF-8 / Big5 编码，避免乱码。
+- **安全默认**：只允许 http/https；逐跳校验重定向；DNS 解析结果在连接时再校验一次（防 DNS rebinding）；拒绝本机/内网/云元数据地址；5 MB、20 秒、5 次重定向的硬上限。
+- **本地优先**：没有遥测，没有账号，不把正文发到任何服务器。
+- **可导出**：带 YAML frontmatter 的 Markdown，直接放进 Obsidian / Logseq / 任何笔记库。
+
+## 安装
+
+要求 **DSH >= 0.2.0 < 0.3.0**、**Node.js >= 22.12**。DSH 0.2.2 自身要求 Node.js >= 24.9，实际以 DSH 的运行时为准。
+
+npm 发布后：
+
+```sh
+dsh plugin --profile web add dsh-reading-inbox
+```
+
+直接从 GitHub 安装：
+
+```sh
+dsh plugin --profile web add github:Bit0620/dsh-reading-inbox
+```
+
+本地开发：
+
+```sh
+dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
+```
+
+安装后重启 `dsh web`。侧栏会出现 **阅读收件箱**；也可以在对话里用 `/inbox`。
+
+> DSH Desktop 的 profile 由桌面应用管理；如果命令行安装后侧栏没有出现，请用桌面应用的 **Plugins → Add plugin** 安装 `dsh-reading-inbox`，或在应用使用的 profile 里安装。
+
+## 用法
+
+### 在收件箱里
+
+1. 把网页链接粘贴到顶部的输入框，回车。
+2. 左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、编辑标签。
+3. 搜索框支持标题、正文、标签、来源；输入即搜。
+4. 点标签可以按标签筛选。
+
+### 让 Agent 帮你
+
+```text
+把 https://example.com/article 收藏到阅读收件箱，标签：架构, 阅读
+```
+
+```text
+搜索我收藏的关于 SSRF 的文章，读出关键段落
+```
+
+```text
+把刚才那篇标记为已读，再加一个标签：security
+```
+
+模型会调用 `reading_clip`、`reading_search`、`reading_read`、`reading_update`。系统提示里已经写了这些工具的使用时机。
+
+### 斜杠命令
+
+```text
+/inbox https://example.com/article 架构, 阅读
+```
+
+命令只把结果文本显示在界面里，不会把整篇文章塞进模型上下文。
+
+## 工具
+
+| 工具 | 作用 |
+| --- | --- |
+| `reading_clip` | 抓取 URL，提取正文，保存 Markdown + 原文 HTML，写入索引。重复 URL 默认返回已有条目；`force: true` 重新抓取。 |
+| `reading_search` | 全文搜索，支持 `status` / `tag` 过滤和分页。只返回元数据，不返回全文。 |
+| `reading_list` | 按时间列出，支持状态/标签过滤。 |
+| `reading_read` | 按 id 读取 Markdown 切片；用 `offset` / `nextOffset` 翻长文，`hasMore` 判断是否读完。 |
+| `reading_update` | 修改阅读状态或标签。状态：`unread` / `reading` / `read` / `archived`。 |
+
+## 配置
+
+在启动 DSH 的 shell 或 profile 的 `.env` 里设置，然后重启。
+
+| 变量 | 默认值 | 含义 |
+| --- | --- | --- |
+| `DSH_READING_INBOX_DIR` | `~/.dsh-reading-inbox` | 数据目录 |
+| `DSH_READING_INBOX_TIMEOUT_MS` | `20000` | 单次抓取超时 |
+| `DSH_READING_INBOX_MAX_BYTES` | `5242880` | 单页最大字节数（5 MB） |
+| `DSH_READING_INBOX_MAX_MARKDOWN_CHARS` | `400000` | 单篇 Markdown 最大字符数，超出截断并标记 |
+| `DSH_READING_INBOX_MAX_REDIRECTS` | `5` | 最大重定向次数 |
+| `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.1 ...` | 抓取时的 User-Agent |
+| `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
+| `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | 设为 `1` 时拒绝 Clash/Mihomo TUN 的 `198.18.0.0/15` fake-IP；更严格，但会让 fake-IP 环境无法剪藏 |
+| `DSH_READING_INBOX_DEFAULT_TAGS` | 空 | 默认标签，逗号分隔；用户没给标签时生效 |
+
+## 数据目录
+
+```text
+~/.dsh-reading-inbox/
+├── index.json                  # 元数据 + 全文检索的源数据
+└── clips/
+    └── <id>/
+        ├── article.md          # 干净正文（Markdown）
+        ├── original.html       # 原始 HTML 快照（只存档，不渲染）
+        └── meta.json           # 标题、URL、作者、日期、标签、状态
+```
+
+`index.json` 是唯一索引；可以直接备份整个目录，或只同步 `clips/` 和 `index.json`。
+
+## 安全与边界
+
+- **只监听回环**：所有路由只接受 `127.0.0.1` / `::1`，并校验 Host、Origin 和 `Sec-Fetch-Site`，跨站请求返回 403。
+- **SSRF 防护**：每一跳重定向都重新解析并校验目标；连接时的 DNS 结果会再校验一次，防止校验与连接之间被 DNS rebinding 换地址；拒绝 loopback、私有网段、CGNAT、link-local、组播、云元数据地址。
+- **Clash/Mihomo TUN 例外**：`198.18.0.0/15` fake-IP 默认放行，否则大量中文网络环境下无法剪藏。fake-IP 模式下，本地预检只能看到假地址，无法得知真实目的地，此时 SSRF 防护依赖代理的路由规则；需要严格拦截时设置 `DSH_READING_INBOX_BLOCK_FAKE_IP=1`。使用 HTTP 代理时同理，目标由代理解析，请使用可信代理。
+- **有界抓取**：5 MB、20 秒、5 次重定向的硬上限；超限直接失败，不会无限下载。
+- **不渲染原始 HTML**：`original.html` 只作为存档；界面渲染的是 Turndown 生成的 Markdown，再经过 `sanitize-html` 白名单。
+- **不碰凭据**：插件不读取、不保存、不打印任何账号密码；页面里的登录态不会被复用。
+- **无遥测**：没有统计、没有上报、没有第三方请求（除了你主动剪藏的 URL 本身）。
+- **版权**：只保存你个人阅读所需的副本；不要用插件批量转发或再分发受版权保护的内容。
+
+## 验证（源码仓库）
+
+以下命令需要在源码仓库里运行；npm 包只包含运行时文件，不含测试和开发脚本。
+
+```sh
+npm install
+npm test
+npm run verify
+```
+
+`npm run verify` 会启动一个本地测试页，走完“抓取 → 提取 → 索引 → 搜索 → 读取 → 导出”整条链路，并输出机器可读的 JSON。
+
+本地看界面：
+
+```sh
+npm run seed     # 写入 4 篇演示文章到 .dev-inbox
+npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
+```
+
+在真实 DSH 里验证的步骤见 [VERIFY.md](VERIFY.md)。
+
+## 开发
+
+```sh
+npm run build:client   # 重新构建 client/client.js（esbuild）
+npm test               # 15 个测试：提取、渲染、SSRF、DNS 校验、存储竞态、检索、路由、客户端 bundle
+npm run verify         # 端到端自检
+```
+
+代码结构：
+
+- `index.js`：DSH 插件入口，注册工具、路由、命令、系统提示。
+- `src/store.js`：剪藏、Markdown 落盘、索引、检索、状态管理。
+- `src/markdown.js`：Readability + Turndown + sanitize-html。
+- `src/fetch.js`：逐跳重定向、SSRF 校验、编码识别、字节上限。
+- `src/routes.js`：回环限定的 HTTP 路由与 JSON API。
+- `src/tools.js`：`reading_*` 工具。
+- `web/`：收件箱界面（原生 HTML/CSS/JS，无构建）。
+- `src/client.js`：DSH 侧栏入口，用 iframe 装载 `web/`。
+
+## 限制与 Roadmap
+
+当前版本是 0.1.0，刻意不做大而全：
+
+- [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
+- [ ] 图片仍引用远程地址；下一步下载到 `clips/<id>/assets/` 做完整离线存档。
+- [ ] 暂不支持 PDF；PDF 请用 `dsh-pdf-mineru` 或文档阅读插件。
+- [ ] 暂无浏览器扩展 / RSS 导入；先做 URL 输入和 Agent 工具。
+- [ ] 暂无同步/备份；先保证本地目录可复制。
+- [ ] 检索是本地 BM25 风格排序；下一步加标题/正文分块与高亮。
+
+## 许可
+
+MIT © 2026 Bit0620。见 [LICENSE](LICENSE)。

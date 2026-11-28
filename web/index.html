@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>阅读收件箱</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">📥</div>
+        <div class="brand-copy">
+          <h1>阅读收件箱</h1>
+          <p id="stats">正在加载…</p>
+        </div>
+      </div>
+      <form id="clip-form" class="clip-form">
+        <div class="clip-inputs">
+          <input id="clip-url" type="text" inputmode="url" placeholder="粘贴网页链接，回车保存" autocomplete="off" required>
+          <input id="clip-tags" type="text" placeholder="标签，逗号分隔（可选）" autocomplete="off">
+        </div>
+        <button type="submit" class="primary" id="clip-submit">保存</button>
+      </form>
+    </header>
+
+    <main class="layout" id="layout">
+      <aside class="list-pane">
+        <div class="list-head">
+          <input id="search" type="search" placeholder="搜索标题、正文、标签…" autocomplete="off">
+          <div class="tabs" id="tabs" role="tablist">
+            <button type="button" class="tab active" data-status="all" role="tab">全部 <span id="count-all">0</span></button>
+            <button type="button" class="tab" data-status="unread" role="tab">未读 <span id="count-unread">0</span></button>
+            <button type="button" class="tab" data-status="reading" role="tab">在读 <span id="count-reading">0</span></button>
+            <button type="button" class="tab" data-status="read" role="tab">已读 <span id="count-read">0</span></button>
+            <button type="button" class="tab" data-status="archived" role="tab">归档 <span id="count-archived">0</span></button>
+          </div>
+          <div id="tag-filter" class="tag-filter" hidden>
+            标签：<span id="tag-filter-name"></span>
+            <button type="button" id="tag-clear">清除</button>
+          </div>
+        </div>
+        <div id="list" class="list" aria-live="polite"></div>
+      </aside>
+
+      <section id="detail" class="detail-pane">
+        <div class="empty-state">
+          <div class="empty-icon" aria-hidden="true">📄</div>
+          <h2>选择一篇文章</h2>
+          <p>从左侧打开，或把网页链接粘贴到上方保存。</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="./app.js" type="module"></script>
+</body>
+</html>

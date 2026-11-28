@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>测试文章：阅读收件箱</title>
+  <meta name="author" content="测试作者">
+  <meta property="article:published_time" content="2026-11-20T08:00:00Z">
+  <meta property="og:site_name" content="示例站">
+  <meta name="keywords" content="阅读,测试,收件箱">
+  <link rel="canonical" href="https://example.com/articles/reading-inbox">
+</head>
+<body>
+  <nav>首页 / 技术 / 关于</nav>
+  <article>
+    <h1>测试文章：阅读收件箱</h1>
+    <p>这是第一段正文，用来验证 Readability 能提取出主要内容，而不是导航和页脚。</p>
+    <h2>为什么需要收件箱</h2>
+    <p>网页会消失，链接会失效，所以需要一个本地副本。这个副本应该是干净的 Markdown，而不是一整页 HTML。</p>
+    <p>这里有一个<a href="/relative-page">相对链接</a>，应该被转换成绝对地址。</p>
+    <blockquote>阅读不是收藏，收藏也不是阅读。</blockquote>
+    <pre><code>const inbox = new ReadingInbox()</code></pre>
+    <table>
+      <thead><tr><th>能力</th><th>说明</th></tr></thead>
+      <tbody><tr><td>剪藏</td><td>正文提取</td></tr><tr><td>检索</td><td>全文搜索</td></tr></tbody>
+    </table>
+    <img src="/image.png" alt="示意图">
+    <h2>结论</h2>
+    <p>先存下来，再决定要不要读。这是收件箱的全部意义。</p>
+  </article>
+  <footer>版权所有 · 示例站</footer>
+  <script>alert('should not survive')</script>
+</body>
+</html>

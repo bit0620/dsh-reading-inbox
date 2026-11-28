@@ -1,0 +1,109 @@
+# 在真实 DSH 里验证 dsh-reading-inbox
+
+这份清单给有 DSH 环境的机器用。目标：确认插件能装、能出现在侧栏、能剪藏、能被 Agent 调用。
+
+## 0. 准备
+
+- DSH **0.2.0 – 0.2.x**，Node.js >= 22.12（DSH 0.2.2 自身要求 >= 24.9）。
+- 一个可写的 profile，例如 `web`。建议先用测试 profile，避免影响主环境：
+
+```sh
+dsh plugin --profile inbox-test add file:C:/path/to/dsh-reading-inbox
+```
+
+> 注意：`inbox-test` 是全新 profile 时只有 base，没有 `webServer`，插件会 pending。测试侧栏请用 web 模板创建 profile，或直接装进 `web`。
+
+从 web 模板创建测试 profile：
+
+```sh
+dsh --profile inbox-web --from-default-profile web --dump-config
+dsh plugin --profile inbox-web add file:C:/path/to/dsh-reading-inbox
+```
+
+## 1. 启动
+
+```sh
+dsh --profile inbox-web --no-open --port 4191
+```
+
+打开终端打印的 `http://127.0.0.1:4191/?token=...`。
+
+## 2. 侧栏
+
+- 左侧栏应出现 **阅读收件箱**。
+- 点开后应看到顶部“粘贴网页链接”输入框、左侧列表、右侧空状态。
+- 如果侧栏没有出现：
+  - 看启动日志里 `dsh-reading-inbox` 是否 `pending` / `failed`；
+  - 确认 profile 有 `webServer`（web 模板）；
+  - 确认 `client/client.js` 存在（`npm run build:client`）。
+
+## 3. 手动剪藏
+
+1. 粘贴一个公开文章 URL，例如 `https://example.com/`。
+2. 点“保存”。
+3. 期望：右侧出现文章标题和正文；左侧列表出现条目；`~/.dsh-reading-inbox/clips/<id>/` 下有 `article.md`、`original.html`、`meta.json`。
+4. 点“导出 Markdown”，应下载带 YAML frontmatter 的 `.md`。
+
+如果 `example.com` 正文太短，换一篇真实文章。错误应显示在底部 toast，而不是空白。
+
+## 4. Agent 工具
+
+在对话里说：
+
+```text
+把 https://example.com/article 收藏到阅读收件箱，标签：测试
+```
+
+期望：模型调用 `reading_clip`，返回 `id`、标题、字数、标签。
+
+再问：
+
+```text
+搜索我收藏的“测试”，读出来
+```
+
+期望：模型调用 `reading_search`，再调用 `reading_read`，回答里引用收藏内容。
+
+再问：
+
+```text
+把刚才那篇标记为已读
+```
+
+期望：`reading_update` 成功，收件箱里状态变为“已读”。
+
+## 5. 斜杠命令
+
+```text
+/inbox https://example.com/article 测试
+```
+
+期望：界面显示“已保存《…》到阅读收件箱”，不把全文塞进模型上下文。
+
+## 6. 安全检查
+
+- 在浏览器地址栏直接访问 `http://127.0.0.1:4191/dsh-reading-inbox/api/health`，应返回 JSON。
+- 从另一个源（例如 `http://localhost:3000` 的页面）fetch 这个地址，应被 403 / CORS 拦截。
+- 让 Agent 剪藏 `http://127.0.0.1:4191/`、`http://169.254.169.254/` 或 `http://[::ffff:127.0.0.1]/`，应被 SSRF 检查拒绝（除非显式设置 `DSH_READING_INBOX_ALLOW_PRIVATE=1`）。
+- 如果机器使用 Clash/Mihomo TUN fake-IP，再设置 `DSH_READING_INBOX_BLOCK_FAKE_IP=1` 重启，剪藏公网页面应报解析到 `198.18.x.x` 并拒绝；确认严格模式生效后再按需关闭。
+- 剪藏一个超过 `DSH_READING_INBOX_MAX_BYTES` 的页面，应报“页面超过大小上限”。
+
+## 7. 清理
+
+测试 profile 可以保留，也可以删除：
+
+```sh
+rm -rf ~/.dsh/profiles/inbox-web
+```
+
+数据在 `~/.dsh-reading-inbox/`；确认不需要后再删除。
+
+## 结果记录
+
+在 issue / PR 里请附：
+
+- DSH 版本（`dsh --version`）
+- 操作系统
+- 侧栏是否出现
+- 手动剪藏、Agent 工具、斜杠命令各自的结果
+- 失败时的启动日志片段（不要贴 token）

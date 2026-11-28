@@ -1,0 +1,6 @@
+# dsh-reading-inbox is a self-contained bundle: it stores clipped articles
+# under ~/.dsh-reading-inbox, serves its own web UI on the host's webserver,
+# and registers reading_* tools. No MCP row and no credentials are involved.
+- insert:
+    - id: dsh-reading-inbox
+      name: dsh-reading-inbox

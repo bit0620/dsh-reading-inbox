@@ -1,0 +1,60 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { loadConfig } from '../src/config.js'
+import { ReadingInbox } from '../src/store.js'
+
+const fixture = await readFile(new URL('../test/fixtures/article.html', import.meta.url), 'utf8')
+const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-verify-'))
+const server = createServer((_req, res) => {
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+  res.end(fixture)
+})
+
+const port = await new Promise((resolve, reject) => {
+  server.once('error', reject)
+  server.listen(0, '127.0.0.1', () => resolve(server.address().port))
+})
+
+let failed = false
+try {
+  const config = loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  })
+  const inbox = new ReadingInbox(config)
+  const clip = await inbox.clip(`http://127.0.0.1:${port}/article`, { tags: ['verify'] })
+  const list = await inbox.list({ q: '收件箱' })
+  const read = await inbox.read(clip.id, { limit: 200 })
+  const exported = await inbox.export(clip.id)
+  const checks = {
+    clip: clip.duplicate === false && clip.title.length > 0,
+    search: list.total === 1 && list.items[0].id === clip.id,
+    read: read.content.length > 0 && read.totalChars >= read.content.length,
+    export: exported.markdown.startsWith('---\n'),
+  }
+  const result = {
+    ok: Object.values(checks).every(Boolean),
+    checks,
+    clip: {
+      id: clip.id,
+      title: clip.title,
+      site: clip.site,
+      tags: clip.tags,
+      wordCount: clip.wordCount,
+    },
+    dir,
+  }
+  console.log(JSON.stringify(result, null, 2))
+  failed = result.ok !== true
+} catch (error) {
+  console.error(error instanceof Error ? error.stack ?? error.message : String(error))
+  failed = true
+} finally {
+  await new Promise(resolve => server.close(resolve))
+  await rm(dir, { recursive: true, force: true })
+}
+
+process.exit(failed ? 1 : 0)

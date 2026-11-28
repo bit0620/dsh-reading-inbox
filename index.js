@@ -1,0 +1,79 @@
+import { fileURLToPath } from 'node:url'
+import { loadConfig } from './src/config.js'
+import { createRoutes } from './src/routes.js'
+import { ReadingInbox } from './src/store.js'
+import { registerTools } from './src/tools.js'
+
+export const name = 'dsh-reading-inbox'
+export const inject = ['webServer', 'tools', 'commands', 'systemPrompt']
+
+const webDir = fileURLToPath(new URL('./web/', import.meta.url))
+
+/**
+ * Mount the reading inbox: storage under ~/.dsh-reading-inbox, a web panel on
+ * the host webserver, five reading_* tools, a /inbox command, and one system
+ * prompt section so the model knows when to clip and how to search.
+ */
+export function apply(ctx) {
+  const config = loadConfig()
+  const inbox = new ReadingInbox(config)
+
+  void inbox.ready().catch(error => {
+    console.error(`[dsh-reading-inbox] 初始化失败：${error instanceof Error ? error.message : String(error)}`)
+  })
+
+  registerTools(ctx, { inbox })
+
+  ctx.effect(() => {
+    const routes = createRoutes({ inbox, webDir })
+    const disposers = routes.map(route => ctx.webServer.register(route))
+    return () => {
+      for (const dispose of disposers) dispose()
+    }
+  }, 'dsh-reading-inbox: web routes')
+
+  try {
+    ctx.effect(() => ctx.commands.register({
+      name: 'inbox',
+      description: '保存网页到阅读收件箱（也可从侧栏打开收件箱）',
+      input: { hint: '<url> [tag1,tag2]' },
+      async handler({ rawInput }) {
+        const input = String(rawInput ?? '').trim()
+        if (input === '') {
+          return { kind: 'error', text: '用法：/inbox <url> [tag1,tag2]；也可以从侧栏打开“阅读收件箱”。' }
+        }
+        const [url, ...rest] = input.split(/\s+/)
+        const tags = rest.join(' ').split(/[,，]/).map(value => value.trim()).filter(Boolean)
+        try {
+          const result = await inbox.clip(url, { tags })
+          if (result.duplicate) {
+            return { kind: 'success', text: `《${result.title}》已经在收件箱里（${result.id}）。` }
+          }
+          return {
+            kind: 'success',
+            text: `已保存《${result.title}》到阅读收件箱（${result.id}，${result.wordCount} 字）。从侧栏打开“阅读收件箱”即可阅读。`,
+          }
+        } catch (error) {
+          return { kind: 'error', text: `剪藏失败：${error instanceof Error ? error.message : String(error)}` }
+        }
+      },
+    }), 'dsh-reading-inbox: /inbox command')
+  } catch (error) {
+    console.warn(`[dsh-reading-inbox] /inbox command unavailable: ${error instanceof Error ? error.message : String(error)}`)
+  }
+
+  try {
+    ctx.effect(() => ctx.systemPrompt.section({
+      name: 'plugin:reading-inbox',
+      order: 150,
+      text: [
+        '本机已安装阅读收件箱（dsh-reading-inbox）。',
+        '当用户说“收藏 / 剪藏 / 稍后读 / 保存这个链接”时，调用 reading_clip。',
+        '回答关于已保存文章的问题前，先用 reading_search 找到 clip id，再用 reading_read 读原文。',
+        '不要编造收件箱里没有的内容；如果搜索没有结果，明确说没有保存过。',
+      ].join(''),
+    }), 'dsh-reading-inbox: system prompt')
+  } catch (error) {
+    console.warn(`[dsh-reading-inbox] system prompt section unavailable: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}

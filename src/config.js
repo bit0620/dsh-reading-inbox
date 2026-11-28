@@ -1,0 +1,44 @@
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+export const DEFAULT_DIR = join(homedir(), '.dsh-reading-inbox')
+
+function positiveInt(value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback
+}
+
+function expandHome(path) {
+  if (path === '~') return homedir()
+  if (path.startsWith('~/') || path.startsWith('~\\')) return join(homedir(), path.slice(2))
+  return path
+}
+
+export function loadConfig(env = process.env) {
+  const dir = resolve(expandHome(env.DSH_READING_INBOX_DIR || DEFAULT_DIR))
+  return {
+    dir,
+    timeoutMs: positiveInt(env.DSH_READING_INBOX_TIMEOUT_MS, 20_000),
+    maxBytes: positiveInt(env.DSH_READING_INBOX_MAX_BYTES, 5 * 1024 * 1024),
+    maxMarkdownChars: positiveInt(env.DSH_READING_INBOX_MAX_MARKDOWN_CHARS, 400_000),
+    maxRedirects: positiveInt(env.DSH_READING_INBOX_MAX_REDIRECTS, 5),
+    allowPrivate: env.DSH_READING_INBOX_ALLOW_PRIVATE === '1' || env.DSH_READING_INBOX_ALLOW_PRIVATE === 'true',
+    blockFakeIp:
+      env.DSH_READING_INBOX_BLOCK_FAKE_IP === '1' || env.DSH_READING_INBOX_BLOCK_FAKE_IP === 'true',
+    userAgent:
+      env.DSH_READING_INBOX_USER_AGENT ||
+      'dsh-reading-inbox/0.1 (+https://github.com/Bit0620/dsh-reading-inbox)',
+    proxy:
+      env.DSH_READING_INBOX_PROXY ||
+      env.HTTPS_PROXY ||
+      env.https_proxy ||
+      env.HTTP_PROXY ||
+      env.http_proxy ||
+      '',
+    defaultTags: (env.DSH_READING_INBOX_DEFAULT_TAGS || '')
+      .split(',')
+      .map(tag => tag.trim())
+      .filter(Boolean),
+  }
+}
