@@ -130,6 +130,14 @@ dsh --profile inbox-web --no-open --port 4191
 
 期望：模型调用 `reading_search`，再调用 `reading_read`，回答里引用收藏内容。
 
+如果保存过视图（见 3.2）：
+
+```text
+用我保存的视图“测试”列出文章
+```
+
+期望：模型先调用 `reading_views` 找到视图，再调用 `reading_list` / `reading_search` 并传 `view`，返回该视图的查询结果。
+
 再问：
 
 ```text

@@ -245,6 +245,7 @@ export function registerTools(ctx, { inbox }) {
       additionalProperties: false,
       properties: {
         query: { type: 'string', description: 'Full-text query; empty means list by date.' },
+        view: { type: 'string', description: 'Saved view name or id; overrides query. Use reading_views to discover names.' },
         status: {
           type: 'string',
           enum: ['all', 'unread', 'reading', 'read', 'archived'],
@@ -274,6 +275,7 @@ export function registerTools(ctx, { inbox }) {
       const query = typeof args?.query === 'string' ? args.query : ''
       return inbox.list({
         q: query,
+        view: args?.view,
         status: args?.status ?? 'all',
         tag: args?.tag ?? '',
         limit: args?.limit ?? 20,
@@ -291,6 +293,7 @@ export function registerTools(ctx, { inbox }) {
       type: 'object',
       additionalProperties: false,
       properties: {
+        view: { type: 'string', description: 'Saved view name or id. Use reading_views to discover names.' },
         status: {
           type: 'string',
           enum: ['all', 'unread', 'reading', 'read', 'archived'],
@@ -315,11 +318,62 @@ export function registerTools(ctx, { inbox }) {
     isConcurrencySafe: () => true,
     async execute(args) {
       return inbox.list({
+        view: args?.view,
         status: args?.status ?? 'all',
         tag: args?.tag ?? '',
         limit: args?.limit ?? 50,
         offset: args?.offset ?? 0,
       })
+    },
+  })
+
+  ctx.tools.register({
+    name: 'reading_views',
+    description:
+      'List saved search views. Pass a returned name or id as `view` to reading_search or reading_list ' +
+      'to reuse that query. Use this when the user refers to a view they saved in the inbox UI.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {},
+      required: [],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          views: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                id: { type: 'string' },
+                name: { type: 'string' },
+                query: { type: 'string' },
+                createdAt: { type: 'string' },
+                updatedAt: { type: 'string' },
+              },
+              required: ['id', 'name', 'query', 'createdAt', 'updatedAt'],
+            },
+          },
+        },
+        required: ['views'],
+      },
+      render: (_args, value) => {
+        if (value.views.length === 0) return text('还没有保存视图。')
+        const lines = [`保存视图：${value.views.length} 个`, '']
+        for (const view of value.views) {
+          lines.push(`- [${view.id}] ${view.name}: ${view.query}`)
+        }
+        return text(lines.join('\n'))
+      },
+    },
+    timeoutMs: 15_000,
+    isConcurrencySafe: () => true,
+    async execute() {
+      return { views: await inbox.listViews() }
     },
   })
 

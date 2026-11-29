@@ -1036,7 +1036,19 @@ export class ReadingInbox {
 
   async list(options = {}) {
     await this.ready()
-    const parsed = parseQuery(options.q)
+    let query = options.q
+    const wantedView = String(options.view ?? '').trim()
+    if (wantedView !== '') {
+      const views = await this.readViews()
+      const view = views.find(item => item.id === wantedView)
+        ?? views.find(item => String(item.name ?? '').toLowerCase() === wantedView.toLowerCase())
+      if (view === undefined) {
+        const names = views.map(item => item.name).slice(0, 20).join('、') || '（没有保存视图）'
+        throw new Error(`找不到视图：${wantedView}；可用视图：${names}`)
+      }
+      query = view.query
+    }
+    const parsed = parseQuery(query)
     const terms = queryTerms(parsed)
     const status = options.status ?? 'all'
     const tag = String(options.tag ?? '').trim().toLowerCase()

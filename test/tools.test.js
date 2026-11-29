@@ -52,6 +52,49 @@ test('reading_enrich requires an id and forwards the execution signal', async ()
   await assert.rejects(() => tool.execute({}, {}), /requires `id`/)
 })
 
+test('reading_views lists views and search/list forward view filters', async () => {
+  const views = [{
+    id: 'view-1',
+    name: '未读',
+    query: 'is:unread',
+    createdAt: '2026-11-29T00:00:00.000Z',
+    updatedAt: '2026-11-29T00:00:00.000Z',
+  }]
+  const calls = []
+  const tools = new Map()
+  registerTools({
+    tools: {
+      register(definition) {
+        tools.set(definition.name, definition)
+      },
+    },
+  }, {
+    inbox: {
+      async list(options) {
+        calls.push(options)
+        return { total: 0, offset: 0, limit: 20, items: [] }
+      },
+      async listViews() {
+        return views
+      },
+    },
+  })
+
+  const search = tools.get('reading_search')
+  await search.execute({ query: '', view: '未读' }, {})
+  assert.equal(calls[0].view, '未读')
+
+  const list = tools.get('reading_list')
+  await list.execute({ view: 'view-1' }, {})
+  assert.equal(calls[1].view, 'view-1')
+
+  const viewTool = tools.get('reading_views')
+  assert.ok(viewTool)
+  assert.deepEqual(viewTool.parameters.required, [])
+  const result = await viewTool.execute({}, {})
+  assert.deepEqual(result.views, views)
+})
+
 test('reading_highlight exposes a single action-based tool with a stable output shape', async () => {
   const tools = collectTools()
   const tool = tools.get('reading_highlight')

@@ -85,6 +85,9 @@ test('clip -> list -> search -> read -> update -> export', async (t) => {
   const view = await inbox.saveView('已读收件箱', 'is:read tag:已读')
   assert.equal(view.name, '已读收件箱')
   assert.equal((await inbox.listViews()).length, 1)
+  assert.equal((await inbox.list({ view: '已读收件箱' })).total, 1)
+  assert.equal((await inbox.list({ view: view.id })).total, 1)
+  await assert.rejects(() => inbox.list({ view: '不存在的视图' }), /找不到视图/)
 
   const exported = await inbox.export(clip.id)
   assert.match(exported.markdown, /^---\n/)
