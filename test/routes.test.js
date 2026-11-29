@@ -125,6 +125,34 @@ test('clip API forwards the image policy and force flag', async () => {
   assert.equal(received.options.force, true)
 })
 
+test('bookmark import API forwards the HTML and validates input', async () => {
+  let received
+  const inbox = {
+    async importBookmarks(html) {
+      received = html
+      return { imported: 1, skipped: 0, errors: [], total: 1 }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const html = '<!DOCTYPE NETSCAPE-Bookmark-file-1><a href="https://example.com">Example</a>'
+
+  const imported = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/import-bookmarks',
+    'POST',
+    { html },
+  ))
+  assert.equal(imported.status, 200)
+  assert.equal(received, html)
+  assert.equal(JSON.parse(imported.body).imported, 1)
+
+  const missing = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/import-bookmarks',
+    'POST',
+    {},
+  ))
+  assert.equal(missing.status, 400)
+})
+
 test('progress API forwards the reading position and rejects GET', async () => {
   let received
   const inbox = {

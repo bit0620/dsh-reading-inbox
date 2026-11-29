@@ -328,6 +328,7 @@ function renderList() {
         <span>${fmtWords(item.wordCount)}</span>
         ${item.annotationCount > 0 ? `<span>·</span><span>${item.annotationCount} 批注</span>` : ''}
         ${percent > 0 ? `<span>·</span><span class="item-progress-label">${percent}%</span>` : ''}
+        ${item.bookmark ? '<span class="bookmark-chip">书签</span>' : ''}
         ${item.tags.slice(0, 3).map(tag => tagButton(
           tag,
           item.tagSources?.[tag] ?? (item.aiTags?.includes(tag) ? 'ai' : ''),
@@ -610,6 +611,12 @@ function renderDetail() {
   const enrichButton = state.aiEnabled
     ? `<button type="button" class="button" data-action="enrich">${summary === '' ? 'AI 摘要' : '重新摘要'}</button>`
     : ''
+  const bookmarkNote = item.bookmark
+    ? '<p class="article-note bookmark-note">这是从浏览器书签导入的条目，正文尚未抓取。</p>'
+    : ''
+  const fetchButton = item.bookmark && item.url
+    ? '<button type="button" class="button primary" data-action="fetch">抓取正文</button>'
+    : ''
 
   els.detail.innerHTML = `
     <div class="detail-head">
@@ -625,6 +632,7 @@ function renderDetail() {
       </div>
       <div class="actions">
         <button type="button" class="button ghost mobile-back" data-action="back">返回</button>
+        ${fetchButton}
         <button type="button" class="button" data-action="status">${item.status === 'read' ? '标记未读' : '标记已读'}</button>
         <button type="button" class="button" data-action="archive">${item.status === 'archived' ? '移出归档' : '归档'}</button>
         <button type="button" class="button" data-action="copy">复制链接</button>
@@ -637,6 +645,7 @@ function renderDetail() {
         <button type="button" class="button" data-action="save-tags">保存标签</button>
       </div>
     </div>
+    ${bookmarkNote}
     ${summaryBlock}
     <article class="article">${item.html}${truncated}</article>
     ${renderAnnotationSection(annotations)}
@@ -1031,7 +1040,20 @@ if (els.importToggle && els.importFile) {
     const file = els.importFile.files?.[0]
     if (!file) return
     try {
-      const bundle = JSON.parse(await file.text())
+      const text = await file.text()
+      const trimmed = text.trimStart()
+      const isBookmarks = /\.html?$/i.test(file.name)
+        || /^<!doctype netscape-bookmark-file/i.test(trimmed)
+      if (isBookmarks) {
+        const data = await api('/import-bookmarks', { method: 'POST', body: JSON.stringify({ html: text }) })
+        const errors = Array.isArray(data.errors) && data.errors.length > 0 ? `，${data.errors.length} 条错误` : ''
+        toast(`导入 ${data.imported} 个书签，跳过 ${data.skipped} 个${errors}`)
+        await loadStats()
+        await loadList()
+        await loadViews()
+        return
+      }
+      const bundle = JSON.parse(text)
       const data = await api('/import', { method: 'POST', body: JSON.stringify(bundle) })
       const errors = Array.isArray(data.errors) && data.errors.length > 0 ? `，${data.errors.length} 条错误` : ''
       toast(`导入 ${data.imported} 篇，跳过 ${data.skipped} 篇${errors}`)
@@ -1140,6 +1162,31 @@ els.detail.addEventListener('click', async event => {
       toast('已复制链接')
     } catch {
       toast('复制失败，请手动复制地址栏', true)
+    }
+    return
+  }
+  if (action === 'fetch') {
+    if (item.url === '') return
+    const button = event.target.closest('[data-action="fetch"]')
+    if (button !== null) {
+      button.disabled = true
+      button.textContent = '抓取中…'
+    }
+    try {
+      await api('/clip', {
+        method: 'POST',
+        body: JSON.stringify({ url: item.url, force: true }),
+      })
+      toast('正文已抓取')
+      await loadStats()
+      await loadList()
+      await select(item.id)
+    } catch (error) {
+      toast(error.message, true)
+      if (button !== null) {
+        button.disabled = false
+        button.textContent = '抓取正文'
+      }
     }
     return
   }

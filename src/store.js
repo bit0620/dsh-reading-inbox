@@ -10,6 +10,7 @@ import {
   resolveAnnotations,
 } from './annotations.js'
 import { parseAiResult } from './ai.js'
+import { parseBookmarksHtml } from './bookmarks.js'
 import { fetchBinary, fetchHtml } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, renderMarkdown, renderedText } from './markdown.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
@@ -205,6 +206,7 @@ function publicMeta(meta) {
     summary: meta.ai?.summary ?? '',
     aiTags: Array.isArray(meta.ai?.tags) ? meta.ai.tags : [],
     progress: publicProgress(meta.progress),
+    bookmark: meta.bookmark === true,
   }
 }
 
@@ -680,7 +682,7 @@ export class ReadingInbox {
     return run
   }
 
-  async saveText(input = {}) {
+  async saveText(input = {}, options = {}) {
     await this.ready()
     const rawMarkdown = String(input.markdown ?? '').trim()
     const rawHtml = String(input.html ?? '').trim()
@@ -756,10 +758,10 @@ export class ReadingInbox {
         annotationCount: 0,
         assets: [],
         provenance: {
-          source: 'manual',
+          source: input.bookmark === true ? 'bookmark' : 'manual',
           requestedUrl: url,
           fetchedAt: nowIso(),
-          extractor: 'manual',
+          extractor: input.bookmark === true ? 'bookmark' : 'manual',
         },
         contentHash: digest(markdown, 16),
         manual: true,
@@ -767,6 +769,7 @@ export class ReadingInbox {
         htmlPath: `clips/${id}/original.html`,
         metaPath: `clips/${id}/meta.json`,
       }
+      if (input.bookmark === true) meta.bookmark = true
 
       const clipDir = join(this.clipsDir, id)
       await mkdir(clipDir, { recursive: true })
@@ -778,10 +781,41 @@ export class ReadingInbox {
       this._byId.set(meta.id, meta)
       if (url !== '') this._byUrl.set(url, meta)
       this._search.add(toSearchDoc(meta, markdown))
-      await this.persist()
+      if (options.persist !== false) await this.persist()
 
       return { ...publicMeta(meta), duplicate: false, preview: markdown.slice(0, 1_500) }
     })
+  }
+
+  async importBookmarks(html) {
+    await this.ready()
+    const bookmarks = parseBookmarksHtml(html)
+    if (bookmarks.length === 0) throw new Error('没有找到可导入的书签链接')
+    let imported = 0
+    let skipped = 0
+    const errors = []
+    for (let index = 0; index < bookmarks.length; index += 1) {
+      const bookmark = bookmarks[index]
+      try {
+        const result = await this.saveText({
+          title: bookmark.title || bookmark.url,
+          url: bookmark.url,
+          text: `书签导入，尚未抓取正文。\n\n${bookmark.url}`,
+          tags: bookmark.tags,
+          bookmark: true,
+        }, { persist: false })
+        if (result.duplicate) skipped += 1
+        else imported += 1
+      } catch (error) {
+        errors.push({
+          index,
+          url: bookmark.url,
+          message: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
+    if (imported > 0) await this.persist()
+    return { imported, skipped, errors, total: bookmarks.length }
   }
 
   async _clipOnce(url, options = {}) {
@@ -933,6 +967,8 @@ export class ReadingInbox {
     meta.truncated = parsed.truncated === true
     meta.annotationCount = (await this.readAnnotations(meta)).length
     meta.updatedAt = now
+    delete meta.bookmark
+    meta.manual = false
     meta.assets = assets
     meta.provenance = {
       requestedUrl,
@@ -1267,6 +1303,7 @@ export class ReadingInbox {
             annotationCount: annotations.length,
             contentHash: digest(article, 16),
             manual: metaIn.manual === true,
+            bookmark: metaIn.bookmark === true,
             articlePath: `clips/${id}/article.md`,
             htmlPath: `clips/${id}/original.html`,
             metaPath: `clips/${id}/meta.json`,

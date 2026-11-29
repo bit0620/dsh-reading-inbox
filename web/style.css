@@ -345,6 +345,23 @@ button.primary:disabled { opacity: .55; cursor: default; }
 
 .tag:hover { color: var(--text); background: var(--panel-3); }
 
+.bookmark-chip {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.bookmark-note {
+  max-width: 780px;
+  margin: 16px auto 0;
+  padding: 10px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
 .tag-source {
   margin-left: 4px;
   padding: 0 4px;

@@ -9,3 +9,5 @@ Thumbs.db
 coverage/
 .dsh-eval/
 .dev-inbox/
+
+clash-verge.yaml

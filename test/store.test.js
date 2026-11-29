@@ -489,6 +489,49 @@ test('tag sources distinguish user, default, page and AI tags', async (t) => {
   })
 })
 
+test('imports bookmarks as placeholders and fetches them on demand', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-bookmarks-'))
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(fixture)
+  })
+  const port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+  const url = `http://127.0.0.1:${port}/article`
+  const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p>
+    <DT><H3>技术</H3><DL><p>
+      <DT><A HREF="${url}" TAGS="阅读">本地文章</A>
+    </DL><p>
+  </DL><p>`
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+  }))
+
+  const imported = await inbox.importBookmarks(html)
+  assert.equal(imported.imported, 1)
+  assert.equal(imported.skipped, 0)
+  const list = await inbox.list({ includeTagSources: true })
+  const item = list.items[0]
+  assert.equal(item.bookmark, true)
+  assert.deepEqual(item.tags, ['技术', '阅读'])
+  assert.deepEqual(item.tagSources, { 技术: 'user', 阅读: 'user' })
+  assert.match((await inbox.get(item.id)).content, /书签导入/)
+
+  const again = await inbox.importBookmarks(html)
+  assert.equal(again.imported, 0)
+  assert.equal(again.skipped, 1)
+
+  const refreshed = await inbox.clip(url, { force: true })
+  assert.equal(refreshed.bookmark, false)
+  assert.equal((await inbox.get(refreshed.id)).bookmark, false)
+  assert.match((await inbox.get(refreshed.id)).content, /第一段正文/)
+  await assert.rejects(() => inbox.importBookmarks('<p>not bookmarks</p>'), /没有找到可导入的书签链接/)
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

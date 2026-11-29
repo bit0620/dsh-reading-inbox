@@ -30,12 +30,13 @@ const metaProperties = {
   summary: { type: 'string' },
   aiTags: { type: 'array', items: { type: 'string' } },
   progress: progressSchema,
+  bookmark: { type: 'boolean' },
 }
 
 const metaRequired = [
   'id', 'title', 'url', 'site', 'author', 'published', 'clippedAt',
   'tags', 'status', 'excerpt', 'wordCount', 'charCount', 'lang', 'images', 'truncated',
-  'annotationCount', 'summary', 'aiTags', 'progress',
+  'annotationCount', 'summary', 'aiTags', 'progress', 'bookmark',
 ]
 
 const annotationProperties = {

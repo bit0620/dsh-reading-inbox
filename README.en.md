@@ -28,6 +28,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **One-step clipping** — paste a URL; Readability extracts the article; Markdown + original HTML + title/author/date/source/excerpt are saved.
 - **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same inbox.
 - **Import/export** — download all clips as JSON (optionally with original HTML) or one Markdown file; import JSON to restore clips, annotations and saved views.
+- **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
 - **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden and everything else still works.
 - **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage.
@@ -53,7 +54,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.8.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.9.0`.
 
 From GitHub:
 
@@ -76,7 +77,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 ### In the inbox
 
 1. Paste a URL into the top bar and press Enter; use “Paste text” for content without a URL.
-2. “Export” downloads all clips as JSON; “Import” restores a previous JSON export. Click an item to read it; mark read, archive, copy the link, export Markdown, or edit tags on the right.
+2. “Export” downloads all clips as JSON; “Import” restores a previous JSON export or accepts a browser bookmark HTML file. Click an item to read it; mark read, archive, copy the link, export Markdown, or edit tags on the right.
 3. Select text in the article: a highlight toolbar appears. Pick a color, add an optional note, and save.
 4. The search box searches title, body, tags and source as you type. Combine `tag:`, `is:`, `site:`, `after:` and `has:highlight` filters when needed.
 5. Save the current query as a view below the search box; one click restores the same filters.
@@ -155,7 +156,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
         ├── original.html       # original HTML snapshot (archive only, never rendered)
         ├── assets/             # optional localized article images
         ├── annotations.json    # highlights/notes (created on the first annotation)
-        └── meta.json           # title, URL, author, date, tags and sources, status, annotation count, AI summary, reading progress
+        └── meta.json           # title, URL, author, date, tags and sources, status, annotation count, AI summary, reading progress, bookmark placeholder flag
 ```
 
 Back up the whole directory, or sync `clips/` and `index.json`.
@@ -197,7 +198,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 52 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, assets, AI parsing/enrichment, reading progress, tag sources, client bundle
+npm test               # 56 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, assets, AI parsing/enrichment, reading progress, tag sources, bookmark import, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -214,12 +215,13 @@ Layout:
 
 ## Limits and roadmap
 
-0.8.0 is deliberately small:
+0.9.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
 - [ ] No PDF support; use `dsh-pdf-mineru` or a document reader for PDFs.
-- [ ] No browser extension or RSS import yet; URL, paste-text, JSON import/export and agent tools are covered.
+- [x] Browser bookmark HTML import (placeholders with fetch-on-demand).
+- [ ] No browser extension or RSS import yet; URL, paste-text, JSON/bookmark import and agent tools are covered.
 - [ ] No sync/backup yet; the directory is portable.
 - [x] AI summary and auto tags (optional, uses the DSH default model).
 - [x] Reading progress and resume (percentage, character offset, anchor text, list progress bar).

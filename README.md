@@ -28,6 +28,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **一键剪藏**：粘贴 URL → Readability 提取正文 → Markdown + 原文 HTML + 标题/作者/日期/来源/摘要。
 - **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一收件箱条目。
 - **导入/导出**：一键导出全部 JSON（可选原始 HTML）或全部 Markdown；导入 JSON 恢复文章、批注和保存视图。
+- **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
 - **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；摘要与标签都会进入检索，Agent 可调用 `reading_enrich`。没有配置默认模型时按钮隐藏，其余功能不受影响。
 - **阅读进度与续读**：滚动时自动记录百分比、字符偏移和最多 80 字的引文锚点；重新打开文章会回到上次位置，列表显示进度条和百分比。
@@ -53,7 +54,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.8.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.9.0`。
 
 直接从 GitHub 安装：
 
@@ -76,7 +77,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 ### 在收件箱里
 
 1. 把网页链接粘贴到顶部的输入框，回车；没有链接的内容用“粘贴文本”保存。
-2. 顶部“导出”下载全部 JSON；“导入”可以恢复之前导出的 JSON。左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、编辑标签。
+2. 顶部“导出”下载全部 JSON；“导入”可以恢复之前导出的 JSON，也可以直接选择浏览器导出的 HTML 书签文件。左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、编辑标签。
 3. 选中正文文字，会浮出高亮工具栏：选颜色、写批注（可选），点“保存高亮”。
 4. 搜索框支持标题、正文、标签、来源；输入即搜。也可以用 `tag:`、`is:`、`site:`、`after:`、`has:highlight` 组合查询。
 5. 搜索框下方可以把当前查询存成“视图”，下次点一下就能回到同一组筛选。
@@ -155,7 +156,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
         ├── original.html       # 原始 HTML 快照（只存档，不渲染）
         ├── assets/             # 可选：本地化后的正文图片
         ├── annotations.json    # 划线/批注（首次批注时生成）
-        └── meta.json           # 标题、URL、作者、日期、标签及来源、状态、批注数、AI 摘要、阅读进度
+        └── meta.json           # 标题、URL、作者、日期、标签及来源、状态、批注数、AI 摘要、阅读进度、书签占位标记
 ```
 
 `index.json` 是唯一索引；可以直接备份整个目录，或只同步 `clips/` 和 `index.json`。
@@ -197,7 +198,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 52 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、图片本地化、AI 解析与富化、阅读进度、标签来源、客户端 bundle
+npm test               # 56 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、图片本地化、AI 解析与富化、阅读进度、标签来源、书签导入、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -214,12 +215,13 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.8.0，刻意不做大而全：
+当前版本是 0.9.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
 - [ ] 暂不支持 PDF；PDF 请用 `dsh-pdf-mineru` 或文档阅读插件。
-- [ ] 暂无浏览器扩展 / RSS 导入；已有 URL、粘贴文本、JSON 导入/导出和 Agent 工具。
+- [x] 浏览器书签 HTML 导入（占位条目 + 详情页一键抓取）。
+- [ ] 暂无浏览器扩展 / RSS 导入；已有 URL、粘贴文本、JSON/书签导入和 Agent 工具。
 - [ ] 暂无同步/备份；先保证本地目录可复制。
 - [x] AI 摘要与自动标签（可选，使用 DSH 默认模型）。
 - [x] 阅读进度与续读（百分比 + 字符偏移 + 引文锚点，列表进度条）。
