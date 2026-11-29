@@ -142,6 +142,28 @@ function toSearchDoc(meta, body) {
   }
 }
 
+function normalizeProgress(value) {
+  if (value === null || typeof value !== 'object') return undefined
+  const percent = Number(value.percent)
+  const offset = Number(value.offset)
+  const anchor = typeof value.anchor === 'string' ? value.anchor.trim().slice(0, 120) : ''
+  const updatedAt = typeof value.updatedAt === 'string' && !Number.isNaN(Date.parse(value.updatedAt))
+    ? value.updatedAt
+    : ''
+  const normalized = {
+    percent: Number.isFinite(percent) ? Math.max(0, Math.min(100, Math.round(percent))) : 0,
+    offset: Number.isFinite(offset) ? Math.max(0, Math.min(10_000_000, Math.floor(offset))) : 0,
+    anchor,
+    updatedAt,
+  }
+  if (normalized.percent === 0 && normalized.offset === 0 && normalized.anchor === '') return undefined
+  return normalized
+}
+
+function publicProgress(value) {
+  return normalizeProgress(value) ?? { percent: 0, offset: 0, anchor: '', updatedAt: '' }
+}
+
 function publicMeta(meta) {
   return {
     id: meta.id,
@@ -162,6 +184,7 @@ function publicMeta(meta) {
     annotationCount: Number.isInteger(meta.annotationCount) ? meta.annotationCount : 0,
     summary: meta.ai?.summary ?? '',
     aiTags: Array.isArray(meta.ai?.tags) ? meta.ai.tags : [],
+    progress: publicProgress(meta.progress),
   }
 }
 
@@ -591,6 +614,24 @@ export class ReadingInbox {
       await this.persist()
       return { ...publicMeta(meta), provider: meta.ai.provider, model: meta.ai.model }
     })
+  }
+
+  async saveProgress(id, patch = {}) {
+    await this.ready()
+    const meta = this._byId.get(String(id))
+    if (meta === undefined) throw new Error(`找不到文章：${id}`)
+    const current = publicProgress(meta.progress)
+    const now = nowIso()
+    const next = normalizeProgress({
+      percent: patch.percent === undefined ? current.percent : patch.percent,
+      offset: patch.offset === undefined ? current.offset : patch.offset,
+      anchor: patch.anchor === undefined ? current.anchor : patch.anchor,
+      updatedAt: now,
+    }) ?? { percent: 0, offset: 0, anchor: '', updatedAt: now }
+    meta.progress = next
+    await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+    await this.persist()
+    return publicMeta(meta)
   }
 
   async clip(rawUrl, options = {}) {
@@ -1139,6 +1180,7 @@ export class ReadingInbox {
             : ''
           const aiTags = aiIn !== null ? normalizeTags(aiIn.tags).slice(0, 8) : []
           const tags = normalizeTags([...normalizeTags(metaIn.tags), ...aiTags])
+          const progress = normalizeProgress(metaIn.progress)
           const annotations = (Array.isArray(raw.annotations) ? raw.annotations : [])
             .filter(annotation => annotation !== null && typeof annotation === 'object' && typeof annotation.id === 'string')
             .map(annotation => ({
@@ -1187,6 +1229,7 @@ export class ReadingInbox {
               status: 'ok',
             }
           }
+          if (progress !== undefined) meta.progress = progress
           const originalHtml = typeof raw.originalHtml === 'string' && raw.originalHtml !== ''
             ? raw.originalHtml
             : renderMarkdown(article)

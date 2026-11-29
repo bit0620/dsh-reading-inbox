@@ -300,6 +300,24 @@ button.primary:disabled { opacity: .55; cursor: default; }
   flex-wrap: wrap;
 }
 
+.item-progress {
+  height: 3px;
+  margin-top: 7px;
+  border-radius: 999px;
+  background: var(--panel-3);
+  overflow: hidden;
+}
+
+.item-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width .2s;
+}
+
+.item-progress-label { color: var(--accent-text); }
+
 .status-dot {
   width: 6px;
   height: 6px;

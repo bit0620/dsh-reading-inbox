@@ -85,6 +85,14 @@ dsh --profile inbox-web --no-open --port 4191
 5. 再点“重新摘要”，摘要更新，旧的自动标签被替换，手动标签保留。
 6. 换一个没有默认模型的 profile：`/api/health` 的 `ai` 应为 `false`，详情页不显示“AI 摘要”，`reading_enrich` 应返回“AI 摘要不可用”。
 
+### 3.6 阅读进度与续读
+
+1. 打开一篇较长文章，滚动到大约一半，停止约 1 秒。
+2. 左侧列表应出现百分比和进度条；`clips/<id>/meta.json` 的 `progress` 应有 `percent`、`offset`、`anchor`、`updatedAt`。
+3. 切到别的文章再切回来，应自动回到刚才的位置附近，而不是文章顶部。
+4. 刷新页面后重新打开同一篇，仍应回到该位置；直接访问 `/api/items/<id>` 应返回 `progress`。
+5. 把同一篇重新剪藏（`reading_clip` + `force: true`）后打开，引文锚点仍能找到时复用位置，找不到时按百分比恢复。
+
 ## 4. Agent 工具
 
 在对话里说：

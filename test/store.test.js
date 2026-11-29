@@ -397,6 +397,45 @@ test('AI enrichment requires a configured model and imports its metadata', async
   assert.equal((await target.list({ q: 'tag:导入标签' })).total, 1)
 })
 
+test('saves, clamps and round-trips reading progress', async (t) => {
+  const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-progress-a-'))
+  const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-progress-b-'))
+  t.after(async () => {
+    await rm(dirA, { recursive: true, force: true })
+    await rm(dirB, { recursive: true, force: true })
+  })
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirA }))
+  const note = await inbox.saveText({ title: '进度测试', text: '第一段正文。\n\n第二段正文。' })
+
+  const saved = await inbox.saveProgress(note.id, {
+    percent: 37.6,
+    offset: 12.9,
+    anchor: '  读到这里的句子  ',
+  })
+  assert.equal(saved.progress.percent, 38)
+  assert.equal(saved.progress.offset, 12)
+  assert.equal(saved.progress.anchor, '读到这里的句子')
+  assert.ok(saved.progress.updatedAt !== '')
+
+  const clamped = await inbox.saveProgress(note.id, { percent: 250, offset: -8 })
+  assert.equal(clamped.progress.percent, 100)
+  assert.equal(clamped.progress.offset, 0)
+
+  const listed = await inbox.list()
+  assert.equal(listed.items[0].progress.percent, 100)
+
+  const reopened = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirA }))
+  await reopened.ready()
+  assert.equal((await reopened.get(note.id)).progress.anchor, '读到这里的句子')
+
+  const bundle = await inbox.exportBundle()
+  assert.equal(bundle.clips[0].meta.progress.percent, 100)
+  const target = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
+  await target.importBundle(bundle)
+  assert.equal((await target.get(note.id)).progress.percent, 100)
+  await assert.rejects(() => inbox.saveProgress('missing', { percent: 1 }), /找不到文章/)
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

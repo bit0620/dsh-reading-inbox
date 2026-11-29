@@ -303,6 +303,7 @@ function renderList() {
     article.dataset.id = item.id
     article.tabIndex = 0
     article.setAttribute('role', 'button')
+    const percent = Math.max(0, Math.min(100, Math.round(Number(item.progress?.percent) || 0)))
     article.innerHTML = `
       <div class="item-top">
         <span class="site">${escapeHtml(item.site || item.url)}</span>
@@ -316,8 +317,10 @@ function renderList() {
         <span>·</span>
         <span>${fmtWords(item.wordCount)}</span>
         ${item.annotationCount > 0 ? `<span>·</span><span>${item.annotationCount} 批注</span>` : ''}
+        ${percent > 0 ? `<span>·</span><span class="item-progress-label">${percent}%</span>` : ''}
         ${item.tags.slice(0, 3).map(tagButton).join('')}
       </div>
+      ${percent > 0 ? `<div class="item-progress" aria-hidden="true"><span class="item-progress-fill" style="width:${percent}%"></span></div>` : ''}
     `
     fragment.append(article)
   }
@@ -635,11 +638,15 @@ function renderDetail() {
 
 async function select(id) {
   try {
+    const previousId = state.selected?.id
+    if (previousId !== id) await flushProgress()
     const data = await api(`/items/${encodeURIComponent(id)}`)
+    const changed = previousId !== data.item.id
     state.selected = data.item
     renderDetail()
     updateSelectedInList()
     els.layout.classList.add('detail-open')
+    if (changed) restoreProgress(data.item)
   } catch (error) {
     toast(error.message, true)
   }
@@ -658,6 +665,213 @@ async function updateItem(id, patch) {
   } catch (error) {
     toast(error.message, true)
   }
+}
+
+function articleTextNodes(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const nodes = []
+  let node
+  while ((node = walker.nextNode()) !== null) {
+    if (node.nodeValue !== null && node.nodeValue !== '') nodes.push(node)
+  }
+  return nodes
+}
+
+function codePointLengthOf(value) {
+  return Array.from(String(value ?? '')).length
+}
+
+function codePointOffsetOfNode(nodes, target, utf16Offset) {
+  let total = 0
+  for (const node of nodes) {
+    if (node === target) return total + codePointLengthOf(node.nodeValue.slice(0, utf16Offset))
+    total += codePointLengthOf(node.nodeValue)
+  }
+  return total
+}
+
+function progressAtScroll() {
+  const article = els.detail.querySelector('.article')
+  if (article === null) return null
+  const detailRect = els.detail.getBoundingClientRect()
+  const articleRect = article.getBoundingClientRect()
+  const articleTop = articleRect.top - detailRect.top + els.detail.scrollTop
+  const articleHeight = Math.max(1, articleRect.height)
+  const readingLine = els.detail.scrollTop + Math.min(120, els.detail.clientHeight * 0.25)
+  const percent = Math.max(0, Math.min(100, Math.round(((readingLine - articleTop) / articleHeight) * 100)))
+
+  const nodes = articleTextNodes(article)
+  let offset = 0
+  let anchor = ''
+  if (nodes.length > 0) {
+    const viewportTop = detailRect.top + Math.min(120, els.detail.clientHeight * 0.25)
+    let target = null
+    for (const node of nodes) {
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const rect = range.getBoundingClientRect()
+      if (rect.height > 0 && rect.bottom > viewportTop) {
+        target = { node, rect }
+        break
+      }
+    }
+    if (target !== null) {
+      let utf16Offset = 0
+      if (typeof document.caretRangeFromPoint === 'function') {
+        const caret = document.caretRangeFromPoint(
+          target.rect.left + Math.min(6, target.rect.width / 2),
+          Math.max(target.rect.top + 2, viewportTop + 2),
+        )
+        if (caret !== null && caret.startContainer === target.node) utf16Offset = caret.startOffset
+      }
+      offset = codePointOffsetOfNode(nodes, target.node, utf16Offset)
+    }
+    const codePoints = Array.from(nodes.map(node => node.nodeValue).join(''))
+    while (offset < codePoints.length && /\s/.test(codePoints[offset])) offset += 1
+    anchor = codePoints.slice(offset, offset + 80).join('').trim()
+    if (anchor === '') offset = 0
+  }
+  return { percent, offset, anchor }
+}
+
+function rangeForProgress(article, progress) {
+  const nodes = articleTextNodes(article)
+  if (nodes.length === 0) return null
+  const fullText = nodes.map(node => node.nodeValue).join('')
+  const codePoints = Array.from(fullText)
+  const anchor = typeof progress.anchor === 'string' ? progress.anchor : ''
+  if (anchor === '') return null
+  let index = -1
+  const offset = Number.isInteger(progress.offset) ? Math.max(0, progress.offset) : 0
+  const probe = codePoints.slice(offset, offset + anchor.length).join('')
+  if (probe.startsWith(anchor.slice(0, Math.min(16, anchor.length)))) {
+    index = offset
+  } else {
+    const found = fullText.indexOf(anchor)
+    if (found >= 0) index = codePointLengthOf(fullText.slice(0, found))
+  }
+  if (index < 0 || index >= codePoints.length) return null
+
+  let remaining = index
+  for (const node of nodes) {
+    const length = codePointLengthOf(node.nodeValue)
+    if (remaining < length) {
+      let start = 0
+      let count = 0
+      while (start < node.nodeValue.length && count < remaining) {
+        const code = node.nodeValue.codePointAt(start)
+        start += code > 0xffff ? 2 : 1
+        count += 1
+      }
+      let end = start
+      let endCount = 0
+      while (end < node.nodeValue.length && endCount < Math.max(1, Math.min(anchor.length, 80))) {
+        const code = node.nodeValue.codePointAt(end)
+        end += code > 0xffff ? 2 : 1
+        endCount += 1
+      }
+      const range = document.createRange()
+      range.setStart(node, start)
+      range.setEnd(node, end)
+      return range
+    }
+    remaining -= length
+  }
+  return null
+}
+
+let progressTimer = null
+let progressRestoring = false
+
+function restoreProgress(item) {
+  const article = els.detail.querySelector('.article')
+  if (article === null) return
+  const progress = item.progress
+  if (progress === undefined || (progress.percent <= 0 && progress.offset <= 0)) {
+    els.detail.scrollTop = 0
+    return
+  }
+  progressRestoring = true
+  let firstTop = null
+  const apply = () => {
+    if (state.selected?.id !== item.id) return false
+    const range = rangeForProgress(article, progress)
+    if (range !== null) {
+      const rect = range.getBoundingClientRect()
+      const detailRect = els.detail.getBoundingClientRect()
+      els.detail.scrollTop = Math.max(0, rect.top - detailRect.top + els.detail.scrollTop - 72)
+    } else {
+      const max = Math.max(0, els.detail.scrollHeight - els.detail.clientHeight)
+      els.detail.scrollTop = max * (progress.percent / 100)
+    }
+    return true
+  }
+  if (!apply()) {
+    progressRestoring = false
+    return
+  }
+  firstTop = els.detail.scrollTop
+  setTimeout(() => {
+    if (state.selected?.id !== item.id) return
+    if (firstTop !== null && Math.abs(els.detail.scrollTop - firstTop) > 24) return
+    apply()
+  }, 300)
+  setTimeout(() => { progressRestoring = false }, 500)
+}
+
+function updateProgressBadges(item) {
+  const percent = Math.max(0, Math.min(100, Math.round(Number(item.progress?.percent) || 0)))
+  const row = els.list.querySelector(`[data-id="${CSS.escape(item.id)}"]`)
+  if (row === null) return
+  const fill = row.querySelector('.item-progress-fill')
+  const label = row.querySelector('.item-progress-label')
+  if ((percent > 0 && (fill === null || label === null)) || (percent === 0 && fill !== null)) {
+    const scrollTop = els.list.scrollTop
+    renderList()
+    els.list.scrollTop = scrollTop
+    return
+  }
+  if (fill !== null) fill.style.width = `${percent}%`
+  if (label !== null) label.textContent = `${percent}%`
+}
+
+function scheduleSaveProgress() {
+  if (state.selected === null || progressRestoring) return
+  clearTimeout(progressTimer)
+  progressTimer = setTimeout(() => { void saveProgressNow() }, 1_000)
+}
+
+async function saveProgressNow() {
+  if (progressRestoring) return
+  clearTimeout(progressTimer)
+  progressTimer = null
+  const item = state.selected
+  if (item === null) return
+  const progress = progressAtScroll()
+  if (progress === null) return
+  const current = item.progress ?? {}
+  if (progress.percent === current.percent
+    && progress.offset === current.offset
+    && progress.anchor === current.anchor) return
+  item.progress = { ...progress, updatedAt: new Date().toISOString() }
+  const listItem = state.items.find(entry => entry.id === item.id)
+  if (listItem !== undefined) listItem.progress = item.progress
+  updateProgressBadges(item)
+  try {
+    await api(`/items/${encodeURIComponent(item.id)}/progress`, {
+      method: 'PATCH',
+      body: JSON.stringify(progress),
+    })
+  } catch {
+    // Reading progress is best-effort; never interrupt reading with a toast.
+  }
+}
+
+async function flushProgress() {
+  if (progressTimer === null) return
+  clearTimeout(progressTimer)
+  progressTimer = null
+  await saveProgressNow()
 }
 
 function setTag(tag) {
@@ -1020,7 +1234,10 @@ els.detail.addEventListener('keyup', event => {
   clearTimeout(selectionTimer)
   selectionTimer = setTimeout(updateSelectionToolbar, 0)
 })
-els.detail.addEventListener('scroll', hideSelectionToolbar, { passive: true })
+els.detail.addEventListener('scroll', () => {
+  hideSelectionToolbar()
+  scheduleSaveProgress()
+}, { passive: true })
 window.addEventListener('resize', hideSelectionToolbar)
 els.detail.addEventListener('keydown', event => {
   if (event.key !== 'Enter') return

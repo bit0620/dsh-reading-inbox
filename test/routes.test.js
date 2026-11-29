@@ -125,6 +125,30 @@ test('clip API forwards the image policy and force flag', async () => {
   assert.equal(received.options.force, true)
 })
 
+test('progress API forwards the reading position and rejects GET', async () => {
+  let received
+  const inbox = {
+    async saveProgress(id, body) {
+      received = { id, body }
+      return { id, progress: { percent: 42, offset: 10, anchor: '读到', updatedAt: '2026-11-29T00:00:00.000Z' } }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+
+  const saved = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/items/clip-1/progress',
+    'PATCH',
+    { percent: 42, offset: 10, anchor: '读到' },
+  ))
+  assert.equal(saved.status, 200)
+  assert.equal(received.id, 'clip-1')
+  assert.equal(received.body.percent, 42)
+  assert.equal(JSON.parse(saved.body).item.progress.percent, 42)
+
+  const rejected = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/progress'))
+  assert.equal(rejected.status, 405)
+})
+
 test('asset route serves sandboxed images and rejects writes', async () => {
   const image = Buffer.from([0x89, 0x50, 0x4e, 0x47])
   const inbox = {

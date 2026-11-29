@@ -30,6 +30,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **导入/导出**：一键导出全部 JSON（可选原始 HTML）或全部 Markdown；导入 JSON 恢复文章、批注和保存视图。
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
 - **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；摘要与标签都会进入检索，Agent 可调用 `reading_enrich`。没有配置默认模型时按钮隐藏，其余功能不受影响。
+- **阅读进度与续读**：滚动时自动记录百分比、字符偏移和最多 80 字的引文锚点；重新打开文章会回到上次位置，列表显示进度条和百分比。
 - **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、详情阅读、复制链接、导出 Markdown。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题和标签权重更高。纯本地，不调用模型。
@@ -51,7 +52,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.6.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.7.0`。
 
 直接从 GitHub 安装：
 
@@ -80,6 +81,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 5. 搜索框下方可以把当前查询存成“视图”，下次点一下就能回到同一组筛选。
 6. 点标签可以按标签筛选；点正文里的高亮或批注列表里的“定位”可以回到原文。
 7. 详情页点“AI 摘要”生成摘要和自动标签；再次点击可重新生成并替换上一轮的自动标签，手动标签会保留。
+8. 阅读时不用手动保存进度：滚动停止约 1 秒后会记录位置，下次打开自动回到上次阅读处；列表里的百分比和进度条可以快速找到读了一半的文章。
 
 ### 让 Agent 帮你
 
@@ -151,7 +153,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
         ├── original.html       # 原始 HTML 快照（只存档，不渲染）
         ├── assets/             # 可选：本地化后的正文图片
         ├── annotations.json    # 划线/批注（首次批注时生成）
-        └── meta.json           # 标题、URL、作者、日期、标签、状态、批注数、AI 摘要
+        └── meta.json           # 标题、URL、作者、日期、标签、状态、批注数、AI 摘要、阅读进度
 ```
 
 `index.json` 是唯一索引；可以直接备份整个目录，或只同步 `clips/` 和 `index.json`。
@@ -193,7 +195,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 49 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、图片本地化、AI 解析与富化、客户端 bundle
+npm test               # 51 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、图片本地化、AI 解析与富化、阅读进度、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -210,7 +212,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.6.0，刻意不做大而全：
+当前版本是 0.7.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -218,6 +220,7 @@ npm run verify         # 端到端自检
 - [ ] 暂无浏览器扩展 / RSS 导入；已有 URL、粘贴文本、JSON 导入/导出和 Agent 工具。
 - [ ] 暂无同步/备份；先保证本地目录可复制。
 - [x] AI 摘要与自动标签（可选，使用 DSH 默认模型）。
+- [x] 阅读进度与续读（百分比 + 字符偏移 + 引文锚点，列表进度条）。
 - [ ] 检索是本地 BM25 风格排序；下一步加标题/正文分块与搜索结果高亮。
 
 ## 许可

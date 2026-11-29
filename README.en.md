@@ -30,6 +30,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Import/export** — download all clips as JSON (optionally with original HTML) or one Markdown file; import JSON to restore clips, annotations and saved views.
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
 - **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden and everything else still works.
+- **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage.
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title and tags are boosted. No model call.
@@ -51,7 +52,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.6.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.7.0`.
 
 From GitHub:
 
@@ -80,6 +81,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 5. Save the current query as a view below the search box; one click restores the same filters.
 6. Click any tag to filter by it; click a highlight or “Locate” in the annotation list to jump back to the source sentence.
 7. Press “AI 摘要” in the detail view to generate a summary and auto tags; press again to regenerate. Your own tags are kept, while the previous AI tags are replaced.
+8. Reading progress saves itself: about a second after scrolling stops the plugin records the position, and reopening the article returns there. The list shows a percentage and progress bar.
 
 ### Ask the agent
 
@@ -151,7 +153,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
         ├── original.html       # original HTML snapshot (archive only, never rendered)
         ├── assets/             # optional localized article images
         ├── annotations.json    # highlights/notes (created on the first annotation)
-        └── meta.json           # title, URL, author, date, tags, status, annotation count, AI summary
+        └── meta.json           # title, URL, author, date, tags, status, annotation count, AI summary, reading progress
 ```
 
 Back up the whole directory, or sync `clips/` and `index.json`.
@@ -193,7 +195,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 49 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, assets, AI parsing/enrichment, client bundle
+npm test               # 51 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, assets, AI parsing/enrichment, reading progress, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -210,7 +212,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.6.0 is deliberately small:
+0.7.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -218,6 +220,7 @@ Layout:
 - [ ] No browser extension or RSS import yet; URL, paste-text, JSON import/export and agent tools are covered.
 - [ ] No sync/backup yet; the directory is portable.
 - [x] AI summary and auto tags (optional, uses the DSH default model).
+- [x] Reading progress and resume (percentage, character offset, anchor text, list progress bar).
 - [ ] Search is local BM25-style ranking; add chunking and result highlighting next.
 
 ## License

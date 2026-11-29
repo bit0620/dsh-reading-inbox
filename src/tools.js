@@ -1,3 +1,15 @@
+const progressSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    percent: { type: 'number' },
+    offset: { type: 'integer' },
+    anchor: { type: 'string' },
+    updatedAt: { type: 'string' },
+  },
+  required: ['percent', 'offset', 'anchor', 'updatedAt'],
+}
+
 const metaProperties = {
   id: { type: 'string' },
   title: { type: 'string' },
@@ -17,12 +29,13 @@ const metaProperties = {
   annotationCount: { type: 'integer' },
   summary: { type: 'string' },
   aiTags: { type: 'array', items: { type: 'string' } },
+  progress: progressSchema,
 }
 
 const metaRequired = [
   'id', 'title', 'url', 'site', 'author', 'published', 'clippedAt',
   'tags', 'status', 'excerpt', 'wordCount', 'charCount', 'lang', 'images', 'truncated',
-  'annotationCount', 'summary', 'aiTags',
+  'annotationCount', 'summary', 'aiTags', 'progress',
 ]
 
 const annotationProperties = {
