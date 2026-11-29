@@ -10,6 +10,7 @@ import {
 } from './annotations.js'
 import { fetchHtml } from './fetch.js'
 import { exportMarkdown, parseArticle, renderMarkdown, renderedText } from './markdown.js'
+import { makeSnippet, parseQuery, queryTerms } from './search.js'
 
 const INDEX_VERSION = 1
 const STATUSES = new Set(['unread', 'reading', 'read', 'archived'])
@@ -152,6 +153,7 @@ export class ReadingInbox {
     this.dir = config.dir
     this.clipsDir = join(this.dir, 'clips')
     this.indexPath = join(this.dir, 'index.json')
+    this.viewsPath = join(this.dir, 'views.json')
     this.warnings = []
     this._ready = null
     this._clips = []
@@ -347,6 +349,65 @@ export class ReadingInbox {
     })
   }
 
+  async readViews() {
+    try {
+      const raw = await readFile(this.viewsPath, 'utf8')
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed?.views) ? parsed.views : []
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        this.warnings.push(`视图读取失败：${error instanceof Error ? error.message : String(error)}`)
+      }
+      return []
+    }
+  }
+
+  async listViews() {
+    await this.ready()
+    return this.readViews()
+  }
+
+  async saveView(name, query) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const label = String(name ?? '').trim().slice(0, 60)
+      const q = String(query ?? '').trim().slice(0, 500)
+      if (label === '') throw new Error('视图名称不能为空')
+      if (q === '') throw new Error('视图查询不能为空')
+      const views = await this.readViews()
+      const now = nowIso()
+      const existing = views.find(view => view.query === q)
+      if (existing !== undefined) {
+        existing.name = label
+        existing.updatedAt = now
+        await writeJsonAtomic(this.viewsPath, { version: 1, views })
+        return existing
+      }
+      const used = new Set(views.map(view => view.id))
+      let viewId = `view-${digest(`${q}\n${now}`, 10)}`
+      let counter = 2
+      while (used.has(viewId)) {
+        viewId = `view-${digest(`${q}\n${now}\n${counter}`, 10)}`
+        counter += 1
+      }
+      const view = { id: viewId, name: label, query: q, createdAt: now, updatedAt: now }
+      views.push(view)
+      await writeJsonAtomic(this.viewsPath, { version: 1, views })
+      return view
+    })
+  }
+
+  async deleteView(id) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const views = await this.readViews()
+      const next = views.filter(view => view.id !== String(id))
+      if (next.length === views.length) throw new Error(`找不到视图：${id}`)
+      await writeJsonAtomic(this.viewsPath, { version: 1, views: next })
+      return { count: next.length }
+    })
+  }
+
   async clip(rawUrl, options = {}) {
     await this.ready()
     const url = normalizeUrl(rawUrl)
@@ -512,10 +573,14 @@ export class ReadingInbox {
 
   async search(query) {
     await this.ready()
-    const q = String(query ?? '').trim()
-    if (q === '') return null
+    const parsed = parseQuery(query)
+    if (parsed.text === '') return null
     try {
-      return this._search.search(q).map(result => ({ id: result.id, score: result.score }))
+      return this._search.search(parsed.text).map(result => ({
+        id: result.id,
+        score: result.score,
+        terms: result.terms ?? [],
+      }))
     } catch {
       return []
     }
@@ -523,14 +588,22 @@ export class ReadingInbox {
 
   async list(options = {}) {
     await this.ready()
+    const parsed = parseQuery(options.q)
+    const terms = queryTerms(parsed)
     const status = options.status ?? 'all'
     const tag = String(options.tag ?? '').trim().toLowerCase()
+    const tags = [tag, ...parsed.tags].filter(value => value !== '')
     const limit = Math.max(1, Math.min(200, Number(options.limit) || 50))
     const offset = Math.max(0, Number(options.offset) || 0)
 
     let source
-    const ranked = await this.search(options.q)
-    if (ranked !== null) {
+    if (parsed.text !== '') {
+      let ranked = []
+      try {
+        ranked = this._search.search(parsed.text)
+      } catch {
+        ranked = []
+      }
       const scoreById = new Map(ranked.map(item => [item.id, item.score]))
       source = this._clips
         .filter(item => scoreById.has(item.id))
@@ -541,15 +614,36 @@ export class ReadingInbox {
 
     const filtered = source.filter(item => {
       if (status !== 'all' && item.status !== status) return false
-      if (tag !== '' && !(item.tags ?? []).some(value => String(value).toLowerCase() === tag)) return false
+      if (parsed.statuses.length > 0 && !parsed.statuses.includes(item.status)) return false
+      const itemTags = (item.tags ?? []).map(value => String(value).toLowerCase())
+      if (tags.some(value => !itemTags.includes(value))) return false
+      if (parsed.sites.length > 0) {
+        const site = String(item.site ?? '').toLowerCase()
+        let host = ''
+        try { host = new URL(item.url).hostname.toLowerCase() } catch { /* no host */ }
+        if (!parsed.sites.some(value => site.includes(value) || host.includes(value))) return false
+      }
+      const day = String(item.clippedAt ?? '').slice(0, 10)
+      if (parsed.after !== '' && day < parsed.after) return false
+      if (parsed.before !== '' && day > parsed.before) return false
+      if (parsed.hasHighlight && !(Number.isInteger(item.annotationCount) && item.annotationCount > 0)) return false
       return true
     })
+
+    const items = filtered.slice(offset, offset + limit).map(publicMeta)
+    if (terms.length > 0) {
+      for (const item of items) {
+        const body = await this.readBody(item.id).catch(() => '')
+        const snippet = makeSnippet(`${item.title}\n${renderedText(body)}`, terms)
+        if (snippet !== '') item.snippet = snippet
+      }
+    }
 
     return {
       total: filtered.length,
       offset,
       limit,
-      items: filtered.slice(offset, offset + limit).map(publicMeta),
+      items,
     }
   }
 

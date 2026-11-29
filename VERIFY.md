@@ -55,6 +55,13 @@ dsh --profile inbox-web --no-open --port 4191
 5. 点“导出 Markdown”，下载文件里应出现 `## 批注` 和刚才的引文/笔记。
 6. 直接访问 `http://127.0.0.1:4191/dsh-reading-inbox/api/items/<id>/annotations`，应返回 `{ ok: true, annotations: [...] }`。
 
+### 3.2 检索语法与保存视图
+
+1. 搜索框输入 `is:unread`，列表只应剩下未读文章。
+2. 输入 `tag:测试` 或 `site:example.com`，应只返回对应文章；搜索结果卡片应显示命中片段（snippet）。
+3. 点搜索框下方的“＋ 视图”，输入名称并保存；应出现视图 chip。
+4. 清空搜索后点该 chip，搜索框应恢复保存的查询，列表回到同一组结果；点 chip 上的 × 可删除视图。
+
 ## 4. Agent 工具
 
 在对话里说：

@@ -29,6 +29,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、详情阅读、复制链接、导出 Markdown。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题和标签权重更高。纯本地，不调用模型。
+- **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`site:example.com`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`；结果带命中 snippet；常用查询可存成视图。
 - **Agent 工具**：`reading_clip`、`reading_search`、`reading_list`、`reading_read`、`reading_update`、`reading_highlight`。
 - **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
 - **中文网页友好**：自动识别 GBK / GB2312 / UTF-8 / Big5 编码，避免乱码。
@@ -46,7 +47,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.2.1`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.3.0`。
 
 直接从 GitHub 安装：
 
@@ -71,8 +72,9 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 1. 把网页链接粘贴到顶部的输入框，回车。
 2. 左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、编辑标签。
 3. 选中正文文字，会浮出高亮工具栏：选颜色、写批注（可选），点“保存高亮”。
-4. 搜索框支持标题、正文、标签、来源；输入即搜。
-5. 点标签可以按标签筛选；点正文里的高亮或批注列表里的“定位”可以回到原文。
+4. 搜索框支持标题、正文、标签、来源；输入即搜。也可以用 `tag:`、`is:`、`site:`、`after:`、`has:highlight` 组合查询。
+5. 搜索框下方可以把当前查询存成“视图”，下次点一下就能回到同一组筛选。
+6. 点标签可以按标签筛选；点正文里的高亮或批注列表里的“定位”可以回到原文。
 
 ### 让 Agent 帮你
 
@@ -103,7 +105,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | 工具 | 作用 |
 | --- | --- |
 | `reading_clip` | 抓取 URL，提取正文，保存 Markdown + 原文 HTML，写入索引。重复 URL 默认返回已有条目；`force: true` 重新抓取。 |
-| `reading_search` | 全文搜索，支持 `status` / `tag` 过滤和分页。只返回元数据，不返回全文。 |
+| `reading_search` | 全文搜索，支持 `tag:` / `is:` / `site:` / `after:` / `before:` / `has:highlight` 查询语法、状态/标签过滤和分页；返回元数据 + 命中 snippet，不返回全文。 |
 | `reading_list` | 按时间列出，支持状态/标签过滤。 |
 | `reading_read` | 按 id 读取 Markdown 切片；用 `offset` / `nextOffset` 翻长文，`hasMore` 判断是否读完。 |
 | `reading_update` | 修改阅读状态或标签。状态：`unread` / `reading` / `read` / `archived`。 |
@@ -131,6 +133,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 ```text
 ~/.dsh-reading-inbox/
 ├── index.json                  # 元数据 + 全文检索的源数据
+├── views.json                  # 保存的检索视图
 └── clips/
     └── <id>/
         ├── article.md          # 干净正文（Markdown）
@@ -177,7 +180,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 30 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、客户端 bundle
+npm test               # 36 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -194,7 +197,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.2.1，刻意不做大而全：
+当前版本是 0.3.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [ ] 图片仍引用远程地址；下一步下载到 `clips/<id>/assets/` 做完整离线存档。

@@ -78,6 +78,14 @@ test('clip -> list -> search -> read -> update -> export', async (t) => {
   const tagList = await inbox.list({ tag: '已读' })
   assert.equal(tagList.total, 1)
 
+  const statusQuery = await inbox.list({ q: 'is:read' })
+  assert.equal(statusQuery.total, 1)
+  const tagQuery = await inbox.list({ q: 'tag:已读' })
+  assert.equal(tagQuery.total, 1)
+  const view = await inbox.saveView('已读收件箱', 'is:read tag:已读')
+  assert.equal(view.name, '已读收件箱')
+  assert.equal((await inbox.listViews()).length, 1)
+
   const exported = await inbox.export(clip.id)
   assert.match(exported.markdown, /^---\n/)
   assert.match(exported.markdown, /# 测试文章：阅读收件箱/)
@@ -96,6 +104,10 @@ test('clip -> list -> search -> read -> update -> export', async (t) => {
   const withAnnotations = await inbox.get(clip.id)
   assert.equal(withAnnotations.annotations.length, 1)
   assert.equal(withAnnotations.annotationCount, 1)
+
+  const highlightQuery = await inbox.list({ q: 'has:highlight 收件箱' })
+  assert.equal(highlightQuery.total, 1)
+  assert.match(highlightQuery.items[0].snippet, /收件箱/)
 
   const listWithAnnotations = await inbox.list()
   assert.equal(listWithAnnotations.items[0].annotationCount, 1)
@@ -127,6 +139,8 @@ test('clip -> list -> search -> read -> update -> export', async (t) => {
   const persisted = await reopened.listAnnotations(clip.id)
   assert.equal(persisted.length, 1)
   assert.equal(persisted[0].note, '更新后的批注')
+  assert.equal((await reopened.listViews()).length, 1)
+  assert.equal((await reopened.deleteView(view.id)).count, 0)
 
   const deleted = await reopened.deleteAnnotation(clip.id, annotation.id)
   assert.equal(deleted.count, 0)

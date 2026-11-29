@@ -11,6 +11,7 @@ const state = {
   listToken: 0,
   selection: null,
   selectionColor: 'yellow',
+  views: [],
 }
 
 const ANNOTATION_COLORS = ['yellow', 'green', 'blue', 'red']
@@ -32,6 +33,11 @@ const els = {
   selectionToolbar: $('#selection-toolbar'),
   selectionQuote: $('#selection-quote'),
   selectionNote: $('#selection-note'),
+  views: $('#views'),
+  saveView: $('#save-view'),
+  viewForm: $('#view-form'),
+  viewName: $('#view-name'),
+  viewCancel: $('#view-cancel'),
   toast: $('#toast'),
 }
 
@@ -144,6 +150,104 @@ async function loadStats() {
   }
 }
 
+function currentViewQuery() {
+  const parts = []
+  if (state.q.trim() !== '') parts.push(state.q.trim())
+  if (state.status !== 'all') parts.push(`is:${state.status}`)
+  if (state.tag !== '') parts.push(`tag:${state.tag}`)
+  return parts.join(' ')
+}
+
+function hideViewForm() {
+  if (!els.viewForm) return
+  els.viewForm.hidden = true
+  els.viewName.value = ''
+}
+
+function showViewForm() {
+  if (!els.viewForm) return
+  els.viewForm.hidden = false
+  els.viewName.value = ''
+  els.viewName.focus()
+}
+
+function renderViews() {
+  if (!els.views) return
+  const fragment = document.createDocumentFragment()
+  for (const view of state.views) {
+    const chip = document.createElement('span')
+    chip.className = 'view-chip'
+    const apply = document.createElement('button')
+    apply.type = 'button'
+    apply.className = 'view-name'
+    apply.textContent = view.name
+    apply.title = view.query
+    apply.dataset.viewQuery = view.query
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.className = 'view-remove'
+    remove.textContent = '×'
+    remove.title = '删除视图'
+    remove.dataset.removeView = view.id
+    chip.append(apply, remove)
+    fragment.append(chip)
+  }
+  els.views.replaceChildren(fragment)
+}
+
+async function loadViews() {
+  if (!els.views) return
+  try {
+    const data = await api('/views')
+    state.views = Array.isArray(data.views) ? data.views : []
+    renderViews()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function saveCurrentView() {
+  const query = currentViewQuery()
+  if (query === '') {
+    toast('先输入搜索或选择筛选', true)
+    return
+  }
+  const name = els.viewName.value.trim()
+  if (name === '') {
+    els.viewName.focus()
+    return
+  }
+  try {
+    await api('/views', { method: 'POST', body: JSON.stringify({ name, query }) })
+    hideViewForm()
+    await loadViews()
+    toast('视图已保存')
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function applyView(query) {
+  els.search.value = query
+  state.q = query.trim()
+  state.status = 'all'
+  state.tag = ''
+  els.tagFilter.hidden = true
+  updateTabs()
+  hideViewForm()
+  await loadList()
+}
+
+async function removeView(id) {
+  try {
+    await api(`/views/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    await loadViews()
+    toast('视图已删除')
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
 function renderListLoading() {
   els.list.replaceChildren(...Array.from({ length: 4 }, () => {
     const skeleton = document.createElement('div')
@@ -184,7 +288,7 @@ function renderList() {
         <time>${fmtDate(item.clippedAt)}</time>
       </div>
       <h3>${escapeHtml(item.title)}</h3>
-      <p class="excerpt">${escapeHtml(item.excerpt || '')}</p>
+      <p class="excerpt">${escapeHtml(item.snippet || item.excerpt || '')}</p>
       <div class="item-bottom">
         <span class="status-dot ${escapeAttr(item.status)}"></span>
         <span>${statusLabel(item.status)}</span>
@@ -587,6 +691,27 @@ els.search.addEventListener('input', () => {
   }, 220)
 })
 
+if (els.saveView) els.saveView.addEventListener('click', showViewForm)
+if (els.viewCancel) els.viewCancel.addEventListener('click', hideViewForm)
+if (els.viewForm) {
+  els.viewForm.addEventListener('submit', event => {
+    event.preventDefault()
+    saveCurrentView()
+  })
+}
+if (els.views) {
+  els.views.addEventListener('click', event => {
+    const remove = event.target.closest('[data-remove-view]')
+    if (remove !== null) {
+      event.stopPropagation()
+      removeView(remove.dataset.removeView)
+      return
+    }
+    const apply = event.target.closest('[data-view-query]')
+    if (apply !== null) applyView(apply.dataset.viewQuery)
+  })
+}
+
 els.tabs.addEventListener('click', event => {
   const tab = event.target.closest('[data-status]')
   if (tab === null) return
@@ -761,6 +886,7 @@ document.addEventListener('keydown', event => {
   }
   if (event.key === 'Escape') {
     hideSelectionToolbar()
+    hideViewForm()
     if (document.activeElement === els.search) {
       els.search.value = ''
       state.q = ''
@@ -782,4 +908,5 @@ document.addEventListener('keydown', event => {
 
 updateTabs()
 loadStats()
+loadViews()
 loadList()

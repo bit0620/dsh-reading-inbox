@@ -30,7 +30,16 @@
     <main class="layout" id="layout">
       <aside class="list-pane">
         <div class="list-head">
-          <input id="search" type="search" placeholder="搜索标题、正文、标签…" autocomplete="off">
+          <input id="search" type="search" placeholder="搜索标题、正文、标签… 支持 tag: is: site: after: has:highlight" autocomplete="off">
+          <div class="views-bar">
+            <div id="views" class="views" aria-label="保存的视图"></div>
+            <button type="button" id="save-view" class="view-save" title="保存当前搜索为视图">＋ 视图</button>
+          </div>
+          <form id="view-form" class="view-form" hidden>
+            <input id="view-name" type="text" maxlength="60" placeholder="视图名称">
+            <button type="submit" class="button small primary">保存</button>
+            <button type="button" id="view-cancel" class="button small">取消</button>
+          </form>
           <div class="tabs" id="tabs" role="tablist">
             <button type="button" class="tab active" data-status="all" role="tab">全部 <span id="count-all">0</span></button>
             <button type="button" class="tab" data-status="unread" role="tab">未读 <span id="count-unread">0</span></button>

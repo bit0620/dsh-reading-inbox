@@ -29,6 +29,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title and tags are boosted. No model call.
+- **Search grammar and saved views** — `tag:security`, `is:unread`, `site:example.com`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`; results include a matched snippet; save frequent queries as views.
 - **Agent tools** — `reading_clip`, `reading_search`, `reading_list`, `reading_read`, `reading_update`, `reading_highlight`.
 - **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
 - **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
@@ -46,7 +47,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.2.1`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.3.0`.
 
 From GitHub:
 
@@ -71,8 +72,9 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 1. Paste a URL into the top bar and press Enter.
 2. Click an item to read it. Mark read, archive, copy the link, export Markdown, or edit tags on the right.
 3. Select text in the article: a highlight toolbar appears. Pick a color, add an optional note, and save.
-4. The search box searches title, body, tags and source as you type.
-5. Click any tag to filter by it; click a highlight or “Locate” in the annotation list to jump back to the source sentence.
+4. The search box searches title, body, tags and source as you type. Combine `tag:`, `is:`, `site:`, `after:` and `has:highlight` filters when needed.
+5. Save the current query as a view below the search box; one click restores the same filters.
+6. Click any tag to filter by it; click a highlight or “Locate” in the annotation list to jump back to the source sentence.
 
 ### Ask the agent
 
@@ -103,7 +105,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | Tool | What it does |
 | --- | --- |
 | `reading_clip` | Fetch a URL, extract the article, save Markdown + original HTML, update the index. Duplicate URLs return the existing clip; `force: true` re-fetches. |
-| `reading_search` | Full-text search with `status` / `tag` filters and pagination. Metadata only, not the body. |
+| `reading_search` | Full-text search with `tag:` / `is:` / `site:` / `after:` / `before:` / `has:highlight` grammar, status/tag filters and pagination; returns metadata plus a matched snippet, not the body. |
 | `reading_list` | List by date, filtered by status/tag. |
 | `reading_read` | Read a Markdown slice by id; use `offset` / `nextOffset` for long articles and `hasMore` to know whether it is complete. |
 | `reading_update` | Change status or tags. Status: `unread` / `reading` / `read` / `archived`. |
@@ -131,6 +133,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 ```text
 ~/.dsh-reading-inbox/
 ├── index.json                  # metadata + the source for full-text search
+├── views.json                  # saved search views
 └── clips/
     └── <id>/
         ├── article.md          # clean Markdown body
@@ -177,7 +180,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 30 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, client bundle
+npm test               # 36 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -194,7 +197,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.2.1 is deliberately small:
+0.3.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [ ] Images still point at remote URLs; download them into `clips/<id>/assets/` for a full offline archive.

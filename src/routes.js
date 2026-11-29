@@ -130,6 +130,28 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, ...(await inbox.stats()) })
   }
 
+  if (segments[0] === 'views') {
+    if (segments.length === 1) {
+      if (method === 'GET') {
+        return writeJson(res, 200, { ok: true, views: await inbox.listViews() })
+      }
+      if (method === 'POST') {
+        const body = await readJsonBody(req)
+        if (typeof body.name !== 'string' || typeof body.query !== 'string') {
+          return writeError(res, 400, '缺少 name 或 query')
+        }
+        const view = await inbox.saveView(body.name, body.query)
+        return writeJson(res, 200, { ok: true, view })
+      }
+      return writeError(res, 405, 'method not allowed')
+    }
+    if (segments.length === 2 && method === 'DELETE') {
+      const result = await inbox.deleteView(decodeSegment(segments[1]))
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+    return writeError(res, 405, 'method not allowed')
+  }
+
   if (segments[0] === 'clip' && segments.length === 1) {
     if (method !== 'POST') return writeError(res, 405, 'method not allowed')
     const body = await readJsonBody(req)

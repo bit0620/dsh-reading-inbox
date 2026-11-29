@@ -104,3 +104,30 @@ test('annotation API lists and creates annotations', async () => {
   assert.equal(received.body.quote, '重点句')
   assert.equal(JSON.parse(created.body).annotation.id, 'hl-1')
 })
+
+test('views API lists and saves views', async () => {
+  let received
+  const inbox = {
+    async listViews() {
+      return [{ id: 'view-1', name: '未读', query: 'is:unread' }]
+    },
+    async saveView(name, query) {
+      received = { name, query }
+      return { id: 'view-2', name, query }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+
+  const listed = await call(route.handler, request('/dsh-reading-inbox/api/views'))
+  assert.equal(listed.status, 200)
+  assert.equal(JSON.parse(listed.body).views.length, 1)
+
+  const saved = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/views',
+    'POST',
+    { name: '已读', query: 'is:read' },
+  ))
+  assert.equal(saved.status, 200)
+  assert.deepEqual(received, { name: '已读', query: 'is:read' })
+  assert.equal(JSON.parse(saved.body).view.id, 'view-2')
+})

@@ -85,7 +85,7 @@ const clipListSchema = {
       items: {
         type: 'object',
         additionalProperties: false,
-        properties: metaProperties,
+        properties: { ...metaProperties, snippet: { type: 'string' } },
         required: metaRequired,
       },
     },
@@ -168,7 +168,9 @@ export function registerTools(ctx, { inbox }) {
     name: 'reading_search',
     description:
       'Search the local reading inbox by full-text query, status, and/or tag. ' +
-      'Returns clip metadata (not full article bodies). Use reading_read to load an article.',
+      'Query filters: tag:security, is:unread, site:example.com, after:2026-01-01, ' +
+      'before:2026-12-31, has:highlight. Returns clip metadata plus a short snippet, not full bodies. ' +
+      'Use reading_read to load an article.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -192,6 +194,7 @@ export function registerTools(ctx, { inbox }) {
         for (const item of value.items) {
           lines.push(`- [${item.id}] ${item.title}`)
           lines.push(`  ${item.site || item.url} · ${item.status} · ${item.clippedAt.slice(0, 10)} · ${item.tags.join(', ') || 'no tags'}`)
+          if (item.snippet) lines.push(`  ${item.snippet}`)
         }
         return text(lines.join('\n'))
       },
