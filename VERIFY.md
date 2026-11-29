@@ -46,6 +46,15 @@ dsh --profile inbox-web --no-open --port 4191
 
 如果 `example.com` 正文太短，换一篇真实文章。错误应显示在底部 toast，而不是空白。
 
+### 3.1 高亮与批注
+
+1. 在正文里选中一段文字，应浮出高亮工具栏。
+2. 点一个颜色、写一条批注（可选），点“保存高亮”。
+3. 期望：正文出现彩色高亮，右侧出现“批注”区块；`clips/<id>/annotations.json` 生成；详情头部显示批注数。
+4. 点批注列表里的“定位”，应滚回原文高亮处。
+5. 点“导出 Markdown”，下载文件里应出现 `## 批注` 和刚才的引文/笔记。
+6. 直接访问 `http://127.0.0.1:4191/dsh-reading-inbox/api/items/<id>/annotations`，应返回 `{ ok: true, annotations: [...] }`。
+
 ## 4. Agent 工具
 
 在对话里说：
@@ -71,6 +80,14 @@ dsh --profile inbox-web --no-open --port 4191
 ```
 
 期望：`reading_update` 成功，收件箱里状态变为“已读”。
+
+再问：
+
+```text
+把刚才那篇里的“阅读不是收藏”划线，批注：这是全文的核心
+```
+
+期望：模型调用 `reading_highlight`（`action: create`），收件箱里出现对应高亮和批注。
 
 ## 5. 斜杠命令
 

@@ -56,6 +56,18 @@
     </main>
   </div>
 
+  <div id="selection-toolbar" class="selection-toolbar" hidden>
+    <div class="selection-quote" id="selection-quote"></div>
+    <div class="selection-controls">
+      <button type="button" class="color-dot yellow active" data-color="yellow" aria-label="黄色高亮"></button>
+      <button type="button" class="color-dot green" data-color="green" aria-label="绿色高亮"></button>
+      <button type="button" class="color-dot blue" data-color="blue" aria-label="蓝色高亮"></button>
+      <button type="button" class="color-dot red" data-color="red" aria-label="红色高亮"></button>
+      <input id="selection-note" type="text" maxlength="2000" placeholder="批注（可选）">
+      <button type="button" class="button primary" data-action="save-highlight">保存高亮</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" hidden></div>
   <script src="./app.js" type="module"></script>
 </body>

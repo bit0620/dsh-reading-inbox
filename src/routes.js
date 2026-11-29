@@ -174,6 +174,34 @@ async function handleApi(req, res, url, inbox) {
       return writeError(res, 405, 'method not allowed')
     }
 
+    if (segments.length === 3 && segments[2] === 'annotations') {
+      if (method === 'GET') {
+        const annotations = await inbox.listAnnotations(id)
+        return writeJson(res, 200, { ok: true, annotations, count: annotations.length })
+      }
+      if (method === 'POST') {
+        const body = await readJsonBody(req)
+        const annotation = await inbox.addAnnotation(id, body)
+        const annotations = await inbox.listAnnotations(id)
+        return writeJson(res, 200, { ok: true, annotation, annotations, count: annotations.length })
+      }
+      return writeError(res, 405, 'method not allowed')
+    }
+
+    if (segments.length === 4 && segments[2] === 'annotations') {
+      const annotationId = decodeSegment(segments[3])
+      if (method === 'PATCH') {
+        const body = await readJsonBody(req)
+        const annotation = await inbox.updateAnnotation(id, annotationId, body)
+        return writeJson(res, 200, { ok: true, annotation })
+      }
+      if (method === 'DELETE') {
+        const result = await inbox.deleteAnnotation(id, annotationId)
+        return writeJson(res, 200, { ok: true, ...result })
+      }
+      return writeError(res, 405, 'method not allowed')
+    }
+
     if (segments.length === 3 && segments[2] === 'export') {
       if (method !== 'GET') return writeError(res, 405, 'method not allowed')
       const result = await inbox.export(id)

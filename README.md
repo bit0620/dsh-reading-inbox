@@ -27,8 +27,9 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 
 - **一键剪藏**：粘贴 URL → Readability 提取正文 → Markdown + 原文 HTML + 标题/作者/日期/来源/摘要。
 - **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、详情阅读、复制链接、导出 Markdown。
+- **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题和标签权重更高。纯本地，不调用模型。
-- **Agent 工具**：`reading_clip`、`reading_search`、`reading_list`、`reading_read`、`reading_update`。
+- **Agent 工具**：`reading_clip`、`reading_search`、`reading_list`、`reading_read`、`reading_update`、`reading_highlight`。
 - **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
 - **中文网页友好**：自动识别 GBK / GB2312 / UTF-8 / Big5 编码，避免乱码。
 - **安全默认**：只允许 http/https；逐跳校验重定向；DNS 解析结果在连接时再校验一次（防 DNS rebinding）；拒绝本机/内网/云元数据地址；5 MB、20 秒、5 次重定向的硬上限。
@@ -67,8 +68,9 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 
 1. 把网页链接粘贴到顶部的输入框，回车。
 2. 左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、编辑标签。
-3. 搜索框支持标题、正文、标签、来源；输入即搜。
-4. 点标签可以按标签筛选。
+3. 选中正文文字，会浮出高亮工具栏：选颜色、写批注（可选），点“保存高亮”。
+4. 搜索框支持标题、正文、标签、来源；输入即搜。
+5. 点标签可以按标签筛选；点正文里的高亮或批注列表里的“定位”可以回到原文。
 
 ### 让 Agent 帮你
 
@@ -84,7 +86,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 把刚才那篇标记为已读，再加一个标签：security
 ```
 
-模型会调用 `reading_clip`、`reading_search`、`reading_read`、`reading_update`。系统提示里已经写了这些工具的使用时机。
+模型会调用 `reading_clip`、`reading_search`、`reading_read`、`reading_update`、`reading_highlight`。系统提示里已经写了这些工具的使用时机。
 
 ### 斜杠命令
 
@@ -103,6 +105,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `reading_list` | 按时间列出，支持状态/标签过滤。 |
 | `reading_read` | 按 id 读取 Markdown 切片；用 `offset` / `nextOffset` 翻长文，`hasMore` 判断是否读完。 |
 | `reading_update` | 修改阅读状态或标签。状态：`unread` / `reading` / `read` / `archived`。 |
+| `reading_highlight` | 对文章做划线/批注：`action` 为 `create` / `list` / `update` / `delete`；`create` 传原文里的 `quote`（或 `startOffset`/`endOffset`），可选 `note` 和 `color`。 |
 
 ## 配置
 
@@ -130,7 +133,8 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
     └── <id>/
         ├── article.md          # 干净正文（Markdown）
         ├── original.html       # 原始 HTML 快照（只存档，不渲染）
-        └── meta.json           # 标题、URL、作者、日期、标签、状态
+        ├── annotations.json    # 划线/批注（首次批注时生成）
+        └── meta.json           # 标题、URL、作者、日期、标签、状态、批注数
 ```
 
 `index.json` 是唯一索引；可以直接备份整个目录，或只同步 `clips/` 和 `index.json`。
@@ -156,7 +160,7 @@ npm test
 npm run verify
 ```
 
-`npm run verify` 会启动一个本地测试页，走完“抓取 → 提取 → 索引 → 搜索 → 读取 → 导出”整条链路，并输出机器可读的 JSON。
+`npm run verify` 会启动一个本地测试页，走完“抓取 → 提取 → 索引 → 搜索 → 读取 → 批注 → 导出”整条链路，并输出机器可读的 JSON。
 
 本地看界面：
 
@@ -171,7 +175,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 15 个测试：提取、渲染、SSRF、DNS 校验、存储竞态、检索、路由、客户端 bundle
+npm test               # 27 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -188,14 +192,14 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.1.0，刻意不做大而全：
+当前版本是 0.2.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [ ] 图片仍引用远程地址；下一步下载到 `clips/<id>/assets/` 做完整离线存档。
 - [ ] 暂不支持 PDF；PDF 请用 `dsh-pdf-mineru` 或文档阅读插件。
 - [ ] 暂无浏览器扩展 / RSS 导入；先做 URL 输入和 Agent 工具。
 - [ ] 暂无同步/备份；先保证本地目录可复制。
-- [ ] 检索是本地 BM25 风格排序；下一步加标题/正文分块与高亮。
+- [ ] 检索是本地 BM25 风格排序；下一步加标题/正文分块与搜索结果高亮。
 
 ## 许可
 

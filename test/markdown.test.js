@@ -53,6 +53,26 @@ test('renderMarkdown removes scripts and unsafe links', () => {
   assert.match(html, /rel="noopener noreferrer"/)
 })
 
+test('exportMarkdown appends active annotations when provided', () => {
+  const markdown = exportMarkdown({
+    title: '带批注的文章',
+    url: 'https://example.com/a',
+    site: '示例站',
+    author: '',
+    published: '',
+    clippedAt: '2026-11-29T00:00:00.000Z',
+    tags: [],
+  }, '正文内容', [
+    { quote: '重点句', note: '这里要回看', status: 'active' },
+    { quote: '失效句', note: '', status: 'stale' },
+  ])
+
+  assert.match(markdown, /## 批注/)
+  assert.match(markdown, /> 重点句/)
+  assert.match(markdown, /这里要回看/)
+  assert.doesNotMatch(markdown, /失效句/)
+})
+
 test('exportMarkdown includes YAML frontmatter and a title heading', () => {
   const markdown = exportMarkdown({
     title: '测试文章',

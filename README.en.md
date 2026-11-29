@@ -27,8 +27,9 @@ This plugin is the small implementation of those three things. Everything stays 
 
 - **One-step clipping** — paste a URL; Readability extracts the article; Markdown + original HTML + title/author/date/source/excerpt are saved.
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, reading view, copy link, export Markdown.
+- **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title and tags are boosted. No model call.
-- **Agent tools** — `reading_clip`, `reading_search`, `reading_list`, `reading_read`, `reading_update`.
+- **Agent tools** — `reading_clip`, `reading_search`, `reading_list`, `reading_read`, `reading_update`, `reading_highlight`.
 - **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
 - **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
 - **Safe defaults** — http/https only; every redirect hop is re-validated; DNS answers are checked again at connect time (DNS rebinding defense); loopback, private networks, CGNAT, link-local and cloud metadata addresses are rejected; hard caps of 5 MB, 20 seconds and 5 redirects.
@@ -67,8 +68,9 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 
 1. Paste a URL into the top bar and press Enter.
 2. Click an item to read it. Mark read, archive, copy the link, export Markdown, or edit tags on the right.
-3. The search box searches title, body, tags and source as you type.
-4. Click any tag to filter by it.
+3. Select text in the article: a highlight toolbar appears. Pick a color, add an optional note, and save.
+4. The search box searches title, body, tags and source as you type.
+5. Click any tag to filter by it; click a highlight or “Locate” in the annotation list to jump back to the source sentence.
 
 ### Ask the agent
 
@@ -84,7 +86,7 @@ Search my saved articles about SSRF and read the key paragraphs
 Mark that article as read and add the tag security
 ```
 
-The model calls `reading_clip`, `reading_search`, `reading_read` and `reading_update`. The plugin adds a system-prompt section explaining when to use them.
+The model calls `reading_clip`, `reading_search`, `reading_read`, `reading_update` and `reading_highlight`. The plugin adds a system-prompt section explaining when to use them.
 
 ### Slash command
 
@@ -103,6 +105,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_list` | List by date, filtered by status/tag. |
 | `reading_read` | Read a Markdown slice by id; use `offset` / `nextOffset` for long articles and `hasMore` to know whether it is complete. |
 | `reading_update` | Change status or tags. Status: `unread` / `reading` / `read` / `archived`. |
+| `reading_highlight` | Create/list/update/delete highlights and notes. `action` is `create` / `list` / `update` / `delete`; `create` takes a `quote` from the article (or `startOffset`/`endOffset`), plus optional `note` and `color`. |
 
 ## Configuration
 
@@ -130,7 +133,8 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
     └── <id>/
         ├── article.md          # clean Markdown body
         ├── original.html       # original HTML snapshot (archive only, never rendered)
-        └── meta.json           # title, URL, author, date, tags, status
+        ├── annotations.json    # highlights/notes (created on the first annotation)
+        └── meta.json           # title, URL, author, date, tags, status, annotation count
 ```
 
 Back up the whole directory, or sync `clips/` and `index.json`.
@@ -156,7 +160,7 @@ npm test
 npm run verify
 ```
 
-`npm run verify` starts a local test page and walks the whole path: fetch → extract → index → search → read → export. It prints machine-readable JSON.
+`npm run verify` starts a local test page and walks the whole path: fetch → extract → index → search → read → annotate → export. It prints machine-readable JSON.
 
 Local UI:
 
@@ -171,7 +175,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 15 tests: extraction, rendering, SSRF, DNS checks, store races, search, routes, client bundle
+npm test               # 27 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -188,14 +192,14 @@ Layout:
 
 ## Limits and roadmap
 
-0.1.0 is deliberately small:
+0.2.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [ ] Images still point at remote URLs; download them into `clips/<id>/assets/` for a full offline archive.
 - [ ] No PDF support; use `dsh-pdf-mineru` or a document reader for PDFs.
 - [ ] No browser extension or RSS import yet.
 - [ ] No sync/backup yet; the directory is portable.
-- [ ] Search is local BM25-style ranking; add chunking and highlighting next.
+- [ ] Search is local BM25-style ranking; add chunking and result highlighting next.
 
 ## License
 

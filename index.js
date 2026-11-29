@@ -11,8 +11,8 @@ const webDir = fileURLToPath(new URL('./web/', import.meta.url))
 
 /**
  * Mount the reading inbox: storage under ~/.dsh-reading-inbox, a web panel on
- * the host webserver, five reading_* tools, a /inbox command, and one system
- * prompt section so the model knows when to clip and how to search.
+ * the host webserver, six reading_* tools, a /inbox command, and one system
+ * prompt section so the model knows when to clip, search, and annotate.
  */
 export function apply(ctx) {
   const config = loadConfig()
@@ -70,6 +70,7 @@ export function apply(ctx) {
         '本机已安装阅读收件箱（dsh-reading-inbox）。',
         '当用户说“收藏 / 剪藏 / 稍后读 / 保存这个链接”时，调用 reading_clip。',
         '回答关于已保存文章的问题前，先用 reading_search 找到 clip id，再用 reading_read 读原文。',
+        '当用户要求划线、高亮、批注、标记重点时，调用 reading_highlight：create 传 clip id 和原文中的 quote，可选 note/color；list 查看已有批注；update/delete 需要 annotationId。',
         '不要编造收件箱里没有的内容；如果搜索没有结果，明确说没有保存过。',
       ].join(''),
     }), 'dsh-reading-inbox: system prompt')

@@ -14,12 +14,56 @@ const metaProperties = {
   lang: { type: 'string' },
   images: { type: 'integer' },
   truncated: { type: 'boolean' },
+  annotationCount: { type: 'integer' },
 }
 
 const metaRequired = [
   'id', 'title', 'url', 'site', 'author', 'published', 'clippedAt',
   'tags', 'status', 'excerpt', 'wordCount', 'charCount', 'lang', 'images', 'truncated',
+  'annotationCount',
 ]
+
+const annotationProperties = {
+  annotationId: { type: 'string' },
+  quote: { type: 'string' },
+  prefix: { type: 'string' },
+  suffix: { type: 'string' },
+  startOffset: { type: 'integer' },
+  endOffset: { type: 'integer' },
+  color: { type: 'string' },
+  note: { type: 'string' },
+  status: { type: 'string' },
+  createdAt: { type: 'string' },
+  updatedAt: { type: 'string' },
+}
+
+const annotationRequired = [
+  'annotationId', 'quote', 'prefix', 'suffix', 'startOffset', 'endOffset',
+  'color', 'note', 'status', 'createdAt', 'updatedAt',
+]
+
+const annotationSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: annotationProperties,
+  required: annotationRequired,
+}
+
+function toolAnnotation(annotation) {
+  return {
+    annotationId: annotation.id,
+    quote: annotation.quote,
+    prefix: annotation.prefix ?? '',
+    suffix: annotation.suffix ?? '',
+    startOffset: Number.isInteger(annotation.startOffset) ? annotation.startOffset : -1,
+    endOffset: Number.isInteger(annotation.endOffset) ? annotation.endOffset : -1,
+    color: annotation.color ?? 'yellow',
+    note: annotation.note ?? '',
+    status: annotation.status ?? 'active',
+    createdAt: annotation.createdAt,
+    updatedAt: annotation.updatedAt,
+  }
+}
 
 const clipProperties = {
   ...metaProperties,
@@ -287,6 +331,107 @@ export function registerTools(ctx, { inbox }) {
       if (args.status !== undefined) patch.status = args.status
       if (args.tags !== undefined) patch.tags = args.tags
       return inbox.update(args.id, patch)
+    },
+  })
+
+  ctx.tools.register({
+    name: 'reading_highlight',
+    description:
+      'Create, list, update, or delete highlights/annotations on a clipped article. ' +
+      'For create, pass a quote copied from the article (or startOffset/endOffset); optional note and color. ' +
+      'For list, omit quote. For update/delete, pass annotationId. ' +
+      'Use this when the user asks to highlight, mark, annotate, or review key passages.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        id: { type: 'string', description: 'Clip id.' },
+        action: { type: 'string', enum: ['create', 'list', 'update', 'delete'] },
+        quote: { type: 'string', description: 'Selected text, max 2000 characters.' },
+        startOffset: { type: 'integer', description: 'Code-point offset into the rendered article text.' },
+        endOffset: { type: 'integer' },
+        note: { type: 'string', description: 'Optional annotation note, max 2000 characters.' },
+        color: { type: 'string', enum: ['yellow', 'green', 'blue', 'red'] },
+        annotationId: { type: 'string' },
+      },
+      required: ['id', 'action'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          annotation: annotationSchema,
+          annotations: { type: 'array', items: annotationSchema },
+          count: { type: 'integer' },
+        },
+        required: ['ok', 'count'],
+      },
+      render: (_args, value) => {
+        if (Array.isArray(value.annotations)) {
+          const lines = [`批注：${value.annotations.length} 条`, '']
+          for (const item of value.annotations) {
+            lines.push(`- [${item.annotationId}] ${item.status === 'stale' ? '（已失效）' : ''}“${item.quote}”`)
+            if (item.note) lines.push(`  note: ${item.note}`)
+          }
+          if (value.annotations.length === 0) lines.push('（还没有批注）')
+          return text(lines.join('\n'))
+        }
+        if (value.annotation) {
+          const item = value.annotation
+          const lines = [
+            `批注已保存：${item.annotationId}`,
+            `quote: ${item.quote}`,
+            `color: ${item.color}`,
+            `status: ${item.status}`,
+          ]
+          if (item.note) lines.push(`note: ${item.note}`)
+          lines.push(`剩余批注：${value.count}`)
+          return text(lines.join('\n'))
+        }
+        return text(`操作完成；剩余批注：${value.count}`)
+      },
+    },
+    timeoutMs: 15_000,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      if (typeof args?.id !== 'string' || args.id.trim() === '') throw new Error('reading_highlight requires `id`')
+      const action = args.action
+      if (action === 'list') {
+        const annotations = await inbox.listAnnotations(args.id)
+        return { ok: true, annotations: annotations.map(toolAnnotation), count: annotations.length }
+      }
+      if (action === 'create') {
+        const annotation = await inbox.addAnnotation(args.id, {
+          quote: args.quote,
+          startOffset: args.startOffset,
+          endOffset: args.endOffset,
+          note: args.note,
+          color: args.color,
+        })
+        const annotations = await inbox.listAnnotations(args.id)
+        return { ok: true, annotation: toolAnnotation(annotation), count: annotations.length }
+      }
+      if (action === 'update') {
+        if (typeof args.annotationId !== 'string' || args.annotationId.trim() === '') {
+          throw new Error('reading_highlight update requires `annotationId`')
+        }
+        const annotation = await inbox.updateAnnotation(args.id, args.annotationId, {
+          note: args.note,
+          color: args.color,
+        })
+        const annotations = await inbox.listAnnotations(args.id)
+        return { ok: true, annotation: toolAnnotation(annotation), count: annotations.length }
+      }
+      if (action === 'delete') {
+        if (typeof args.annotationId !== 'string' || args.annotationId.trim() === '') {
+          throw new Error('reading_highlight delete requires `annotationId`')
+        }
+        const result = await inbox.deleteAnnotation(args.id, args.annotationId)
+        return { ok: true, count: result.count }
+      }
+      throw new Error(`未知 action：${action}`)
     },
   })
 }

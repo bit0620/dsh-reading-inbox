@@ -9,7 +9,11 @@ const state = {
   selected: null,
   stats: null,
   listToken: 0,
+  selection: null,
+  selectionColor: 'yellow',
 }
+
+const ANNOTATION_COLORS = ['yellow', 'green', 'blue', 'red']
 
 const els = {
   layout: $('#layout'),
@@ -25,7 +29,30 @@ const els = {
   tagFilter: $('#tag-filter'),
   tagFilterName: $('#tag-filter-name'),
   tagClear: $('#tag-clear'),
+  selectionToolbar: $('#selection-toolbar'),
+  selectionQuote: $('#selection-quote'),
+  selectionNote: $('#selection-note'),
   toast: $('#toast'),
+}
+
+function codePointLength(value) {
+  return Array.from(String(value ?? '')).length
+}
+
+function codePointSlice(value, start, end) {
+  return Array.from(String(value ?? '')).slice(start, end).join('')
+}
+
+function codePointToUtf16(value, index) {
+  let codePoints = 0
+  let offset = 0
+  while (offset < value.length && codePoints < index) {
+    const code = value.charCodeAt(offset)
+    if (code >= 0xd800 && code <= 0xdbff && offset + 1 < value.length) offset += 1
+    offset += 1
+    codePoints += 1
+  }
+  return offset
 }
 
 function escapeHtml(value) {
@@ -163,6 +190,7 @@ function renderList() {
         <span>${statusLabel(item.status)}</span>
         <span>·</span>
         <span>${fmtWords(item.wordCount)}</span>
+        ${item.annotationCount > 0 ? `<span>·</span><span>${item.annotationCount} 批注</span>` : ''}
         ${item.tags.slice(0, 3).map(tagButton).join('')}
       </div>
     `
@@ -200,7 +228,216 @@ function updateSelectedInList() {
   }
 }
 
+function annotationColorButtons(current, annotationId) {
+  return ANNOTATION_COLORS.map(color => `
+    <button type="button" class="color-dot ${color}${color === current ? ' active' : ''}"
+      data-action="annotation-color" data-color="${color}" data-annotation-id="${escapeAttr(annotationId)}"
+      aria-label="${color}"></button>`).join('')
+}
+
+function renderAnnotationSection(annotations) {
+  const list = Array.isArray(annotations) ? annotations : []
+  const items = list.map(annotation => {
+    const stale = annotation.status === 'stale'
+    return `
+      <article class="annotation-item${stale ? ' stale' : ''}" data-annotation-id="${escapeAttr(annotation.id)}">
+        <div class="annotation-top">
+          <span class="color-dot ${escapeAttr(annotation.color || 'yellow')}"></span>
+          <span class="annotation-status">${stale ? '原文已变化，未能定位' : '已定位'}</span>
+          <span class="annotation-spacer"></span>
+          ${stale ? '' : '<button type="button" class="button small" data-action="jump-annotation">定位</button>'}
+          <button type="button" class="button small danger" data-action="delete-annotation">删除</button>
+        </div>
+        <blockquote>${escapeHtml(annotation.quote)}</blockquote>
+        <div class="annotation-note-row">
+          <input class="annotation-note" data-annotation-id="${escapeAttr(annotation.id)}"
+            value="${escapeAttr(annotation.note || '')}" placeholder="写批注…" maxlength="2000">
+          <button type="button" class="button small" data-action="save-annotation-note">保存</button>
+        </div>
+        <div class="annotation-colors">${annotationColorButtons(annotation.color || 'yellow', annotation.id)}</div>
+      </article>`
+  }).join('')
+  return `
+    <section class="annotation-section" id="annotations">
+      <div class="annotation-head">
+        <h3>批注 <span>${list.length}</span></h3>
+        <p>${list.length === 0 ? '选中正文文字即可高亮、写批注。' : '点击批注定位到原文；导出 Markdown 时会一起带上。'}</p>
+      </div>
+      ${items || '<div class="annotation-empty">还没有批注。</div>'}
+    </section>`
+}
+
+function wrapCodePointRange(root, start, end, annotation) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const nodes = []
+  let position = 0
+  let node
+  while ((node = walker.nextNode()) !== null) {
+    const length = codePointLength(node.data)
+    nodes.push({ node, start: position, end: position + length })
+    position += length
+  }
+
+  for (const entry of nodes) {
+    if (entry.end <= start || entry.start >= end) continue
+    const localStart = Math.max(0, start - entry.start)
+    const localEnd = Math.min(entry.end - entry.start, end - entry.start)
+    if (localEnd <= localStart) continue
+
+    let target = entry.node
+    const utf16Start = codePointToUtf16(target.data, localStart)
+    const utf16End = codePointToUtf16(target.data, localEnd)
+    if (utf16Start > 0) target = target.splitText(utf16Start)
+    if (utf16End - utf16Start < target.data.length) target.splitText(utf16End - utf16Start)
+    if (target.data === '') continue
+
+    const mark = document.createElement('mark')
+    mark.className = `hl hl-${annotation.color || 'yellow'}`
+    mark.dataset.annotationId = annotation.id
+    if (annotation.note) mark.title = annotation.note
+    target.parentNode.insertBefore(mark, target)
+    mark.append(target)
+  }
+}
+
+function applyHighlights(root, annotations) {
+  if (!root) return
+  const active = (Array.isArray(annotations) ? annotations : [])
+    .filter(annotation => annotation.status !== 'stale' && annotation.startOffset >= 0 && annotation.endOffset > annotation.startOffset)
+    .sort((a, b) => a.startOffset - b.startOffset)
+  for (const annotation of active) {
+    wrapCodePointRange(root, annotation.startOffset, annotation.endOffset, annotation)
+  }
+}
+
+function focusAnnotation(annotationId) {
+  const target = els.detail.querySelector(`.annotation-item[data-annotation-id="${CSS.escape(annotationId)}"]`)
+  if (target === null) return
+  target.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  target.classList.add('pulse')
+  setTimeout(() => target.classList.remove('pulse'), 1200)
+}
+
+function scrollToAnnotation(annotationId) {
+  const mark = els.detail.querySelector(`.article mark[data-annotation-id="${CSS.escape(annotationId)}"]`)
+  if (mark === null) {
+    focusAnnotation(annotationId)
+    return
+  }
+  mark.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  mark.classList.add('pulse')
+  setTimeout(() => mark.classList.remove('pulse'), 1200)
+}
+
+function hideSelectionToolbar() {
+  if (!els.selectionToolbar) return
+  els.selectionToolbar.hidden = true
+  state.selection = null
+  state.selectionColor = 'yellow'
+  if (els.selectionNote) els.selectionNote.value = ''
+}
+
+function captureSelection() {
+  const article = els.detail.querySelector('.article')
+  if (!article) return null
+  const selection = window.getSelection()
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null
+  const range = selection.getRangeAt(0)
+  if (!article.contains(range.startContainer) || !article.contains(range.endContainer)) return null
+
+  const fullText = article.textContent
+  const before = document.createRange()
+  before.selectNodeContents(article)
+  before.setEnd(range.startContainer, range.startOffset)
+  const after = document.createRange()
+  after.selectNodeContents(article)
+  after.setStart(range.endContainer, range.endOffset)
+
+  let start = codePointLength(before.toString())
+  let end = codePointLength(fullText) - codePointLength(after.toString())
+  if (end <= start) return null
+
+  while (start < end && /\s/.test(codePointSlice(fullText, start, start + 1))) start += 1
+  while (end > start && /\s/.test(codePointSlice(fullText, end - 1, end))) end -= 1
+  const quote = codePointSlice(fullText, start, end)
+  if (quote.trim() === '') return null
+
+  return {
+    quote,
+    startOffset: start,
+    endOffset: end,
+    prefix: codePointSlice(fullText, Math.max(0, start - 32), start),
+    suffix: codePointSlice(fullText, end, end + 32),
+    rect: range.getBoundingClientRect(),
+  }
+}
+
+function showSelectionToolbar(selection) {
+  if (!els.selectionToolbar) return
+  state.selection = selection
+  state.selectionColor = 'yellow'
+  els.selectionQuote.textContent = `“${selection.quote.slice(0, 140)}${selection.quote.length > 140 ? '…' : ''}”`
+  els.selectionNote.value = ''
+  for (const dot of els.selectionToolbar.querySelectorAll('[data-color]')) {
+    dot.classList.toggle('active', dot.dataset.color === 'yellow')
+  }
+  els.selectionToolbar.hidden = false
+  const width = els.selectionToolbar.offsetWidth
+  const height = els.selectionToolbar.offsetHeight
+  const rect = selection.rect
+  const left = Math.min(
+    Math.max(8, rect.left + rect.width / 2 - width / 2),
+    window.innerWidth - width - 8,
+  )
+  const top = rect.bottom + height + 12 > window.innerHeight
+    ? Math.max(8, rect.top - height - 8)
+    : rect.bottom + 8
+  els.selectionToolbar.style.left = `${left}px`
+  els.selectionToolbar.style.top = `${top}px`
+}
+
+function updateSelectionToolbar() {
+  const selection = captureSelection()
+  if (selection === null) {
+    hideSelectionToolbar()
+    return
+  }
+  showSelectionToolbar(selection)
+}
+
+async function saveSelectionAnnotation() {
+  const item = state.selected
+  const selection = state.selection
+  if (item === null || selection === null) return
+  const button = els.selectionToolbar?.querySelector('[data-action="save-highlight"]')
+  if (button) button.disabled = true
+  try {
+    await api(`/items/${encodeURIComponent(item.id)}/annotations`, {
+      method: 'POST',
+      body: JSON.stringify({
+        quote: selection.quote,
+        startOffset: selection.startOffset,
+        endOffset: selection.endOffset,
+        prefix: selection.prefix,
+        suffix: selection.suffix,
+        color: state.selectionColor,
+        note: els.selectionNote?.value ?? '',
+      }),
+    })
+    window.getSelection()?.removeAllRanges()
+    hideSelectionToolbar()
+    toast('已添加批注')
+    await select(item.id)
+    await loadList()
+  } catch (error) {
+    toast(error.message, true)
+  } finally {
+    if (button) button.disabled = false
+  }
+}
+
 function renderDetail() {
+  hideSelectionToolbar()
   const item = state.selected
   if (item === null) {
     els.detail.innerHTML = `
@@ -217,6 +454,10 @@ function renderDetail() {
   const author = item.author ? `<span>${escapeHtml(item.author)}</span><span>·</span>` : ''
   const published = item.published ? `<span>${escapeHtml(item.published.slice(0, 10))}</span><span>·</span>` : ''
   const truncated = item.truncated ? '<p class="article-note">原文较长，保存时已截断。</p>' : ''
+  const annotations = Array.isArray(item.annotations) ? item.annotations : []
+  const annotationMeta = annotations.length > 0
+    ? `<span>·</span><span>${annotations.length} 批注</span>`
+    : ''
 
   els.detail.innerHTML = `
     <div class="detail-head">
@@ -224,7 +465,7 @@ function renderDetail() {
         <span>${escapeHtml(item.site || '未命名来源')}</span><span>·</span>
         <span>${fmtDate(item.clippedAt)}</span><span>·</span>
         <span>${fmtWords(item.wordCount)}</span><span>·</span>
-        <span>${statusLabel(item.status)}</span>
+        <span>${statusLabel(item.status)}</span>${annotationMeta}
       </div>
       <h2>${escapeHtml(item.title)}</h2>
       <div class="detail-sub">
@@ -245,7 +486,10 @@ function renderDetail() {
       </div>
     </div>
     <article class="article">${item.html}${truncated}</article>
+    ${renderAnnotationSection(annotations)}
   `
+
+  applyHighlights(els.detail.querySelector('.article'), annotations)
 }
 
 async function select(id) {
@@ -378,10 +622,17 @@ els.detail.addEventListener('click', async event => {
     setTag(tag.dataset.tag)
     return
   }
+  const mark = event.target.closest('mark[data-annotation-id]')
+  if (mark !== null) {
+    focusAnnotation(mark.dataset.annotationId)
+    return
+  }
   const action = event.target.closest('[data-action]')?.dataset.action
   if (action === undefined) return
   const item = state.selected
   if (item === null) return
+  const annotationItem = event.target.closest('.annotation-item')
+  const annotationId = annotationItem?.dataset.annotationId
 
   if (action === 'back') {
     els.layout.classList.remove('detail-open')
@@ -408,7 +659,96 @@ els.detail.addEventListener('click', async event => {
     const input = $('#tag-edit')
     const tags = (input?.value ?? '').split(/[,，]/).map(value => value.trim()).filter(Boolean)
     await updateItem(item.id, { tags })
+    return
   }
+  if (action === 'jump-annotation') {
+    if (annotationId !== undefined) scrollToAnnotation(annotationId)
+    return
+  }
+  if (action === 'delete-annotation') {
+    if (annotationId === undefined) return
+    try {
+      await api(`/items/${encodeURIComponent(item.id)}/annotations/${encodeURIComponent(annotationId)}`, {
+        method: 'DELETE',
+      })
+      toast('已删除批注')
+      await select(item.id)
+      await loadList()
+    } catch (error) {
+      toast(error.message, true)
+    }
+    return
+  }
+  if (action === 'save-annotation-note') {
+    if (annotationId === undefined) return
+    const note = annotationItem.querySelector('.annotation-note')?.value ?? ''
+    try {
+      await api(`/items/${encodeURIComponent(item.id)}/annotations/${encodeURIComponent(annotationId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ note }),
+      })
+      toast('批注已保存')
+      await select(item.id)
+      await loadList()
+    } catch (error) {
+      toast(error.message, true)
+    }
+    return
+  }
+  if (action === 'annotation-color') {
+    if (annotationId === undefined) return
+    const color = event.target.closest('[data-color]')?.dataset.color
+    if (color === undefined) return
+    try {
+      await api(`/items/${encodeURIComponent(item.id)}/annotations/${encodeURIComponent(annotationId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ color }),
+      })
+      toast('颜色已更新')
+      await select(item.id)
+      await loadList()
+    } catch (error) {
+      toast(error.message, true)
+    }
+  }
+})
+
+if (els.selectionToolbar !== null) {
+  els.selectionToolbar.addEventListener('mousedown', event => {
+    if (event.target.closest('button') !== null) event.preventDefault()
+  })
+  els.selectionToolbar.addEventListener('click', event => {
+    const color = event.target.closest('[data-color]')?.dataset.color
+    if (color !== undefined) {
+      state.selectionColor = color
+      for (const dot of els.selectionToolbar.querySelectorAll('[data-color]')) {
+        dot.classList.toggle('active', dot.dataset.color === color)
+      }
+      return
+    }
+    const action = event.target.closest('[data-action]')?.dataset.action
+    if (action === 'save-highlight') saveSelectionAnnotation()
+  })
+}
+
+let selectionTimer
+els.detail.addEventListener('mouseup', () => {
+  clearTimeout(selectionTimer)
+  selectionTimer = setTimeout(updateSelectionToolbar, 0)
+})
+els.detail.addEventListener('keyup', event => {
+  if (!event.shiftKey) return
+  clearTimeout(selectionTimer)
+  selectionTimer = setTimeout(updateSelectionToolbar, 0)
+})
+els.detail.addEventListener('scroll', hideSelectionToolbar, { passive: true })
+window.addEventListener('resize', hideSelectionToolbar)
+els.detail.addEventListener('keydown', event => {
+  if (event.key !== 'Enter') return
+  const input = event.target.closest?.('.annotation-note')
+  if (input === null || input === undefined) return
+  event.preventDefault()
+  input.closest('.annotation-item')?.querySelector('[data-action="save-annotation-note"]')?.click()
 })
 
 document.addEventListener('keydown', event => {
@@ -420,6 +760,7 @@ document.addEventListener('keydown', event => {
     return
   }
   if (event.key === 'Escape') {
+    hideSelectionToolbar()
     if (document.activeElement === els.search) {
       els.search.value = ''
       state.q = ''

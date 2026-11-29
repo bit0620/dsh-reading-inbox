@@ -267,7 +267,7 @@ export function renderMarkdown(markdown) {
   })
 }
 
-export function exportMarkdown(meta, body) {
+export function exportMarkdown(meta, body, annotations = []) {
   const frontmatter = dumpYaml({
     title: meta.title,
     url: meta.url,
@@ -285,5 +285,25 @@ export function exportMarkdown(meta, body) {
   const source = meta.author
     ? `> 来源：[${meta.site || meta.url}](${meta.url}) · ${meta.author}`
     : `> 来源：[${meta.site || meta.url}](${meta.url})`
-  return `---\n${frontmatter}\n---\n\n# ${safeTitle}\n\n${source}\n\n${String(body ?? '').trim()}\n`
+
+  const usable = (Array.isArray(annotations) ? annotations : [])
+    .filter(annotation => annotation !== null && typeof annotation === 'object' && annotation.status !== 'stale')
+  const annotationBlock = usable.length === 0 ? '' : `\n## 批注\n\n${usable.map(annotation => {
+    const quote = String(annotation.quote ?? '').replaceAll('\n', '\n> ')
+    const note = String(annotation.note ?? '').trim()
+    return `> ${quote}${note === '' ? '' : `\n\n**笔记：** ${note}`}`
+  }).join('\n\n')}\n`
+
+  return `---\n${frontmatter}\n---\n\n# ${safeTitle}\n\n${source}\n\n${String(body ?? '').trim()}\n${annotationBlock}`
+}
+
+/**
+ * The plain text a reader sees in the rendered article. Highlight offsets are
+ * stored against this projection, not against Markdown source, so UI selections
+ * and server-side validation use the same coordinates.
+ */
+export function renderedText(markdown) {
+  const html = renderMarkdown(markdown)
+  const document = parseHTML(`<!doctype html><html><body>${html}</body></html>`).document
+  return String(document.body?.textContent ?? '')
 }

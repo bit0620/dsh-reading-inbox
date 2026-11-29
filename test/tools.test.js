@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { registerTools } from '../src/tools.js'
+
+const annotation = {
+  id: 'hl-test',
+  quote: '重点句',
+  prefix: '前文',
+  suffix: '后文',
+  startOffset: 3,
+  endOffset: 6,
+  color: 'yellow',
+  note: '笔记',
+  status: 'active',
+  createdAt: '2026-11-29T00:00:00.000Z',
+  updatedAt: '2026-11-29T00:00:00.000Z',
+}
+
+function collectTools() {
+  const tools = new Map()
+  registerTools({
+    tools: {
+      register(definition) {
+        tools.set(definition.name, definition)
+      },
+    },
+  }, {
+    inbox: {
+      async addAnnotation() { return annotation },
+      async listAnnotations() { return [annotation] },
+      async updateAnnotation() { return annotation },
+      async deleteAnnotation() { return { count: 0 } },
+    },
+  })
+  return tools
+}
+
+test('reading_highlight exposes a single action-based tool with a stable output shape', async () => {
+  const tools = collectTools()
+  const tool = tools.get('reading_highlight')
+  assert.ok(tool)
+  assert.deepEqual(tool.parameters.required, ['id', 'action'])
+  assert.deepEqual(tool.parameters.properties.action.enum, ['create', 'list', 'update', 'delete'])
+  assert.deepEqual(tool.output.schema.required, ['ok', 'count'])
+
+  const created = await tool.execute({ id: 'clip', action: 'create', quote: '重点句' }, {})
+  assert.equal(created.ok, true)
+  assert.equal(created.annotation.annotationId, 'hl-test')
+  assert.equal(created.count, 1)
+
+  const listed = await tool.execute({ id: 'clip', action: 'list' }, {})
+  assert.equal(listed.annotations[0].annotationId, 'hl-test')
+  assert.equal(listed.annotations[0].startOffset, 3)
+
+  const updated = await tool.execute({ id: 'clip', action: 'update', annotationId: 'hl-test', note: '新笔记' }, {})
+  assert.equal(updated.annotation.note, '笔记')
+
+  const deleted = await tool.execute({ id: 'clip', action: 'delete', annotationId: 'hl-test' }, {})
+  assert.equal(deleted.count, 0)
+  assert.equal(deleted.ok, true)
+})

@@ -83,6 +83,55 @@ test('clip -> list -> search -> read -> update -> export', async (t) => {
   assert.match(exported.markdown, /# 测试文章：阅读收件箱/)
   assert.match(exported.markdown, /来源：\[示例站\]/)
 
+  const annotation = await inbox.addAnnotation(clip.id, {
+    quote: '这是第一段正文',
+    note: '关键段落',
+    color: 'blue',
+  })
+  assert.equal(annotation.status, 'active')
+  assert.equal(annotation.note, '关键段落')
+  assert.equal(annotation.color, 'blue')
+  assert.ok(annotation.startOffset >= 0)
+
+  const withAnnotations = await inbox.get(clip.id)
+  assert.equal(withAnnotations.annotations.length, 1)
+  assert.equal(withAnnotations.annotationCount, 1)
+
+  const listWithAnnotations = await inbox.list()
+  assert.equal(listWithAnnotations.items[0].annotationCount, 1)
+
+  const annotatedExport = await inbox.export(clip.id)
+  assert.match(annotatedExport.markdown, /## 批注/)
+  assert.match(annotatedExport.markdown, /关键段落/)
+
+  await assert.rejects(
+    () => inbox.addAnnotation(clip.id, { quote: '这篇文章里不存在的句子' }),
+    /找不到引文/,
+  )
+
+  const refreshedWithAnnotation = await inbox.clip(url, { force: true })
+  assert.equal(refreshedWithAnnotation.annotationCount, 1)
+  const reanchored = await inbox.listAnnotations(clip.id)
+  assert.equal(reanchored.length, 1)
+  assert.equal(reanchored[0].status, 'active')
+
+  const changedAnnotation = await inbox.updateAnnotation(clip.id, annotation.id, {
+    note: '更新后的批注',
+    color: 'green',
+  })
+  assert.equal(changedAnnotation.note, '更新后的批注')
+  assert.equal(changedAnnotation.color, 'green')
+
+  const reopened = new ReadingInbox(config)
+  await reopened.ready()
+  const persisted = await reopened.listAnnotations(clip.id)
+  assert.equal(persisted.length, 1)
+  assert.equal(persisted[0].note, '更新后的批注')
+
+  const deleted = await reopened.deleteAnnotation(clip.id, annotation.id)
+  assert.equal(deleted.count, 0)
+  assert.equal((await reopened.listAnnotations(clip.id)).length, 0)
+
   const stats = await inbox.stats()
   assert.equal(stats.all, 1)
   assert.equal(stats.read, 1)

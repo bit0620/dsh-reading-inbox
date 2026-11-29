@@ -2,13 +2,20 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import MiniSearch from 'minisearch'
+import {
+  buildAnnotationAnchor,
+  normalizeColor,
+  normalizeNote,
+  resolveAnnotations,
+} from './annotations.js'
 import { fetchHtml } from './fetch.js'
-import { exportMarkdown, parseArticle, renderMarkdown } from './markdown.js'
+import { exportMarkdown, parseArticle, renderMarkdown, renderedText } from './markdown.js'
 
 const INDEX_VERSION = 1
 const STATUSES = new Set(['unread', 'reading', 'read', 'archived'])
 const MAX_TAGS = 20
 const MAX_TAG_LENGTH = 40
+const MAX_ANNOTATIONS = 500
 
 function nowIso() {
   return new Date().toISOString()
@@ -125,6 +132,7 @@ function publicMeta(meta) {
     lang: meta.lang,
     images: meta.images,
     truncated: meta.truncated === true,
+    annotationCount: Number.isInteger(meta.annotationCount) ? meta.annotationCount : 0,
   }
 }
 
@@ -153,6 +161,7 @@ export class ReadingInbox {
     this._writeChain = Promise.resolve()
     this._mutationChain = Promise.resolve()
     this._inflight = new Map()
+    this._textCache = new Map()
   }
 
   ready() {
@@ -205,6 +214,137 @@ export class ReadingInbox {
     const meta = this._byId.get(id)
     if (meta === undefined) throw new Error(`找不到文章：${id}`)
     return readFile(join(this.dir, meta.articlePath), 'utf8')
+  }
+
+  annotationPath(meta) {
+    return join(this.clipsDir, meta.id, 'annotations.json')
+  }
+
+  textForClip(meta, markdown) {
+    const key = `${meta.id}:${meta.contentHash ?? ''}`
+    const cached = this._textCache.get(key)
+    if (cached !== undefined) return cached
+    const text = renderedText(markdown)
+    if (this._textCache.size > 30) this._textCache.clear()
+    this._textCache.set(key, text)
+    return text
+  }
+
+  async readAnnotations(meta) {
+    try {
+      const raw = await readFile(this.annotationPath(meta), 'utf8')
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) return parsed
+      return Array.isArray(parsed?.annotations) ? parsed.annotations : []
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        this.warnings.push(
+          `批注读取失败（${meta.id}）：${error instanceof Error ? error.message : String(error)}`,
+        )
+      }
+      return []
+    }
+  }
+
+  async writeAnnotations(meta, annotations) {
+    await writeJsonAtomic(this.annotationPath(meta), {
+      version: 1,
+      contentVersion: meta.contentHash ?? '',
+      annotations,
+    })
+  }
+
+  async listAnnotations(id, body = null) {
+    await this.ready()
+    const meta = this._byId.get(String(id))
+    if (meta === undefined) throw new Error(`找不到文章：${id}`)
+    const markdown = body ?? await this.readBody(meta.id)
+    const text = this.textForClip(meta, markdown)
+    const annotations = await this.readAnnotations(meta)
+    return resolveAnnotations(text, annotations)
+  }
+
+  async addAnnotation(id, input = {}) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const meta = this._byId.get(String(id))
+      if (meta === undefined) throw new Error(`找不到文章：${id}`)
+      const body = await this.readBody(meta.id)
+      const text = this.textForClip(meta, body)
+      const anchor = buildAnnotationAnchor(text, {
+        quote: input.quote,
+        prefix: input.prefix,
+        suffix: input.suffix,
+        startOffset: Number.isInteger(input.startOffset) ? input.startOffset : undefined,
+        endOffset: Number.isInteger(input.endOffset) ? input.endOffset : undefined,
+      })
+      const existing = await this.readAnnotations(meta)
+      if (existing.length >= MAX_ANNOTATIONS) {
+        throw new Error(`单篇批注数量已达上限（${MAX_ANNOTATIONS}）`)
+      }
+      const now = nowIso()
+      const used = new Set(existing.map(annotation => annotation.id))
+      let annotationId = `hl-${digest(`${anchor.quote}\n${anchor.startOffset}\n${now}`, 12)}`
+      let counter = 2
+      while (used.has(annotationId)) {
+        annotationId = `hl-${digest(`${anchor.quote}\n${anchor.startOffset}\n${now}\n${counter}`, 12)}`
+        counter += 1
+      }
+      const annotation = {
+        id: annotationId,
+        ...anchor,
+        color: normalizeColor(input.color),
+        note: normalizeNote(input.note),
+        contentVersion: meta.contentHash ?? '',
+        createdAt: now,
+        updatedAt: now,
+      }
+      const next = [...existing, annotation]
+      await this.writeAnnotations(meta, next)
+      meta.annotationCount = next.length
+      await this.persist()
+      return resolveAnnotations(text, [annotation])[0]
+    })
+  }
+
+  async updateAnnotation(id, annotationId, patch = {}) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const meta = this._byId.get(String(id))
+      if (meta === undefined) throw new Error(`找不到文章：${id}`)
+      const body = await this.readBody(meta.id)
+      const text = this.textForClip(meta, body)
+      const existing = await this.readAnnotations(meta)
+      const index = existing.findIndex(annotation => annotation.id === String(annotationId))
+      if (index === -1) throw new Error(`找不到批注：${annotationId}`)
+      const updated = {
+        ...existing[index],
+        note: patch.note === undefined ? existing[index].note : normalizeNote(patch.note),
+        color: patch.color === undefined ? existing[index].color : normalizeColor(patch.color),
+        updatedAt: nowIso(),
+      }
+      const next = [...existing]
+      next[index] = updated
+      await this.writeAnnotations(meta, next)
+      meta.annotationCount = next.length
+      await this.persist()
+      return resolveAnnotations(text, [updated])[0]
+    })
+  }
+
+  async deleteAnnotation(id, annotationId) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const meta = this._byId.get(String(id))
+      if (meta === undefined) throw new Error(`找不到文章：${id}`)
+      const existing = await this.readAnnotations(meta)
+      const next = existing.filter(annotation => annotation.id !== String(annotationId))
+      if (next.length === existing.length) throw new Error(`找不到批注：${annotationId}`)
+      await this.writeAnnotations(meta, next)
+      meta.annotationCount = next.length
+      await this.persist()
+      return { count: next.length }
+    })
   }
 
   async clip(rawUrl, options = {}) {
@@ -289,6 +429,7 @@ export class ReadingInbox {
         lang: parsed.lang,
         images: parsed.images,
         truncated: parsed.truncated === true,
+        annotationCount: 0,
         contentHash: digest(parsed.markdown, 16),
         articlePath: `clips/${id}/article.md`,
         htmlPath: `clips/${id}/original.html`,
@@ -330,6 +471,7 @@ export class ReadingInbox {
     meta.lang = parsed.lang
     meta.images = parsed.images
     meta.truncated = parsed.truncated === true
+    meta.annotationCount = (await this.readAnnotations(meta)).length
     meta.updatedAt = nowIso()
     meta.contentHash = digest(parsed.markdown, 16)
     if (Array.isArray(options.tags) && options.tags.length > 0) {
@@ -416,10 +558,13 @@ export class ReadingInbox {
     const meta = this._byId.get(String(id))
     if (meta === undefined) throw new Error(`找不到文章：${id}`)
     const body = await this.readBody(meta.id)
+    const annotations = await this.listAnnotations(meta.id, body)
     return {
       ...publicMeta(meta),
+      annotationCount: annotations.length,
       content: body,
       html: renderMarkdown(body),
+      annotations,
     }
   }
 
@@ -488,7 +633,8 @@ export class ReadingInbox {
     const meta = this._byId.get(String(id))
     if (meta === undefined) throw new Error(`找不到文章：${id}`)
     const body = await this.readBody(meta.id)
-    return { meta: publicMeta(meta), markdown: exportMarkdown(meta, body) }
+    const annotations = await this.listAnnotations(meta.id, body)
+    return { meta: publicMeta(meta), markdown: exportMarkdown(meta, body, annotations) }
   }
 
   async persist() {

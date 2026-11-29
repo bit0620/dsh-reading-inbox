@@ -28,12 +28,19 @@ try {
   const clip = await inbox.clip(`http://127.0.0.1:${port}/article`, { tags: ['verify'] })
   const list = await inbox.list({ q: '收件箱' })
   const read = await inbox.read(clip.id, { limit: 200 })
+  const annotation = await inbox.addAnnotation(clip.id, {
+    quote: '这是第一段正文',
+    note: 'verify annotation',
+    color: 'green',
+  })
+  const annotations = await inbox.listAnnotations(clip.id)
   const exported = await inbox.export(clip.id)
   const checks = {
     clip: clip.duplicate === false && clip.title.length > 0,
     search: list.total === 1 && list.items[0].id === clip.id,
     read: read.content.length > 0 && read.totalChars >= read.content.length,
-    export: exported.markdown.startsWith('---\n'),
+    highlight: annotation.status === 'active' && annotations.length === 1,
+    export: exported.markdown.startsWith('---\n') && exported.markdown.includes('## 批注'),
   }
   const result = {
     ok: Object.values(checks).every(Boolean),
@@ -44,6 +51,7 @@ try {
       site: clip.site,
       tags: clip.tags,
       wordCount: clip.wordCount,
+      annotations: annotations.length,
     },
     dir,
   }

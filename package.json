@@ -1,7 +1,7 @@
 {
   "name": "dsh-reading-inbox",
-  "version": "0.1.1",
-  "description": "DeepSeek Harness 的阅读收件箱：网页剪藏、Markdown 存档、标签、全文检索与 Agent 工具。",
+  "version": "0.2.0",
+  "description": "DeepSeek Harness 的阅读收件箱：网页剪藏、Markdown 存档、划线批注、标签、全文检索与 Agent 工具。",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -67,7 +67,9 @@
     "web-clipper",
     "markdown",
     "reading",
-    "inbox"
+    "inbox",
+    "highlights",
+    "annotations"
   ],
   "license": "MIT",
   "repository": {
