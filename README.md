@@ -50,7 +50,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.5.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.5.1`。
 
 直接从 GitHub 安装：
 
@@ -188,7 +188,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 40 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、图片本地化、客户端 bundle
+npm test               # 41 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、图片本地化、客户端 bundle
 npm run verify         # 端到端自检
 ```
 

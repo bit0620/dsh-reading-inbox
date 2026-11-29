@@ -200,6 +200,7 @@ async function handleApi(req, res, url, inbox) {
     const result = await inbox.clip(body.url, {
       tags,
       force: body.force === true,
+      assets: body.assets,
     })
     return writeJson(res, 200, { ok: true, clip: result })
   }

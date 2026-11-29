@@ -105,6 +105,26 @@ test('annotation API lists and creates annotations', async () => {
   assert.equal(JSON.parse(created.body).annotation.id, 'hl-1')
 })
 
+test('clip API forwards the image policy and force flag', async () => {
+  let received
+  const inbox = {
+    async clip(url, options) {
+      received = { url, options }
+      return { id: 'clip-1', title: 't', tags: [], url }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const res = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/clip',
+    'POST',
+    { url: 'https://example.com/a', assets: 'local', force: true },
+  ))
+  assert.equal(res.status, 200)
+  assert.equal(received.url, 'https://example.com/a')
+  assert.equal(received.options.assets, 'local')
+  assert.equal(received.options.force, true)
+})
+
 test('asset route serves sandboxed images and rejects writes', async () => {
   const image = Buffer.from([0x89, 0x50, 0x4e, 0x47])
   const inbox = {
