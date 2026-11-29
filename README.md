@@ -46,7 +46,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.2.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.2.1`。
 
 直接从 GitHub 安装：
 
@@ -107,7 +107,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `reading_list` | 按时间列出，支持状态/标签过滤。 |
 | `reading_read` | 按 id 读取 Markdown 切片；用 `offset` / `nextOffset` 翻长文，`hasMore` 判断是否读完。 |
 | `reading_update` | 修改阅读状态或标签。状态：`unread` / `reading` / `read` / `archived`。 |
-| `reading_highlight` | 对文章做划线/批注：`action` 为 `create` / `list` / `update` / `delete`；`create` 传原文里的 `quote`（或 `startOffset`/`endOffset`），可选 `note` 和 `color`。 |
+| `reading_highlight` | 对文章做划线/批注：`action` 为 `create` / `list` / `update` / `delete`；`create` 传原文里的 `quote`（纯文本或 Markdown，服务端会去掉格式；也可传 `startOffset`/`endOffset`），可选 `note` 和 `color`。 |
 
 ## 配置
 
@@ -177,7 +177,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 27 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、客户端 bundle
+npm test               # 30 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -194,7 +194,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.2.0，刻意不做大而全：
+当前版本是 0.2.1，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [ ] 图片仍引用远程地址；下一步下载到 `clips/<id>/assets/` 做完整离线存档。

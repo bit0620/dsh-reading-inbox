@@ -9,6 +9,28 @@ export function normalizeQuote(value) {
   return String(value ?? '').trim().slice(0, MAX_QUOTE_CHARS)
 }
 
+/**
+ * Agent tools read Markdown, not rendered text. If a model quotes a passage
+ * with **bold**, a [link](url), inline code, or a list marker, the exact quote
+ * will not exist in the article's rendered text. This produces a plain-text
+ * fallback that still matches the visible sentence.
+ */
+export function plainQuote(value) {
+  return String(value ?? '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`+([^`]+)`+/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+    .replace(/~~([^~]+)~~/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1')
+    .replace(/_([^_\n]+)_/g, '$1')
+    .replace(/<[^>]+>/g, '')
+    .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|(?:[-*+]|\d+\.)\s+)/gm, '')
+    .trim()
+    .slice(0, MAX_QUOTE_CHARS)
+}
+
 export function normalizeNote(value) {
   return String(value ?? '').trim().slice(0, MAX_NOTE_CHARS)
 }
@@ -160,14 +182,30 @@ export function buildAnnotationAnchor(text, input = {}) {
   } else if (validRange(hintStart, hintEnd, chars.length) && chars.slice(hintStart, hintEnd).join('') === quote) {
     resolved = { start: hintStart, end: hintEnd, quote }
   } else {
-    const match = chooseOccurrence(chars, String(text), quote, {
-      quote,
-      prefix: input.prefix,
-      suffix: input.suffix,
-      startOffset: hintStart,
-    })
+    const attempts = [quote, plainQuote(quote)]
+      .filter((value, index, values) => value !== '' && values.indexOf(value) === index)
+    let match = null
+    let matchedQuote = quote
+    for (const attempt of attempts) {
+      if (validRange(hintStart, hintEnd, chars.length) && chars.slice(hintStart, hintEnd).join('') === attempt) {
+        match = { start: hintStart, end: hintEnd }
+        matchedQuote = attempt
+        break
+      }
+      const found = chooseOccurrence(chars, String(text), attempt, {
+        quote: attempt,
+        prefix: input.prefix,
+        suffix: input.suffix,
+        startOffset: hintStart,
+      })
+      if (found !== null) {
+        match = found
+        matchedQuote = attempt
+        break
+      }
+    }
     if (match === null) throw new Error('找不到引文；文章可能已更新')
-    resolved = { start: match.start, end: match.end, quote }
+    resolved = { start: match.start, end: match.end, quote: matchedQuote }
   }
 
   const around = contextOf(chars, resolved.start, resolved.end)

@@ -46,7 +46,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.2.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.2.1`.
 
 From GitHub:
 
@@ -107,7 +107,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_list` | List by date, filtered by status/tag. |
 | `reading_read` | Read a Markdown slice by id; use `offset` / `nextOffset` for long articles and `hasMore` to know whether it is complete. |
 | `reading_update` | Change status or tags. Status: `unread` / `reading` / `read` / `archived`. |
-| `reading_highlight` | Create/list/update/delete highlights and notes. `action` is `create` / `list` / `update` / `delete`; `create` takes a `quote` from the article (or `startOffset`/`endOffset`), plus optional `note` and `color`. |
+| `reading_highlight` | Create/list/update/delete highlights and notes. `action` is `create` / `list` / `update` / `delete`; `create` takes a `quote` from the article (plain text or Markdown; formatting is stripped, or pass `startOffset`/`endOffset`), plus optional `note` and `color`. |
 
 ## Configuration
 
@@ -177,7 +177,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 27 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, client bundle
+npm test               # 30 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -194,7 +194,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.2.0 is deliberately small:
+0.2.1 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [ ] Images still point at remote URLs; download them into `clips/<id>/assets/` for a full offline archive.

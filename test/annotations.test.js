@@ -74,6 +74,24 @@ test('buildAnnotationAnchor rejects empty or unlocatable selections', () => {
   assert.throws(() => buildAnnotationAnchor('正文', { startOffset: 0, endOffset: 99 }), /quote/)
 })
 
+test('buildAnnotationAnchor accepts Markdown-formatted agent quotes', () => {
+  const text = 'This domain is for use in documentation examples.'
+  const anchor = buildAnnotationAnchor(text, { quote: '**This domain** is for use' })
+  assert.equal(anchor.quote, 'This domain is for use')
+  assert.equal(anchor.startOffset, 0)
+  assert.equal(anchor.endOffset, 22)
+})
+
+test('plain-text fallback strips links and inline code', () => {
+  const text = 'Use reading_highlight to mark this passage.'
+  const anchor = buildAnnotationAnchor(text, {
+    quote: 'Use `reading_highlight` to [mark](https://example.com) this passage.',
+  })
+  assert.equal(anchor.quote, 'Use reading_highlight to mark this passage.')
+  assert.equal(anchor.startOffset, 0)
+  assert.equal(anchor.endOffset, text.length)
+})
+
 test('resolveAnnotations filters invalid records and preserves order', () => {
   const text = '甲。重点。'
   const anchor = buildAnnotationAnchor(text, { quote: '重点' })

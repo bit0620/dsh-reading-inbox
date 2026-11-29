@@ -31,6 +31,22 @@ function request(pathname, overrides = {}) {
   }
 }
 
+function jsonRequest(pathname, method, body) {
+  const payload = Buffer.from(JSON.stringify(body))
+  let sent = false
+  const req = request(pathname, { method })
+  req[Symbol.asyncIterator] = function iterator() {
+    return {
+      next: async () => {
+        if (sent) return { done: true, value: undefined }
+        sent = true
+        return { done: false, value: payload }
+      },
+    }
+  }
+  return req
+}
+
 test('redirects the bare prefix to the trailing-slash URL', async () => {
   const [route] = createRoutes({ inbox: {}, webDir: 'unused' })
   const res = await call(route.handler, request('/dsh-reading-inbox?x=1'))
@@ -45,4 +61,46 @@ test('rejects non-loopback requests before routing', async () => {
   }))
   assert.equal(res.status, 403)
   assert.match(res.body, /loopback-only/)
+})
+
+test('annotation API lists and creates annotations', async () => {
+  const annotation = {
+    id: 'hl-1',
+    quote: '重点句',
+    prefix: '',
+    suffix: '',
+    startOffset: 0,
+    endOffset: 3,
+    color: 'yellow',
+    note: '笔记',
+    status: 'active',
+    createdAt: '2026-11-29T00:00:00.000Z',
+    updatedAt: '2026-11-29T00:00:00.000Z',
+  }
+  let received
+  const inbox = {
+    async listAnnotations() { return [annotation] },
+    async addAnnotation(id, body) {
+      received = { id, body }
+      return annotation
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+
+  const listed = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/annotations'))
+  assert.equal(listed.status, 200)
+  const listBody = JSON.parse(listed.body)
+  assert.equal(listBody.ok, true)
+  assert.equal(listBody.count, 1)
+  assert.equal(listBody.annotations[0].id, 'hl-1')
+
+  const created = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/items/clip-1/annotations',
+    'POST',
+    { quote: '重点句', note: '笔记' },
+  ))
+  assert.equal(created.status, 200)
+  assert.equal(received.id, 'clip-1')
+  assert.equal(received.body.quote, '重点句')
+  assert.equal(JSON.parse(created.body).annotation.id, 'hl-1')
 })

@@ -338,7 +338,8 @@ export function registerTools(ctx, { inbox }) {
     name: 'reading_highlight',
     description:
       'Create, list, update, or delete highlights/annotations on a clipped article. ' +
-      'For create, pass a quote copied from the article (or startOffset/endOffset); optional note and color. ' +
+      'For create, pass a quote copied from the article (plain text or Markdown; formatting is stripped if needed), ' +
+      'or startOffset/endOffset; optional note and color. ' +
       'For list, omit quote. For update/delete, pass annotationId. ' +
       'Use this when the user asks to highlight, mark, annotate, or review key passages.',
     parameters: {
