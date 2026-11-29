@@ -132,8 +132,18 @@ async function api(path, options = {}) {
   return body
 }
 
-function tagButton(tag) {
-  return `<button type="button" class="tag" data-tag="${escapeAttr(tag)}">${escapeHtml(tag)}</button>`
+const TAG_SOURCE_LABELS = {
+  user: '手动添加',
+  page: '自动提取',
+  default: '默认标签',
+  ai: 'AI 自动',
+}
+
+function tagButton(tag, source = '') {
+  const label = TAG_SOURCE_LABELS[source]
+  const title = label === undefined ? '' : ` title="标签来源：${label}"`
+  const badge = source === 'ai' ? '<span class="tag-source">AI</span>' : ''
+  return `<button type="button" class="tag" data-tag="${escapeAttr(tag)}"${title}>${escapeHtml(tag)}${badge}</button>`
 }
 
 function updateTabs() {
@@ -318,7 +328,10 @@ function renderList() {
         <span>${fmtWords(item.wordCount)}</span>
         ${item.annotationCount > 0 ? `<span>·</span><span>${item.annotationCount} 批注</span>` : ''}
         ${percent > 0 ? `<span>·</span><span class="item-progress-label">${percent}%</span>` : ''}
-        ${item.tags.slice(0, 3).map(tagButton).join('')}
+        ${item.tags.slice(0, 3).map(tag => tagButton(
+          tag,
+          item.tagSources?.[tag] ?? (item.aiTags?.includes(tag) ? 'ai' : ''),
+        )).join('')}
       </div>
       ${percent > 0 ? `<div class="item-progress" aria-hidden="true"><span class="item-progress-fill" style="width:${percent}%"></span></div>` : ''}
     `
@@ -578,7 +591,10 @@ function renderDetail() {
     return
   }
 
-  const tags = item.tags.map(tagButton).join('')
+  const tagSources = item.tagSources ?? {}
+  const tags = item.tags
+    .map(tag => tagButton(tag, tagSources[tag] ?? (item.aiTags?.includes(tag) ? 'ai' : '')))
+    .join('')
   const author = item.author ? `<span>${escapeHtml(item.author)}</span><span>·</span>` : ''
   const published = item.published ? `<span>${escapeHtml(item.published.slice(0, 10))}</span><span>·</span>` : ''
   const truncated = item.truncated ? '<p class="article-note">原文较长，保存时已截断。</p>' : ''

@@ -215,6 +215,7 @@ async function handleApi(req, res, url, inbox) {
           tag: url.searchParams.get('tag') ?? '',
           limit: url.searchParams.get('limit') ?? undefined,
           offset: url.searchParams.get('offset') ?? undefined,
+          includeTagSources: true,
         })
         return writeJson(res, 200, { ok: true, ...result })
       }

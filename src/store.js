@@ -142,6 +142,26 @@ function toSearchDoc(meta, body) {
   }
 }
 
+const TAG_SOURCES = new Set(['user', 'page', 'default', 'ai'])
+
+function tagSourcesFor(tags, source) {
+  const sources = {}
+  for (const tag of normalizeTags(tags)) sources[tag] = source
+  return sources
+}
+
+function publicTagSources(meta) {
+  const tags = Array.isArray(meta.tags) ? meta.tags : []
+  const stored = meta.tagSources !== null && typeof meta.tagSources === 'object' ? meta.tagSources : {}
+  const aiTags = new Set(Array.isArray(meta.ai?.tags) ? meta.ai.tags : [])
+  const result = {}
+  for (const tag of tags) {
+    const source = stored[tag]
+    result[tag] = TAG_SOURCES.has(source) ? source : (aiTags.has(tag) ? 'ai' : 'user')
+  }
+  return result
+}
+
 function normalizeProgress(value) {
   if (value === null || typeof value !== 'object') return undefined
   const percent = Number(value.percent)
@@ -190,6 +210,7 @@ function publicMeta(meta) {
 
 function exportMeta(meta) {
   const exported = publicMeta(meta)
+  exported.tagSources = publicTagSources(meta)
   if (meta.ai === null || typeof meta.ai !== 'object') return exported
   exported.ai = {
     summary: String(meta.ai.summary ?? '').slice(0, 1_000),
@@ -589,10 +610,16 @@ export class ReadingInbox {
     return this._withMutation(async () => {
       const meta = this._byId.get(target.id)
       if (meta === undefined) throw new Error(`找不到文章：${target.id}`)
-      const previousAiTags = Array.isArray(meta.ai?.tags) ? meta.ai.tags : []
-      const userTags = (meta.tags ?? []).filter(tag => !previousAiTags.includes(tag))
+      const sources = publicTagSources(meta)
+      const userTags = (meta.tags ?? []).filter(tag => sources[tag] !== 'ai')
       const aiTags = normalizeTags(parsed.tags)
       meta.tags = normalizeTags([...userTags, ...aiTags])
+      const nextSources = {}
+      for (const tag of userTags) nextSources[tag] = sources[tag] ?? 'user'
+      for (const tag of aiTags) {
+        if (nextSources[tag] === undefined) nextSources[tag] = 'ai'
+      }
+      meta.tagSources = nextSources
       const now = nowIso()
       meta.ai = {
         summary: parsed.summary,
@@ -694,13 +721,17 @@ export class ReadingInbox {
         || (url === '' ? '未命名笔记' : (() => { try { return new URL(url).hostname } catch { return '未命名笔记' } })())
       const title = titleSource.replace(/\s+/g, ' ').slice(0, 300)
       const id = this.uniqueId(title, url || `text:${digest(markdown, 12)}`)
-      const explicitTags = normalizeTags([
-        ...(Array.isArray(input.tags) ? input.tags : []),
-        ...(this.config.defaultTags ?? []),
-      ])
-      const tags = explicitTags.length > 0
-        ? explicitTags
-        : normalizeTags((plain.match(/#[^\s#]+/g) ?? []).slice(0, 3).map(tag => tag.slice(1)))
+      const userTags = normalizeTags(Array.isArray(input.tags) ? input.tags : [])
+      const defaultTags = normalizeTags(this.config.defaultTags ?? [])
+      const pageTags = normalizeTags((plain.match(/#[^\s#]+/g) ?? []).slice(0, 3).map(tag => tag.slice(1)))
+      const explicitTags = normalizeTags([...userTags, ...defaultTags])
+      const tags = explicitTags.length > 0 ? explicitTags : pageTags
+      const tagSources = explicitTags.length > 0
+        ? Object.fromEntries([
+            ...userTags.map(tag => [tag, 'user']),
+            ...defaultTags.filter(tag => !userTags.includes(tag)).map(tag => [tag, 'default']),
+          ])
+        : tagSourcesFor(pageTags, 'page')
       const site = url === ''
         ? '手动保存'
         : (() => { try { return new URL(url).hostname } catch { return '手动保存' } })()
@@ -714,6 +745,7 @@ export class ReadingInbox {
         published: '',
         clippedAt: nowIso(),
         tags,
+        tagSources,
         status: 'unread',
         excerpt: plain.replace(/\s+/g, ' ').trim().slice(0, 240),
         wordCount: counts.wordCount,
@@ -789,15 +821,19 @@ export class ReadingInbox {
       }
 
       const id = this.uniqueId(parsed.title, canonicalUrl)
-      const explicitTags = normalizeTags([
-        ...(Array.isArray(options.tags) ? options.tags : []),
-        ...(this.config.defaultTags ?? []),
-      ])
+      const userTags = normalizeTags(Array.isArray(options.tags) ? options.tags : [])
+      const defaultTags = normalizeTags(this.config.defaultTags ?? [])
+      const pageTags = normalizeTags((parsed.keywords ?? []).slice(0, 3))
+      const explicitTags = normalizeTags([...userTags, ...defaultTags])
       // Page keywords are often SEO noise. Use them only when the user gave no
       // tags at all, so a careful reader's own taxonomy always wins.
-      const tags = explicitTags.length > 0
-        ? explicitTags
-        : normalizeTags((parsed.keywords ?? []).slice(0, 3))
+      const tags = explicitTags.length > 0 ? explicitTags : pageTags
+      const tagSources = explicitTags.length > 0
+        ? Object.fromEntries([
+            ...userTags.map(tag => [tag, 'user']),
+            ...defaultTags.filter(tag => !userTags.includes(tag)).map(tag => [tag, 'default']),
+          ])
+        : tagSourcesFor(pageTags, 'page')
       const useAssets = options.assets === 'local'
         || (options.assets === undefined && this.config.assets === 'local')
       let markdown = parsed.markdown
@@ -820,6 +856,7 @@ export class ReadingInbox {
         published: parsed.published,
         clippedAt: now,
         tags,
+        tagSources,
         status: 'unread',
         excerpt: parsed.excerpt,
         wordCount: parsed.wordCount,
@@ -911,6 +948,7 @@ export class ReadingInbox {
     meta.contentHash = digest(markdown, 16)
     if (Array.isArray(options.tags) && options.tags.length > 0) {
       meta.tags = normalizeTags(options.tags)
+      meta.tagSources = tagSourcesFor(meta.tags, 'user')
     }
 
     await writeFile(join(this.dir, meta.articlePath), `${markdown.trim()}\n`, 'utf8')
@@ -1004,7 +1042,11 @@ export class ReadingInbox {
       return true
     })
 
-    const items = filtered.slice(offset, offset + limit).map(publicMeta)
+    const items = filtered.slice(offset, offset + limit).map(meta => {
+      const item = publicMeta(meta)
+      if (options.includeTagSources === true) item.tagSources = publicTagSources(meta)
+      return item
+    })
     if (terms.length > 0) {
       for (const item of items) {
         const body = await this.readBody(item.id).catch(() => '')
@@ -1029,6 +1071,7 @@ export class ReadingInbox {
     const annotations = await this.listAnnotations(meta.id, body)
     return {
       ...publicMeta(meta),
+      tagSources: publicTagSources(meta),
       annotationCount: annotations.length,
       content: body,
       html: renderMarkdown(body),
@@ -1065,7 +1108,10 @@ export class ReadingInbox {
       }
       meta.status = patch.status
     }
-    if (patch.tags !== undefined) meta.tags = normalizeTags(patch.tags)
+    if (patch.tags !== undefined) {
+      meta.tags = normalizeTags(patch.tags)
+      meta.tagSources = tagSourcesFor(meta.tags, 'user')
+    }
     await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
     const body = await this.readBody(meta.id).catch(() => '')
     try {
@@ -1180,6 +1226,14 @@ export class ReadingInbox {
             : ''
           const aiTags = aiIn !== null ? normalizeTags(aiIn.tags).slice(0, 8) : []
           const tags = normalizeTags([...normalizeTags(metaIn.tags), ...aiTags])
+          const importedSources = metaIn.tagSources !== null && typeof metaIn.tagSources === 'object'
+            ? metaIn.tagSources
+            : {}
+          const tagSources = {}
+          for (const tag of tags) {
+            const source = importedSources[tag]
+            tagSources[tag] = TAG_SOURCES.has(source) ? source : (aiTags.includes(tag) ? 'ai' : 'user')
+          }
           const progress = normalizeProgress(metaIn.progress)
           const annotations = (Array.isArray(raw.annotations) ? raw.annotations : [])
             .filter(annotation => annotation !== null && typeof annotation === 'object' && typeof annotation.id === 'string')
@@ -1202,6 +1256,7 @@ export class ReadingInbox {
               ? metaIn.clippedAt
               : nowIso(),
             tags,
+            tagSources,
             status: STATUSES.has(metaIn.status) ? metaIn.status : 'unread',
             excerpt: String(metaIn.excerpt ?? plain.replace(/\s+/g, ' ').trim().slice(0, 240)).slice(0, 240),
             wordCount: counts.wordCount,

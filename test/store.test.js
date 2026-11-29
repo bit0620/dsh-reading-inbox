@@ -436,6 +436,59 @@ test('saves, clamps and round-trips reading progress', async (t) => {
   await assert.rejects(() => inbox.saveProgress('missing', { percent: 1 }), /找不到文章/)
 })
 
+test('tag sources distinguish user, default, page and AI tags', async (t) => {
+  const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-tags-a-'))
+  const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-tags-b-'))
+  t.after(async () => {
+    await rm(dirA, { recursive: true, force: true })
+    await rm(dirB, { recursive: true, force: true })
+  })
+  const complete = async () => ({
+    text: '{"summary":"摘要","tags":["AI标签","手动"]}',
+    provider: 'fake',
+    model: 'fake-1',
+  })
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dirA,
+    DSH_READING_INBOX_DEFAULT_TAGS: '默认标签',
+  }), { complete })
+  const note = await inbox.saveText({
+    title: '标签来源',
+    text: '#网页标签\n\n第一段正文。',
+    tags: ['手动'],
+  })
+  let loaded = await inbox.get(note.id)
+  assert.deepEqual(loaded.tagSources, { 手动: 'user', 默认标签: 'default' })
+
+  const noDefaults = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
+  const pageNote = await noDefaults.saveText({ title: '网页标签', text: '#网页标签\n\n正文。' })
+  assert.deepEqual((await noDefaults.get(pageNote.id)).tagSources, { 网页标签: 'page' })
+  assert.equal((await noDefaults.list()).items[0].tagSources, undefined)
+  assert.deepEqual((await noDefaults.list({ includeTagSources: true })).items[0].tagSources, {
+    网页标签: 'page',
+  })
+
+  const updated = await inbox.update(note.id, { tags: ['手动', '新标签'] })
+  assert.deepEqual(updated.tags, ['手动', '新标签'])
+  loaded = await inbox.get(note.id)
+  assert.deepEqual(loaded.tagSources, { 手动: 'user', 新标签: 'user' })
+
+  const enriched = await inbox.enrich(note.id)
+  assert.deepEqual(enriched.tags, ['手动', '新标签', 'AI标签'])
+  loaded = await inbox.get(note.id)
+  assert.deepEqual(loaded.tagSources, { 手动: 'user', 新标签: 'user', AI标签: 'ai' })
+
+  const bundle = await inbox.exportBundle()
+  assert.deepEqual(bundle.clips[0].meta.tagSources, { 手动: 'user', 新标签: 'user', AI标签: 'ai' })
+  const target = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
+  await target.importBundle(bundle)
+  assert.deepEqual((await target.get(note.id)).tagSources, {
+    手动: 'user',
+    新标签: 'user',
+    AI标签: 'ai',
+  })
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

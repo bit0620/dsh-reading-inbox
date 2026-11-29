@@ -31,6 +31,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
 - **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden and everything else still works.
 - **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage.
+- **Tag sources** — every tag records whether it came from you, the default-tag setting, page extraction or AI. AI tags carry an “AI” badge in the list and detail view, hover shows the source, and regenerating a summary replaces only AI-sourced tags.
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title and tags are boosted. No model call.
@@ -52,7 +53,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.7.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.8.0`.
 
 From GitHub:
 
@@ -82,6 +83,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 6. Click any tag to filter by it; click a highlight or “Locate” in the annotation list to jump back to the source sentence.
 7. Press “AI 摘要” in the detail view to generate a summary and auto tags; press again to regenerate. Your own tags are kept, while the previous AI tags are replaced.
 8. Reading progress saves itself: about a second after scrolling stops the plugin records the position, and reopening the article returns there. The list shows a percentage and progress bar.
+9. Tags show their source: AI tags carry an “AI” badge, and hovering distinguishes manual, default and automatically extracted tags. Regenerating a summary only replaces AI tags.
 
 ### Ask the agent
 
@@ -115,7 +117,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_search` | Full-text search with `tag:` / `is:` / `site:` / `after:` / `before:` / `has:highlight` grammar, status/tag filters and pagination; returns metadata plus a matched snippet, not the body. |
 | `reading_list` | List by date, filtered by status/tag. |
 | `reading_read` | Read a Markdown slice by id; use `offset` / `nextOffset` for long articles and `hasMore` to know whether it is complete. |
-| `reading_update` | Change status or tags. Status: `unread` / `reading` / `read` / `archived`. |
+| `reading_update` | Change status or tags. Status: `unread` / `reading` / `read` / `archived`; supplied tags are recorded as user tags. |
 | `reading_highlight` | Create/list/update/delete highlights and notes. `action` is `create` / `list` / `update` / `delete`; `create` takes a `quote` from the article (plain text or Markdown; formatting is stripped, or pass `startOffset`/`endOffset`), plus optional `note` and `color`. |
 | `reading_save_text` | Save pasted text / Markdown / HTML as a clip; use it for login walls, paywalled snippets, selections, or notes with no fetchable URL. Provide at least one of `text` / `markdown` / `html`. |
 | `reading_enrich` | Generate a Chinese summary and auto tags with the DSH default model, store them in `meta.json` and re-index the clip; requires a configured default model. |
@@ -153,7 +155,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
         ├── original.html       # original HTML snapshot (archive only, never rendered)
         ├── assets/             # optional localized article images
         ├── annotations.json    # highlights/notes (created on the first annotation)
-        └── meta.json           # title, URL, author, date, tags, status, annotation count, AI summary, reading progress
+        └── meta.json           # title, URL, author, date, tags and sources, status, annotation count, AI summary, reading progress
 ```
 
 Back up the whole directory, or sync `clips/` and `index.json`.
@@ -195,7 +197,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 51 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, assets, AI parsing/enrichment, reading progress, client bundle
+npm test               # 52 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, assets, AI parsing/enrichment, reading progress, tag sources, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -212,7 +214,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.7.0 is deliberately small:
+0.8.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -221,6 +223,7 @@ Layout:
 - [ ] No sync/backup yet; the directory is portable.
 - [x] AI summary and auto tags (optional, uses the DSH default model).
 - [x] Reading progress and resume (percentage, character offset, anchor text, list progress bar).
+- [x] Tag sources (user / default / page extraction / AI), with AI tags marked and safely regenerated.
 - [ ] Search is local BM25-style ranking; add chunking and result highlighting next.
 
 ## License
