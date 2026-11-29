@@ -182,6 +182,81 @@ test('concurrent clips of the same URL keep a single index entry', async (t) => 
   assert.equal((await reopened.list()).total, 1)
 })
 
+test('saveText stores pasted text and HTML without a URL', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+
+  const note = await inbox.saveText({
+    title: '粘贴笔记',
+    text: '第一段正文。\n\n第二段正文。',
+    tags: ['手动'],
+  })
+  assert.equal(note.duplicate, false)
+  assert.equal(note.url, '')
+  assert.equal(note.site, '手动保存')
+  assert.equal(note.annotationCount, 0)
+
+  const loaded = await inbox.get(note.id)
+  assert.match(loaded.content, /第一段正文/)
+  assert.equal(loaded.annotationCount, 0)
+  assert.equal((await inbox.list({ q: '粘贴笔记' })).total, 1)
+
+  const htmlNote = await inbox.saveText({
+    html: '<h1>HTML 标题</h1><p>HTML 正文段落。</p>',
+    tags: ['html'],
+  })
+  assert.match((await inbox.get(htmlNote.id)).content, /HTML 正文段落/)
+
+  const linked = await inbox.saveText({
+    url: 'https://example.com/manual-note',
+    text: '带来源链接的笔记。',
+  })
+  const duplicate = await inbox.saveText({
+    url: 'https://example.com/manual-note',
+    text: '重复保存。',
+  })
+  assert.equal(duplicate.duplicate, true)
+  assert.equal(duplicate.id, linked.id)
+})
+
+test('export and import a bundle round-trips clips, annotations and views', async (t) => {
+  const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-a-'))
+  const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-b-'))
+  t.after(async () => {
+    await rm(dirA, { recursive: true, force: true })
+    await rm(dirB, { recursive: true, force: true })
+  })
+  const source = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirA }))
+  const note = await source.saveText({
+    title: '导出测试',
+    text: '第一段正文。\n\n第二段正文。',
+    tags: ['导出'],
+  })
+  await source.addAnnotation(note.id, { quote: '第一段正文', note: '批注内容', color: 'green' })
+  await source.saveView('未读导出', 'is:unread tag:导出')
+  const bundle = await source.exportBundle()
+  assert.equal(bundle.clips.length, 1)
+  assert.equal(bundle.clips[0].annotations.length, 1)
+  assert.equal(bundle.views.length, 1)
+
+  const target = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
+  const result = await target.importBundle(bundle)
+  assert.equal(result.imported, 1)
+  assert.equal(result.skipped, 0)
+  assert.equal((await target.get(note.id)).annotationCount, 1)
+  assert.equal((await target.listAnnotations(note.id)).length, 1)
+  assert.equal((await target.listViews()).length, 1)
+
+  const again = await target.importBundle(bundle)
+  assert.equal(again.imported, 0)
+  assert.equal(again.skipped, 1)
+
+  const markdown = await source.exportAllMarkdown()
+  assert.match(markdown, /## 批注/)
+  assert.match(markdown, /批注内容/)
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

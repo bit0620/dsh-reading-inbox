@@ -130,6 +130,44 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, ...(await inbox.stats()) })
   }
 
+  if (segments[0] === 'export' && segments.length === 1) {
+    if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+    const format = url.searchParams.get('format') || 'json'
+    if (format === 'markdown') {
+      const markdown = await inbox.exportAllMarkdown()
+      res.writeHead(200, {
+        ...commonHeaders('text/markdown; charset=utf-8'),
+        'content-disposition': 'attachment; filename="dsh-reading-inbox.md"',
+      })
+      res.end(markdown)
+      return
+    }
+    if (format !== 'json') return writeError(res, 400, 'format 只支持 json 或 markdown')
+    const bundle = await inbox.exportBundle({
+      includeOriginal: url.searchParams.get('originals') === '1',
+    })
+    res.writeHead(200, {
+      ...commonHeaders('application/json; charset=utf-8'),
+      'content-disposition': 'attachment; filename="dsh-reading-inbox.json"',
+    })
+    res.end(JSON.stringify(bundle, null, 2))
+    return
+  }
+
+  if (segments[0] === 'import' && segments.length === 1) {
+    if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+    const body = await readJsonBody(req, 20 * 1024 * 1024)
+    const result = await inbox.importBundle(body)
+    return writeJson(res, 200, { ok: true, ...result })
+  }
+
+  if (segments[0] === 'save-text' && segments.length === 1) {
+    if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+    const body = await readJsonBody(req, 2 * 1024 * 1024)
+    const result = await inbox.saveText(body)
+    return writeJson(res, 200, { ok: true, clip: result })
+  }
+
   if (segments[0] === 'views') {
     if (segments.length === 1) {
       if (method === 'GET') {

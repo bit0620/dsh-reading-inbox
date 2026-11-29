@@ -6,10 +6,11 @@ import {
   buildAnnotationAnchor,
   normalizeColor,
   normalizeNote,
+  normalizeQuote,
   resolveAnnotations,
 } from './annotations.js'
 import { fetchHtml } from './fetch.js'
-import { exportMarkdown, parseArticle, renderMarkdown, renderedText } from './markdown.js'
+import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, renderMarkdown, renderedText } from './markdown.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
 
 const INDEX_VERSION = 1
@@ -24,6 +25,14 @@ function nowIso() {
 
 function digest(value, length = 12) {
   return createHash('sha256').update(String(value)).digest('hex').slice(0, length)
+}
+
+function safeClipId(value) {
+  return typeof value === 'string'
+    && /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(value)
+    && !value.includes('..')
+    ? value
+    : null
 }
 
 function slugify(value) {
@@ -427,6 +436,98 @@ export class ReadingInbox {
     return run
   }
 
+  async saveText(input = {}) {
+    await this.ready()
+    const rawMarkdown = String(input.markdown ?? '').trim()
+    const rawHtml = String(input.html ?? '').trim()
+    const rawText = String(input.text ?? '').trim()
+    if (rawMarkdown === '' && rawHtml === '' && rawText === '') {
+      throw new Error('需要 text、markdown 或 html')
+    }
+    const url = typeof input.url === 'string' && input.url.trim() !== ''
+      ? normalizeUrl(input.url)
+      : ''
+    const existing = url === '' ? undefined : this._byUrl.get(url)
+    if (existing !== undefined) {
+      const body = await this.readBody(existing.id).catch(() => '')
+      return { ...publicMeta(existing), duplicate: true, preview: body.slice(0, 500) }
+    }
+
+    return this._withMutation(async () => {
+      const current = url === '' ? undefined : this._byUrl.get(url)
+      if (current !== undefined) {
+        const body = await this.readBody(current.id).catch(() => '')
+        return { ...publicMeta(current), duplicate: true, preview: body.slice(0, 500) }
+      }
+
+      let markdown = rawMarkdown || (rawHtml !== '' ? htmlToMarkdown(rawHtml, url) : rawText)
+      markdown = markdown.trim()
+      if (markdown === '') throw new Error('内容为空')
+      let truncated = false
+      if (markdown.length > this.config.maxMarkdownChars) {
+        markdown = `${markdown.slice(0, this.config.maxMarkdownChars)}\n\n> 内容过长，已截断。`
+        truncated = true
+      }
+
+      const plain = renderedText(markdown)
+      const counts = countWords(plain)
+      const firstLine = plain.split(/\r?\n/).map(line => line.trim()).find(line => line !== '')
+      const titleSource = String(input.title ?? '').trim()
+        || firstLine
+        || (url === '' ? '未命名笔记' : (() => { try { return new URL(url).hostname } catch { return '未命名笔记' } })())
+      const title = titleSource.replace(/\s+/g, ' ').slice(0, 300)
+      const id = this.uniqueId(title, url || `text:${digest(markdown, 12)}`)
+      const explicitTags = normalizeTags([
+        ...(Array.isArray(input.tags) ? input.tags : []),
+        ...(this.config.defaultTags ?? []),
+      ])
+      const tags = explicitTags.length > 0
+        ? explicitTags
+        : normalizeTags((plain.match(/#[^\s#]+/g) ?? []).slice(0, 3).map(tag => tag.slice(1)))
+      const site = url === ''
+        ? '手动保存'
+        : (() => { try { return new URL(url).hostname } catch { return '手动保存' } })()
+      const meta = {
+        id,
+        url,
+        canonicalUrl: url,
+        title,
+        site,
+        author: '',
+        published: '',
+        clippedAt: nowIso(),
+        tags,
+        status: 'unread',
+        excerpt: plain.replace(/\s+/g, ' ').trim().slice(0, 240),
+        wordCount: counts.wordCount,
+        charCount: counts.charCount,
+        lang: counts.cjk > 0 ? 'zh' : 'en',
+        images: (markdown.match(/!\[[^\]]*\]\([^)]*\)/g) ?? []).length,
+        truncated,
+        annotationCount: 0,
+        contentHash: digest(markdown, 16),
+        manual: true,
+        articlePath: `clips/${id}/article.md`,
+        htmlPath: `clips/${id}/original.html`,
+        metaPath: `clips/${id}/meta.json`,
+      }
+
+      const clipDir = join(this.clipsDir, id)
+      await mkdir(clipDir, { recursive: true })
+      await writeFile(join(this.dir, meta.articlePath), `${markdown}\n`, 'utf8')
+      await writeFile(join(this.dir, meta.htmlPath), rawHtml || renderMarkdown(markdown), 'utf8')
+      await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+
+      this._clips.push(meta)
+      this._byId.set(meta.id, meta)
+      if (url !== '') this._byUrl.set(url, meta)
+      this._search.add(toSearchDoc(meta, markdown))
+      await this.persist()
+
+      return { ...publicMeta(meta), duplicate: false, preview: markdown.slice(0, 1_500) }
+    })
+  }
+
   async _clipOnce(url, options = {}) {
     const existing = this._byUrl.get(url)
     if (existing !== undefined && options.force !== true) {
@@ -729,6 +830,164 @@ export class ReadingInbox {
     const body = await this.readBody(meta.id)
     const annotations = await this.listAnnotations(meta.id, body)
     return { meta: publicMeta(meta), markdown: exportMarkdown(meta, body, annotations) }
+  }
+
+  async exportBundle(options = {}) {
+    await this.ready()
+    const clips = []
+    for (const meta of this._clips) {
+      const article = await this.readBody(meta.id).catch(() => '')
+      if (article === '') continue
+      const annotations = await this.readAnnotations(meta)
+      const item = { meta: publicMeta(meta), article, annotations }
+      if (options.includeOriginal === true) {
+        item.originalHtml = await readFile(join(this.dir, meta.htmlPath), 'utf8').catch(() => '')
+      }
+      clips.push(item)
+    }
+    return { version: 1, exportedAt: nowIso(), clips, views: await this.readViews() }
+  }
+
+  async exportAllMarkdown() {
+    await this.ready()
+    const parts = []
+    for (const meta of this._clips) {
+      const body = await this.readBody(meta.id).catch(() => '')
+      if (body === '') continue
+      const annotations = await this.listAnnotations(meta.id, body)
+      parts.push(exportMarkdown(meta, body, annotations))
+    }
+    return parts.join('\n\n---\n\n')
+  }
+
+  async importBundle(bundle) {
+    await this.ready()
+    if (bundle === null || typeof bundle !== 'object' || !Array.isArray(bundle.clips)) {
+      throw new Error('导入文件需要包含 clips 数组')
+    }
+    return this._withMutation(async () => {
+      let imported = 0
+      let skipped = 0
+      const errors = []
+      for (let index = 0; index < bundle.clips.length; index += 1) {
+        const raw = bundle.clips[index]
+        try {
+          if (raw === null || typeof raw !== 'object' || typeof raw.article !== 'string' || raw.article.trim() === '') {
+            skipped += 1
+            continue
+          }
+          const article = raw.article.trim()
+          if (article.length > 5_000_000) throw new Error('单篇正文超过 5 MB')
+          const metaIn = raw.meta !== null && typeof raw.meta === 'object' ? raw.meta : {}
+          let url = ''
+          if (typeof metaIn.url === 'string' && metaIn.url.trim() !== '') {
+            try { url = normalizeUrl(metaIn.url) } catch { url = '' }
+          }
+          if (url !== '' && this._byUrl.has(url)) {
+            skipped += 1
+            continue
+          }
+          const plain = renderedText(article)
+          const firstLine = plain.split(/\r?\n/).map(line => line.trim()).find(line => line !== '')
+          const title = (String(metaIn.title ?? '').trim() || firstLine || '导入文章')
+            .replace(/\s+/g, ' ')
+            .slice(0, 300)
+          const candidate = safeClipId(metaIn.id)
+          if (candidate !== null && this._byId.has(candidate)) {
+            skipped += 1
+            continue
+          }
+          const id = candidate === null
+            ? this.uniqueId(title, url || `import:${digest(article, 12)}`)
+            : candidate
+          const counts = countWords(plain)
+          const annotations = (Array.isArray(raw.annotations) ? raw.annotations : [])
+            .filter(annotation => annotation !== null && typeof annotation === 'object' && typeof annotation.id === 'string')
+            .map(annotation => ({
+              ...annotation,
+              quote: normalizeQuote(annotation.quote),
+              note: normalizeNote(annotation.note),
+              color: normalizeColor(annotation.color),
+              status: annotation.status === 'stale' ? 'stale' : 'active',
+            }))
+          const meta = {
+            id,
+            url,
+            canonicalUrl: typeof metaIn.canonicalUrl === 'string' ? metaIn.canonicalUrl : url,
+            title,
+            site: String(metaIn.site ?? (url === '' ? '导入' : '')).slice(0, 200),
+            author: String(metaIn.author ?? '').slice(0, 200),
+            published: String(metaIn.published ?? '').slice(0, 64),
+            clippedAt: typeof metaIn.clippedAt === 'string' && !Number.isNaN(Date.parse(metaIn.clippedAt))
+              ? metaIn.clippedAt
+              : nowIso(),
+            tags: normalizeTags(metaIn.tags),
+            status: STATUSES.has(metaIn.status) ? metaIn.status : 'unread',
+            excerpt: String(metaIn.excerpt ?? plain.replace(/\s+/g, ' ').trim().slice(0, 240)).slice(0, 240),
+            wordCount: counts.wordCount,
+            charCount: counts.charCount,
+            lang: counts.cjk > 0 ? 'zh' : 'en',
+            images: (article.match(/!\[[^\]]*\]\([^)]*\)/g) ?? []).length,
+            truncated: metaIn.truncated === true,
+            annotationCount: annotations.length,
+            contentHash: digest(article, 16),
+            manual: metaIn.manual === true,
+            articlePath: `clips/${id}/article.md`,
+            htmlPath: `clips/${id}/original.html`,
+            metaPath: `clips/${id}/meta.json`,
+          }
+          const originalHtml = typeof raw.originalHtml === 'string' && raw.originalHtml !== ''
+            ? raw.originalHtml
+            : renderMarkdown(article)
+          const clipDir = join(this.clipsDir, id)
+          await mkdir(clipDir, { recursive: true })
+          await writeFile(join(this.dir, meta.articlePath), `${article}\n`, 'utf8')
+          await writeFile(join(this.dir, meta.htmlPath), originalHtml, 'utf8')
+          await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+          if (annotations.length > 0) {
+            await writeJsonAtomic(this.annotationPath(meta), {
+              version: 1,
+              contentVersion: meta.contentHash,
+              annotations,
+            })
+          }
+          this._clips.push(meta)
+          this._byId.set(meta.id, meta)
+          if (url !== '') this._byUrl.set(url, meta)
+          if (meta.canonicalUrl !== '') this._byUrl.set(meta.canonicalUrl, meta)
+          this._search.add(toSearchDoc(meta, article))
+          imported += 1
+        } catch (error) {
+          errors.push({ index, message: error instanceof Error ? error.message : String(error) })
+        }
+      }
+
+      let viewsImported = 0
+      if (Array.isArray(bundle.views) && bundle.views.length > 0) {
+        const views = await this.readViews()
+        const existing = new Set(views.map(view => view.query))
+        for (const raw of bundle.views) {
+          if (raw === null || typeof raw !== 'object') continue
+          const name = String(raw.name ?? '').trim().slice(0, 60)
+          const query = String(raw.query ?? '').trim().slice(0, 500)
+          if (name === '' || query === '' || existing.has(query)) continue
+          const now = nowIso()
+          views.push({
+            id: `view-${digest(`${query}\n${now}`, 10)}`,
+            name,
+            query,
+            createdAt: now,
+            updatedAt: now,
+          })
+          existing.add(query)
+          viewsImported += 1
+        }
+        if (viewsImported > 0) await writeJsonAtomic(this.viewsPath, { version: 1, views })
+      }
+
+      if (imported > 0) await this.persist()
+      return { imported, skipped, viewsImported, errors }
+    })
   }
 
   async persist() {

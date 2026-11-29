@@ -165,6 +165,53 @@ export function registerTools(ctx, { inbox }) {
   })
 
   ctx.tools.register({
+    name: 'reading_save_text',
+    description:
+      'Save pasted text, Markdown, or HTML as a local reading-inbox clip when there is no fetchable URL. ' +
+      'Use this for login-walled pages, paywalled snippets, selections, or notes the user wants to keep. ' +
+      'Provide at least one of text, markdown, or html; title, url and tags are optional.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        title: { type: 'string', description: 'Optional title; first non-empty line is used otherwise.' },
+        text: { type: 'string', description: 'Plain text content.' },
+        markdown: { type: 'string', description: 'Markdown content; takes precedence over text.' },
+        html: { type: 'string', description: 'HTML content; converted to Markdown and archived as original.html.' },
+        url: { type: 'string', description: 'Optional source URL for attribution and duplicate detection.' },
+        tags: { type: 'array', items: { type: 'string' } },
+      },
+      required: [],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: clipProperties,
+        required: clipRequired,
+      },
+      render: (_args, value) => {
+        const lines = renderMeta(value, [])
+        if (value.duplicate) lines.push('note: this URL is already in the inbox; returning the existing clip.')
+        lines.push('', 'preview:', value.preview)
+        return text(lines.join('\n'))
+      },
+    },
+    timeoutMs: 15_000,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      return inbox.saveText({
+        title: args?.title,
+        text: args?.text,
+        markdown: args?.markdown,
+        html: args?.html,
+        url: args?.url,
+        tags: Array.isArray(args?.tags) ? args.tags : [],
+      })
+    },
+  })
+
+  ctx.tools.register({
     name: 'reading_search',
     description:
       'Search the local reading inbox by full-text query, status, and/or tag. ' +

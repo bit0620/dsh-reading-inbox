@@ -26,11 +26,13 @@ This plugin is the small implementation of those three things. Everything stays 
 ## Features
 
 - **One-step clipping** — paste a URL; Readability extracts the article; Markdown + original HTML + title/author/date/source/excerpt are saved.
+- **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same inbox.
+- **Import/export** — download all clips as JSON (optionally with original HTML) or one Markdown file; import JSON to restore clips, annotations and saved views.
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title and tags are boosted. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `site:example.com`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`; results include a matched snippet; save frequent queries as views.
-- **Agent tools** — `reading_clip`, `reading_search`, `reading_list`, `reading_read`, `reading_update`, `reading_highlight`.
+- **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_read`, `reading_update`, `reading_highlight`.
 - **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
 - **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
 - **Safe defaults** — http/https only; every redirect hop is re-validated; DNS answers are checked again at connect time (DNS rebinding defense); loopback, private networks, CGNAT, link-local and cloud metadata addresses are rejected; hard caps of 5 MB, 20 seconds and 5 redirects.
@@ -47,7 +49,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.3.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.4.0`.
 
 From GitHub:
 
@@ -69,8 +71,8 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 
 ### In the inbox
 
-1. Paste a URL into the top bar and press Enter.
-2. Click an item to read it. Mark read, archive, copy the link, export Markdown, or edit tags on the right.
+1. Paste a URL into the top bar and press Enter; use “Paste text” for content without a URL.
+2. “Export” downloads all clips as JSON; “Import” restores a previous JSON export. Click an item to read it; mark read, archive, copy the link, export Markdown, or edit tags on the right.
 3. Select text in the article: a highlight toolbar appears. Pick a color, add an optional note, and save.
 4. The search box searches title, body, tags and source as you type. Combine `tag:`, `is:`, `site:`, `after:` and `has:highlight` filters when needed.
 5. Save the current query as a view below the search box; one click restores the same filters.
@@ -110,6 +112,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_read` | Read a Markdown slice by id; use `offset` / `nextOffset` for long articles and `hasMore` to know whether it is complete. |
 | `reading_update` | Change status or tags. Status: `unread` / `reading` / `read` / `archived`. |
 | `reading_highlight` | Create/list/update/delete highlights and notes. `action` is `create` / `list` / `update` / `delete`; `create` takes a `quote` from the article (plain text or Markdown; formatting is stripped, or pass `startOffset`/`endOffset`), plus optional `note` and `color`. |
+| `reading_save_text` | Save pasted text / Markdown / HTML as a clip; use it for login walls, paywalled snippets, selections, or notes with no fetchable URL. Provide at least one of `text` / `markdown` / `html`. |
 
 ## Configuration
 
@@ -180,7 +183,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 36 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, client bundle
+npm test               # 38 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -197,12 +200,12 @@ Layout:
 
 ## Limits and roadmap
 
-0.3.0 is deliberately small:
+0.4.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [ ] Images still point at remote URLs; download them into `clips/<id>/assets/` for a full offline archive.
 - [ ] No PDF support; use `dsh-pdf-mineru` or a document reader for PDFs.
-- [ ] No browser extension or RSS import yet.
+- [ ] No browser extension or RSS import yet; URL, paste-text, JSON import/export and agent tools are covered.
 - [ ] No sync/backup yet; the directory is portable.
 - [ ] Search is local BM25-style ranking; add chunking and result highlighting next.
 

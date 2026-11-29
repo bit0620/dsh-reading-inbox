@@ -26,11 +26,13 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 ## 功能
 
 - **一键剪藏**：粘贴 URL → Readability 提取正文 → Markdown + 原文 HTML + 标题/作者/日期/来源/摘要。
+- **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一收件箱条目。
+- **导入/导出**：一键导出全部 JSON（可选原始 HTML）或全部 Markdown；导入 JSON 恢复文章、批注和保存视图。
 - **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、详情阅读、复制链接、导出 Markdown。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题和标签权重更高。纯本地，不调用模型。
 - **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`site:example.com`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`；结果带命中 snippet；常用查询可存成视图。
-- **Agent 工具**：`reading_clip`、`reading_search`、`reading_list`、`reading_read`、`reading_update`、`reading_highlight`。
+- **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_read`、`reading_update`、`reading_highlight`。
 - **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
 - **中文网页友好**：自动识别 GBK / GB2312 / UTF-8 / Big5 编码，避免乱码。
 - **安全默认**：只允许 http/https；逐跳校验重定向；DNS 解析结果在连接时再校验一次（防 DNS rebinding）；拒绝本机/内网/云元数据地址；5 MB、20 秒、5 次重定向的硬上限。
@@ -47,7 +49,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.3.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.4.0`。
 
 直接从 GitHub 安装：
 
@@ -69,8 +71,8 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 
 ### 在收件箱里
 
-1. 把网页链接粘贴到顶部的输入框，回车。
-2. 左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、编辑标签。
+1. 把网页链接粘贴到顶部的输入框，回车；没有链接的内容用“粘贴文本”保存。
+2. 顶部“导出”下载全部 JSON；“导入”可以恢复之前导出的 JSON。左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、编辑标签。
 3. 选中正文文字，会浮出高亮工具栏：选颜色、写批注（可选），点“保存高亮”。
 4. 搜索框支持标题、正文、标签、来源；输入即搜。也可以用 `tag:`、`is:`、`site:`、`after:`、`has:highlight` 组合查询。
 5. 搜索框下方可以把当前查询存成“视图”，下次点一下就能回到同一组筛选。
@@ -110,6 +112,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `reading_read` | 按 id 读取 Markdown 切片；用 `offset` / `nextOffset` 翻长文，`hasMore` 判断是否读完。 |
 | `reading_update` | 修改阅读状态或标签。状态：`unread` / `reading` / `read` / `archived`。 |
 | `reading_highlight` | 对文章做划线/批注：`action` 为 `create` / `list` / `update` / `delete`；`create` 传原文里的 `quote`（纯文本或 Markdown，服务端会去掉格式；也可传 `startOffset`/`endOffset`），可选 `note` 和 `color`。 |
+| `reading_save_text` | 把粘贴的正文 / Markdown / HTML 保存成 clip；没有可抓取 URL 的登录页、付费墙、选中文字用它。`text` / `markdown` / `html` 至少一个。 |
 
 ## 配置
 
@@ -180,7 +183,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 36 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、客户端 bundle
+npm test               # 38 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -197,12 +200,12 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.3.0，刻意不做大而全：
+当前版本是 0.4.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [ ] 图片仍引用远程地址；下一步下载到 `clips/<id>/assets/` 做完整离线存档。
 - [ ] 暂不支持 PDF；PDF 请用 `dsh-pdf-mineru` 或文档阅读插件。
-- [ ] 暂无浏览器扩展 / RSS 导入；先做 URL 输入和 Agent 工具。
+- [ ] 暂无浏览器扩展 / RSS 导入；已有 URL、粘贴文本、JSON 导入/导出和 Agent 工具。
 - [ ] 暂无同步/备份；先保证本地目录可复制。
 - [ ] 检索是本地 BM25 风格排序；下一步加标题/正文分块与搜索结果高亮。
 

@@ -27,6 +27,17 @@ const els = {
   clipUrl: $('#clip-url'),
   clipTags: $('#clip-tags'),
   clipSubmit: $('#clip-submit'),
+  saveTextToggle: $('#save-text-toggle'),
+  textPanel: $('#text-panel'),
+  textForm: $('#text-form'),
+  textTitle: $('#text-title'),
+  textUrl: $('#text-url'),
+  textTags: $('#text-tags'),
+  textBody: $('#text-body'),
+  textCancel: $('#text-cancel'),
+  exportAll: $('#export-all'),
+  importToggle: $('#import-toggle'),
+  importFile: $('#import-file'),
   tagFilter: $('#tag-filter'),
   tagFilterName: $('#tag-filter-name'),
   tagClear: $('#tag-clear'),
@@ -101,7 +112,6 @@ function toast(message, isError = false) {
 
 async function api(path, options = {}) {
   const response = await fetch(`./api${path}`, {
-    credentials: 'same-origin',
     ...options,
     headers: {
       ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
@@ -558,6 +568,7 @@ function renderDetail() {
   const author = item.author ? `<span>${escapeHtml(item.author)}</span><span>·</span>` : ''
   const published = item.published ? `<span>${escapeHtml(item.published.slice(0, 10))}</span><span>·</span>` : ''
   const truncated = item.truncated ? '<p class="article-note">原文较长，保存时已截断。</p>' : ''
+  const sourceLink = item.url ? `<a href="${escapeAttr(item.url)}" target="_blank" rel="noopener noreferrer">打开原文</a>` : ''
   const annotations = Array.isArray(item.annotations) ? item.annotations : []
   const annotationMeta = annotations.length > 0
     ? `<span>·</span><span>${annotations.length} 批注</span>`
@@ -573,8 +584,7 @@ function renderDetail() {
       </div>
       <h2>${escapeHtml(item.title)}</h2>
       <div class="detail-sub">
-        ${author}${published}
-        <a href="${escapeAttr(item.url)}" target="_blank" rel="noopener noreferrer">打开原文</a>
+        ${author}${published}${sourceLink}
       </div>
       <div class="actions">
         <button type="button" class="button ghost mobile-back" data-action="back">返回</button>
@@ -683,6 +693,98 @@ els.clipForm.addEventListener('submit', async event => {
 })
 
 let searchTimer
+function showTextPanel() {
+  if (!els.textPanel) return
+  els.textPanel.hidden = false
+  els.textTitle.value = ''
+  els.textUrl.value = ''
+  els.textTags.value = ''
+  els.textBody.value = ''
+  els.textBody.focus()
+}
+
+function hideTextPanel() {
+  if (!els.textPanel) return
+  els.textPanel.hidden = true
+}
+
+if (els.saveTextToggle) els.saveTextToggle.addEventListener('click', showTextPanel)
+if (els.textCancel) els.textCancel.addEventListener('click', hideTextPanel)
+if (els.textForm) {
+  els.textForm.addEventListener('submit', async event => {
+    event.preventDefault()
+    const text = els.textBody.value.trim()
+    if (text === '') {
+      els.textBody.focus()
+      return
+    }
+    const submit = els.textForm.querySelector('button[type="submit"]')
+    if (submit) submit.disabled = true
+    try {
+      const data = await api('/save-text', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: els.textTitle.value.trim(),
+          url: els.textUrl.value.trim(),
+          tags: els.textTags.value.split(/[,，]/).map(value => value.trim()).filter(Boolean),
+          text,
+        }),
+      })
+      const clip = data.clip
+      hideTextPanel()
+      toast(clip.duplicate ? '这个链接已经在收件箱里了' : '已保存到阅读收件箱')
+      await loadStats()
+      await loadList()
+      await select(clip.id)
+    } catch (error) {
+      toast(error.message, true)
+    } finally {
+      if (submit) submit.disabled = false
+    }
+  })
+}
+
+async function exportAll() {
+  try {
+    const response = await fetch('./api/export?format=json')
+    if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
+    const blob = await response.blob()
+    const link = document.createElement('a')
+    const url = URL.createObjectURL(blob)
+    link.href = url
+    link.download = 'dsh-reading-inbox.json'
+    document.body.append(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1_000)
+    toast('已导出全部')
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+if (els.exportAll) els.exportAll.addEventListener('click', exportAll)
+if (els.importToggle && els.importFile) {
+  els.importToggle.addEventListener('click', () => els.importFile.click())
+  els.importFile.addEventListener('change', async () => {
+    const file = els.importFile.files?.[0]
+    if (!file) return
+    try {
+      const bundle = JSON.parse(await file.text())
+      const data = await api('/import', { method: 'POST', body: JSON.stringify(bundle) })
+      const errors = Array.isArray(data.errors) && data.errors.length > 0 ? `，${data.errors.length} 条错误` : ''
+      toast(`导入 ${data.imported} 篇，跳过 ${data.skipped} 篇${errors}`)
+      await loadStats()
+      await loadList()
+      await loadViews()
+    } catch (error) {
+      toast(error.message, true)
+    } finally {
+      els.importFile.value = ''
+    }
+  })
+}
+
 els.search.addEventListener('input', () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {

@@ -25,7 +25,26 @@
         </div>
         <button type="submit" class="primary" id="clip-submit">保存</button>
       </form>
+      <button type="button" id="save-text-toggle" class="button">粘贴文本</button>
+      <button type="button" id="export-all" class="button">导出</button>
+      <button type="button" id="import-toggle" class="button">导入</button>
+      <input id="import-file" type="file" accept="application/json,.json" hidden>
     </header>
+
+    <section id="text-panel" class="text-panel" hidden>
+      <form id="text-form" class="text-form">
+        <div class="text-form-row">
+          <input id="text-title" type="text" placeholder="标题（可选）">
+          <input id="text-url" type="text" placeholder="来源链接（可选）">
+          <input id="text-tags" type="text" placeholder="标签，逗号分隔（可选）">
+        </div>
+        <textarea id="text-body" rows="8" placeholder="粘贴正文、Markdown 或 HTML…" required></textarea>
+        <div class="text-form-actions">
+          <button type="submit" class="button primary">保存到收件箱</button>
+          <button type="button" id="text-cancel" class="button ghost">取消</button>
+        </div>
+      </form>
+    </section>
 
     <main class="layout" id="layout">
       <aside class="list-pane">

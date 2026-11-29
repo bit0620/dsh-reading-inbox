@@ -87,7 +87,7 @@ function makeTurndown(baseUrl) {
   return turndown
 }
 
-function countWords(text) {
+export function countWords(text) {
   const cjk = (text.match(/[぀-ヿ㐀-䶿一-鿿가-힯]/g) || []).length
   const latin = (text.replace(/[぀-ヿ㐀-䶿一-鿿가-힯]/g, ' ').match(/[A-Za-z0-9_]+/g) || []).length
   return { wordCount: cjk + latin, charCount: text.length, cjk }
@@ -110,6 +110,13 @@ function cleanMarkdown(markdown) {
 function clampText(value, maxLength) {
   const text = String(value ?? '').replace(/\s+/g, ' ').trim()
   return text.length > maxLength ? text.slice(0, maxLength) : text
+}
+
+export function htmlToMarkdown(html, baseUrl = '') {
+  const document = parseHTML(`<!doctype html><html><body><div id="manual-root">${String(html ?? '')}</div></body></html>`).document
+  const root = document.getElementById('manual-root')
+  if (root === null) return ''
+  return cleanMarkdown(makeTurndown(baseUrl).turndown(root.innerHTML))
 }
 
 /**
