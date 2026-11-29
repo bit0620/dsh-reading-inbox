@@ -39,7 +39,7 @@ This plugin is the small implementation of those three things. Everything stays 
 
 Requires **DSH >= 0.2.0 < 0.3.0** and **Node.js >= 22.12**. DSH 0.2.2 itself requires Node.js >= 24.9, so the DSH runtime is the effective floor.
 
-From npm (after publishing):
+From npm:
 
 ```sh
 dsh plugin --profile web add dsh-reading-inbox

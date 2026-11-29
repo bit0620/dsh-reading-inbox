@@ -39,7 +39,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 
 要求 **DSH >= 0.2.0 < 0.3.0**、**Node.js >= 22.12**。DSH 0.2.2 自身要求 Node.js >= 24.9，实际以 DSH 的运行时为准。
 
-npm 发布后：
+从 npm 安装：
 
 ```sh
 dsh plugin --profile web add dsh-reading-inbox
