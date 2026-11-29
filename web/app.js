@@ -12,6 +12,7 @@ const state = {
   selection: null,
   selectionColor: 'yellow',
   views: [],
+  aiEnabled: false,
 }
 
 const ANNOTATION_COLORS = ['yellow', 'green', 'blue', 'red']
@@ -158,6 +159,15 @@ async function loadStats() {
     if (data.warnings?.length) toast(data.warnings[0], true)
   } catch (error) {
     toast(error.message, true)
+  }
+}
+
+async function loadHealth() {
+  try {
+    const data = await api('/health')
+    state.aiEnabled = data.ai === true
+  } catch {
+    state.aiEnabled = false
   }
 }
 
@@ -574,6 +584,13 @@ function renderDetail() {
   const annotationMeta = annotations.length > 0
     ? `<span>·</span><span>${annotations.length} 批注</span>`
     : ''
+  const summary = typeof item.summary === 'string' ? item.summary.trim() : ''
+  const summaryBlock = summary === ''
+    ? ''
+    : `<section class="ai-summary"><div class="ai-summary-head"><span class="ai-badge">AI</span><span>摘要</span></div><p>${escapeHtml(summary)}</p></section>`
+  const enrichButton = state.aiEnabled
+    ? `<button type="button" class="button" data-action="enrich">${summary === '' ? 'AI 摘要' : '重新摘要'}</button>`
+    : ''
 
   els.detail.innerHTML = `
     <div class="detail-head">
@@ -592,6 +609,7 @@ function renderDetail() {
         <button type="button" class="button" data-action="status">${item.status === 'read' ? '标记未读' : '标记已读'}</button>
         <button type="button" class="button" data-action="archive">${item.status === 'archived' ? '移出归档' : '归档'}</button>
         <button type="button" class="button" data-action="copy">复制链接</button>
+        ${enrichButton}
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/export" download="${escapeAttr(item.id)}.md">导出 Markdown</a>
       </div>
       <div class="detail-tags">
@@ -600,6 +618,7 @@ function renderDetail() {
         <button type="button" class="button" data-action="save-tags">保存标签</button>
       </div>
     </div>
+    ${summaryBlock}
     <article class="article">${item.html}${truncated}</article>
     ${renderAnnotationSection(annotations)}
   `
@@ -894,6 +913,27 @@ els.detail.addEventListener('click', async event => {
     }
     return
   }
+  if (action === 'enrich') {
+    const button = event.target.closest('[data-action="enrich"]')
+    if (button !== null) {
+      button.disabled = true
+      button.textContent = '生成中…'
+    }
+    try {
+      await api(`/items/${encodeURIComponent(item.id)}/enrich`, { method: 'POST' })
+      toast('摘要已生成')
+      await loadStats()
+      await loadList()
+      await select(item.id)
+    } catch (error) {
+      toast(error.message, true)
+      if (button !== null) {
+        button.disabled = false
+        button.textContent = item.summary ? '重新摘要' : 'AI 摘要'
+      }
+    }
+    return
+  }
   if (action === 'save-tags') {
     const input = $('#tag-edit')
     const tags = (input?.value ?? '').split(/[,，]/).map(value => value.trim()).filter(Boolean)
@@ -1021,6 +1061,7 @@ document.addEventListener('keydown', event => {
 })
 
 updateTabs()
+loadHealth()
 loadStats()
 loadViews()
 loadList()

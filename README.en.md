@@ -29,11 +29,12 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same inbox.
 - **Import/export** — download all clips as JSON (optionally with original HTML) or one Markdown file; import JSON to restore clips, annotations and saved views.
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
+- **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden and everything else still works.
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title and tags are boosted. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `site:example.com`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`; results include a matched snippet; save frequent queries as views.
-- **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_read`, `reading_update`, `reading_highlight`.
+- **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_read`, `reading_update`, `reading_highlight`, `reading_enrich`.
 - **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
 - **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
 - **Safe defaults** — http/https only; every redirect hop is re-validated; DNS answers are checked again at connect time (DNS rebinding defense); loopback, private networks, CGNAT, link-local and cloud metadata addresses are rejected; hard caps of 5 MB, 20 seconds and 5 redirects.
@@ -50,7 +51,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.5.1`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.6.0`.
 
 From GitHub:
 
@@ -78,6 +79,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 4. The search box searches title, body, tags and source as you type. Combine `tag:`, `is:`, `site:`, `after:` and `has:highlight` filters when needed.
 5. Save the current query as a view below the search box; one click restores the same filters.
 6. Click any tag to filter by it; click a highlight or “Locate” in the annotation list to jump back to the source sentence.
+7. Press “AI 摘要” in the detail view to generate a summary and auto tags; press again to regenerate. Your own tags are kept, while the previous AI tags are replaced.
 
 ### Ask the agent
 
@@ -93,7 +95,7 @@ Search my saved articles about SSRF and read the key paragraphs
 Mark that article as read and add the tag security
 ```
 
-The model calls `reading_clip`, `reading_search`, `reading_read`, `reading_update` and `reading_highlight`. The plugin adds a system-prompt section explaining when to use them.
+The model calls `reading_clip`, `reading_search`, `reading_read`, `reading_update`, `reading_highlight` and `reading_enrich`. The plugin adds a system-prompt section explaining when to use them.
 
 ### Slash command
 
@@ -114,6 +116,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_update` | Change status or tags. Status: `unread` / `reading` / `read` / `archived`. |
 | `reading_highlight` | Create/list/update/delete highlights and notes. `action` is `create` / `list` / `update` / `delete`; `create` takes a `quote` from the article (plain text or Markdown; formatting is stripped, or pass `startOffset`/`endOffset`), plus optional `note` and `color`. |
 | `reading_save_text` | Save pasted text / Markdown / HTML as a clip; use it for login walls, paywalled snippets, selections, or notes with no fetchable URL. Provide at least one of `text` / `markdown` / `html`. |
+| `reading_enrich` | Generate a Chinese summary and auto tags with the DSH default model, store them in `meta.json` and re-index the clip; requires a configured default model. |
 
 ## Configuration
 
@@ -129,6 +132,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSETS` | `remote` | Set to `local` to download article images into the clip `assets/`; can also be set per clip with the `assets` tool argument or the UI checkbox |
 | `DSH_READING_INBOX_ASSET_MAX_BYTES` | `5242880` | Max bytes per image |
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
+| `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
 | `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.1 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
@@ -147,7 +151,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
         ├── original.html       # original HTML snapshot (archive only, never rendered)
         ├── assets/             # optional localized article images
         ├── annotations.json    # highlights/notes (created on the first annotation)
-        └── meta.json           # title, URL, author, date, tags, status, annotation count
+        └── meta.json           # title, URL, author, date, tags, status, annotation count, AI summary
 ```
 
 Back up the whole directory, or sync `clips/` and `index.json`.
@@ -160,6 +164,7 @@ Back up the whole directory, or sync `clips/` and `index.json`.
 - **Bounded fetches** — hard limits of 5 MB, 20 seconds and 5 redirects.
 - **Raw HTML is never rendered** — `original.html` is an archive; the UI renders Turndown Markdown through a `sanitize-html` allowlist.
 - **No credentials** — the plugin does not read, store or print account passwords, and does not reuse page login sessions.
+- **AI is opt-in egress** — only when you press “AI 摘要” or call `reading_enrich` is the first `DSH_READING_INBOX_AI_MAX_CHARS` characters of the article sent to the model provider configured in your DSH profile. Without AI there are no model requests; clipping, search and annotations stay local.
 - **No telemetry** — the only network requests are the URLs you explicitly clip.
 - **Copyright** — keep a personal reading copy only; do not use this to redistribute copyrighted content.
 
@@ -188,7 +193,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 41 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, assets, client bundle
+npm test               # 49 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, assets, AI parsing/enrichment, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -205,13 +210,14 @@ Layout:
 
 ## Limits and roadmap
 
-0.5.0 is deliberately small:
+0.6.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
 - [ ] No PDF support; use `dsh-pdf-mineru` or a document reader for PDFs.
 - [ ] No browser extension or RSS import yet; URL, paste-text, JSON import/export and agent tools are covered.
 - [ ] No sync/backup yet; the directory is portable.
+- [x] AI summary and auto tags (optional, uses the DSH default model).
 - [ ] Search is local BM25-style ranking; add chunking and result highlighting next.
 
 ## License

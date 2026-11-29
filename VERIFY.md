@@ -76,6 +76,15 @@ dsh --profile inbox-web --no-open --port 4191
 2. 点顶部“导出”，应下载 `dsh-reading-inbox.json`；换一个空数据目录后点“导入”选择该文件，文章、批注和视图应恢复。
 3. 直接访问 `http://127.0.0.1:4191/dsh-reading-inbox/api/export?format=markdown`，应下载包含所有文章和批注的 Markdown。
 
+### 3.5 AI 摘要与自动标签
+
+1. 确认当前 DSH profile 已配置默认模型；打开一篇文章，详情页应出现“AI 摘要”按钮。
+2. 点“AI 摘要”，按钮变为“生成中…”；完成后详情页出现 AI 摘要卡片，标签区出现自动标签。
+3. 打开 `clips/<id>/meta.json`，应有 `ai.summary`、`ai.tags`、`ai.provider`、`ai.model`、`ai.generatedAt`。
+4. 用自动标签搜索或 `tag:<自动标签>` 过滤，应能找到该文章；搜索摘要里的词也应命中。
+5. 再点“重新摘要”，摘要更新，旧的自动标签被替换，手动标签保留。
+6. 换一个没有默认模型的 profile：`/api/health` 的 `ai` 应为 `false`，详情页不显示“AI 摘要”，`reading_enrich` 应返回“AI 摘要不可用”。
+
 ## 4. Agent 工具
 
 在对话里说：
@@ -109,6 +118,14 @@ dsh --profile inbox-web --no-open --port 4191
 ```
 
 期望：模型调用 `reading_highlight`（`action: create`），收件箱里出现对应高亮和批注。
+
+再问：
+
+```text
+给刚才那篇写个摘要，并自动打几个标签
+```
+
+期望：模型调用 `reading_enrich`，收件箱详情出现 AI 摘要和自动标签；如果 profile 没有默认模型，应明确报“AI 摘要不可用”。
 
 ## 5. 斜杠命令
 

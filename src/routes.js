@@ -121,6 +121,7 @@ async function handleApi(req, res, url, inbox) {
       ok: true,
       name: 'dsh-reading-inbox',
       dir: inbox.dir,
+      ai: inbox.aiEnabled === true,
       warnings: inbox.warnings,
     })
   }
@@ -233,6 +234,12 @@ async function handleApi(req, res, url, inbox) {
         return writeJson(res, 200, { ok: true, item: await inbox.update(id, patch) })
       }
       return writeError(res, 405, 'method not allowed')
+    }
+
+    if (segments.length === 3 && segments[2] === 'enrich') {
+      if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+      const item = await inbox.enrich(id)
+      return writeJson(res, 200, { ok: true, item })
     }
 
     if (segments.length === 3 && segments[2] === 'annotations') {

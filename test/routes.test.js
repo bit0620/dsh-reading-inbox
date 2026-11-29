@@ -151,6 +151,34 @@ test('asset route serves sandboxed images and rejects writes', async () => {
   assert.equal(nested.status, 404)
 })
 
+test('health reports AI availability and enrich API forwards the clip id', async () => {
+  let enriched
+  const inbox = {
+    aiEnabled: true,
+    warnings: [],
+    dir: 'C:/inbox',
+    async enrich(id) {
+      enriched = id
+      return { id, title: 't', summary: '摘要', aiTags: ['AI标签'] }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+
+  const health = await call(route.handler, request('/dsh-reading-inbox/api/health'))
+  assert.equal(health.status, 200)
+  assert.equal(JSON.parse(health.body).ai, true)
+
+  const posted = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/enrich', {
+    method: 'POST',
+  }))
+  assert.equal(posted.status, 200)
+  assert.equal(enriched, 'clip-1')
+  assert.equal(JSON.parse(posted.body).item.summary, '摘要')
+
+  const rejected = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/enrich'))
+  assert.equal(rejected.status, 405)
+})
+
 test('views API lists and saves views', async () => {
   let received
   const inbox = {

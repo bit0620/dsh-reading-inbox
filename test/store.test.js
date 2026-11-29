@@ -305,6 +305,98 @@ test('clip with local assets stores images and provenance', async (t) => {
   assert.equal(asset.contentType, 'image/png')
 })
 
+test('enrich stores summary and replaces its own auto tags', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-ai-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  let calls = 0
+  const complete = async () => {
+    calls += 1
+    return {
+      text: calls === 1
+        ? '{"summary":"第一摘要：讲本地优先","tags":["AI标签","测试"]}'
+        : '{"summary":"第二摘要：重新整理","tags":["新标签"]}',
+      provider: 'fake',
+      model: 'fake-1',
+    }
+  }
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }), { complete })
+  const note = await inbox.saveText({
+    title: 'AI 测试',
+    text: '第一段正文。\n\n第二段正文。',
+    tags: ['用户标签'],
+  })
+
+  const first = await inbox.enrich(note.id)
+  assert.equal(first.summary, '第一摘要：讲本地优先')
+  assert.deepEqual(first.aiTags, ['AI标签', '测试'])
+  assert.equal(first.provider, 'fake')
+  assert.equal(first.model, 'fake-1')
+  assert.deepEqual(first.tags, ['用户标签', 'AI标签', '测试'])
+  assert.equal((await inbox.list({ q: '第一摘要' })).total, 1)
+  assert.equal((await inbox.list({ q: 'tag:AI标签' })).total, 1)
+
+  const second = await inbox.enrich(note.id)
+  assert.equal(second.summary, '第二摘要：重新整理')
+  assert.deepEqual(second.aiTags, ['新标签'])
+  assert.deepEqual(second.tags, ['用户标签', '新标签'])
+  assert.equal((await inbox.list({ q: 'tag:AI标签' })).total, 0)
+
+  const reopened = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  await reopened.ready()
+  const persisted = await reopened.get(note.id)
+  assert.equal(persisted.summary, '第二摘要：重新整理')
+  assert.deepEqual(persisted.aiTags, ['新标签'])
+
+  const bundle = await inbox.exportBundle()
+  assert.equal(bundle.clips[0].meta.ai.summary, '第二摘要：重新整理')
+  assert.deepEqual(bundle.clips[0].meta.ai.tags, ['新标签'])
+})
+
+test('AI enrichment requires a configured model and imports its metadata', async (t) => {
+  const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-ai-a-'))
+  const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-ai-b-'))
+  t.after(async () => {
+    await rm(dirA, { recursive: true, force: true })
+    await rm(dirB, { recursive: true, force: true })
+  })
+  const noAi = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirA }))
+  const note = await noAi.saveText({ title: '导入摘要', text: '正文内容。', tags: ['用户'] })
+  await assert.rejects(() => noAi.enrich(note.id), /AI 摘要不可用/)
+
+  const bundle = {
+    version: 1,
+    clips: [{
+      meta: {
+        id: note.id,
+        title: '导入摘要',
+        url: '',
+        site: '手动保存',
+        tags: ['用户'],
+        status: 'unread',
+        excerpt: '正文内容。',
+        ai: {
+          summary: '导入的摘要',
+          tags: ['导入标签'],
+          provider: 'fake',
+          model: 'fake-1',
+          generatedAt: '2026-11-29T00:00:00.000Z',
+        },
+      },
+      article: '正文内容。',
+      annotations: [],
+    }],
+    views: [],
+  }
+  const target = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
+  const result = await target.importBundle(bundle)
+  assert.equal(result.imported, 1)
+  const imported = await target.list()
+  assert.equal(imported.items[0].summary, '导入的摘要')
+  assert.deepEqual(imported.items[0].aiTags, ['导入标签'])
+  assert.ok(imported.items[0].tags.includes('导入标签'))
+  assert.equal((await target.list({ q: 'tag:导入标签' })).total, 1)
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

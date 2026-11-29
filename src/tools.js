@@ -15,12 +15,14 @@ const metaProperties = {
   images: { type: 'integer' },
   truncated: { type: 'boolean' },
   annotationCount: { type: 'integer' },
+  summary: { type: 'string' },
+  aiTags: { type: 'array', items: { type: 'string' } },
 }
 
 const metaRequired = [
   'id', 'title', 'url', 'site', 'author', 'published', 'clippedAt',
   'tags', 'status', 'excerpt', 'wordCount', 'charCount', 'lang', 'images', 'truncated',
-  'annotationCount',
+  'annotationCount', 'summary', 'aiTags',
 ]
 
 const annotationProperties = {
@@ -387,6 +389,48 @@ export function registerTools(ctx, { inbox }) {
       if (args.status !== undefined) patch.status = args.status
       if (args.tags !== undefined) patch.tags = args.tags
       return inbox.update(args.id, patch)
+    },
+  })
+
+  ctx.tools.register({
+    name: 'reading_enrich',
+    description:
+      'Generate a concise Chinese summary and auto tags for a saved clip using the DSH default model. ' +
+      'Use this when the user asks to summarize, abstract, or automatically tag an article. ' +
+      'The result is stored in the clip and indexed, so later searches can match the summary. ' +
+      'Requires a configured default model; without one the tool reports that AI is unavailable.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        id: { type: 'string', description: 'Clip id.' },
+      },
+      required: ['id'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ...metaProperties,
+          provider: { type: 'string' },
+          model: { type: 'string' },
+        },
+        required: [...metaRequired, 'provider', 'model'],
+      },
+      render: (_args, value) => {
+        const lines = renderMeta(value, [])
+        lines.push('', 'summary:', value.summary || '(none)')
+        lines.push(`aiTags: ${value.aiTags.length > 0 ? value.aiTags.join(', ') : '(none)'}`)
+        lines.push(`model: ${value.provider}/${value.model}`)
+        return text(lines.join('\n'))
+      },
+    },
+    timeoutMs: 120_000,
+    isConcurrencySafe: () => false,
+    async execute(args, exec) {
+      if (typeof args?.id !== 'string' || args.id.trim() === '') throw new Error('reading_enrich requires `id`')
+      return inbox.enrich(args.id, { signal: exec.signal })
     },
   })
 

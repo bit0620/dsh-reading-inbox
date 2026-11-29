@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { createCompletion } from './src/ai.js'
 import { loadConfig } from './src/config.js'
 import { createRoutes } from './src/routes.js'
 import { ReadingInbox } from './src/store.js'
@@ -11,12 +12,13 @@ const webDir = fileURLToPath(new URL('./web/', import.meta.url))
 
 /**
  * Mount the reading inbox: storage under ~/.dsh-reading-inbox, a web panel on
- * the host webserver, seven reading_* tools, a /inbox command, and one system
- * prompt section so the model knows when to clip, save text, search, and annotate.
+ * the host webserver, eight reading_* tools, a /inbox command, and one system
+ * prompt section so the model knows when to clip, save text, search, annotate
+ * and enrich.
  */
 export function apply(ctx) {
   const config = loadConfig()
-  const inbox = new ReadingInbox(config)
+  const inbox = new ReadingInbox(config, { complete: createCompletion(ctx) })
 
   void inbox.ready().catch(error => {
     console.error(`[dsh-reading-inbox] 初始化失败：${error instanceof Error ? error.message : String(error)}`)
@@ -72,6 +74,7 @@ export function apply(ctx) {
         '当用户粘贴正文、选中文字，或内容没有可抓取的 URL 时，调用 reading_save_text（text/markdown/html 至少一个）。',
         '回答关于已保存文章的问题前，先用 reading_search 找到 clip id，再用 reading_read 读原文。',
         '当用户要求划线、高亮、批注、标记重点时，调用 reading_highlight：create 传 clip id 和原文中的 quote，可选 note/color；list 查看已有批注；update/delete 需要 annotationId。',
+        '当用户要求总结、写摘要或自动打标签时，调用 reading_enrich；它使用 DSH 的默认模型，结果写回收件箱。',
         '不要编造收件箱里没有的内容；如果搜索没有结果，明确说没有保存过。',
       ].join(''),
     }), 'dsh-reading-inbox: system prompt')

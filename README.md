@@ -29,11 +29,12 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一收件箱条目。
 - **导入/导出**：一键导出全部 JSON（可选原始 HTML）或全部 Markdown；导入 JSON 恢复文章、批注和保存视图。
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
+- **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；摘要与标签都会进入检索，Agent 可调用 `reading_enrich`。没有配置默认模型时按钮隐藏，其余功能不受影响。
 - **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、详情阅读、复制链接、导出 Markdown。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题和标签权重更高。纯本地，不调用模型。
 - **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`site:example.com`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`；结果带命中 snippet；常用查询可存成视图。
-- **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_read`、`reading_update`、`reading_highlight`。
+- **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_read`、`reading_update`、`reading_highlight`、`reading_enrich`。
 - **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
 - **中文网页友好**：自动识别 GBK / GB2312 / UTF-8 / Big5 编码，避免乱码。
 - **安全默认**：只允许 http/https；逐跳校验重定向；DNS 解析结果在连接时再校验一次（防 DNS rebinding）；拒绝本机/内网/云元数据地址；5 MB、20 秒、5 次重定向的硬上限。
@@ -50,7 +51,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.5.1`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.6.0`。
 
 直接从 GitHub 安装：
 
@@ -78,6 +79,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 4. 搜索框支持标题、正文、标签、来源；输入即搜。也可以用 `tag:`、`is:`、`site:`、`after:`、`has:highlight` 组合查询。
 5. 搜索框下方可以把当前查询存成“视图”，下次点一下就能回到同一组筛选。
 6. 点标签可以按标签筛选；点正文里的高亮或批注列表里的“定位”可以回到原文。
+7. 详情页点“AI 摘要”生成摘要和自动标签；再次点击可重新生成并替换上一轮的自动标签，手动标签会保留。
 
 ### 让 Agent 帮你
 
@@ -93,7 +95,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 把刚才那篇标记为已读，再加一个标签：security
 ```
 
-模型会调用 `reading_clip`、`reading_search`、`reading_read`、`reading_update`、`reading_highlight`。系统提示里已经写了这些工具的使用时机。
+模型会调用 `reading_clip`、`reading_search`、`reading_read`、`reading_update`、`reading_highlight`、`reading_enrich`。系统提示里已经写了这些工具的使用时机。
 
 ### 斜杠命令
 
@@ -113,6 +115,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `reading_read` | 按 id 读取 Markdown 切片；用 `offset` / `nextOffset` 翻长文，`hasMore` 判断是否读完。 |
 | `reading_update` | 修改阅读状态或标签。状态：`unread` / `reading` / `read` / `archived`。 |
 | `reading_highlight` | 对文章做划线/批注：`action` 为 `create` / `list` / `update` / `delete`；`create` 传原文里的 `quote`（纯文本或 Markdown，服务端会去掉格式；也可传 `startOffset`/`endOffset`），可选 `note` 和 `color`。 |
+| `reading_enrich` | 用 DSH 默认模型为文章生成中文摘要和自动标签，写回 `meta.json` 并重建检索索引；需要 profile 已配置默认模型。 |
 | `reading_save_text` | 把粘贴的正文 / Markdown / HTML 保存成 clip；没有可抓取 URL 的登录页、付费墙、选中文字用它。`text` / `markdown` / `html` 至少一个。 |
 
 ## 配置
@@ -129,6 +132,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `DSH_READING_INBOX_ASSETS` | `remote` | 设为 `local` 时默认下载正文图片到 clip 的 `assets/`；也可以单次用 `reading_clip` 的 `assets` 参数或界面“本地图片”勾选 |
 | `DSH_READING_INBOX_ASSET_MAX_BYTES` | `5242880` | 单张图片最大字节数 |
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | 单篇最多本地化图片数 |
+| `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | AI 摘要最多送入模型的正文字符数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
 | `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.1 ...` | 抓取时的 User-Agent |
 | `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
@@ -147,7 +151,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
         ├── original.html       # 原始 HTML 快照（只存档，不渲染）
         ├── assets/             # 可选：本地化后的正文图片
         ├── annotations.json    # 划线/批注（首次批注时生成）
-        └── meta.json           # 标题、URL、作者、日期、标签、状态、批注数
+        └── meta.json           # 标题、URL、作者、日期、标签、状态、批注数、AI 摘要
 ```
 
 `index.json` 是唯一索引；可以直接备份整个目录，或只同步 `clips/` 和 `index.json`。
@@ -160,6 +164,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 - **有界抓取**：5 MB、20 秒、5 次重定向的硬上限；超限直接失败，不会无限下载。
 - **不渲染原始 HTML**：`original.html` 只作为存档；界面渲染的是 Turndown 生成的 Markdown，再经过 `sanitize-html` 白名单。
 - **不碰凭据**：插件不读取、不保存、不打印任何账号密码；页面里的登录态不会被复用。
+- **AI 是可选外发**：只有你点“AI 摘要”或调用 `reading_enrich` 时，才会把正文前 `DSH_READING_INBOX_AI_MAX_CHARS` 个字符发给 DSH profile 里配置的模型提供方；不启用 AI 时没有任何模型请求。剪藏、检索、批注本身仍然全本地。
 - **无遥测**：没有统计、没有上报、没有第三方请求（除了你主动剪藏的 URL 本身）。
 - **版权**：只保存你个人阅读所需的副本；不要用插件批量转发或再分发受版权保护的内容。
 
@@ -188,7 +193,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 41 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、图片本地化、客户端 bundle
+npm test               # 49 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、图片本地化、AI 解析与富化、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -205,13 +210,14 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.5.0，刻意不做大而全：
+当前版本是 0.6.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
 - [ ] 暂不支持 PDF；PDF 请用 `dsh-pdf-mineru` 或文档阅读插件。
 - [ ] 暂无浏览器扩展 / RSS 导入；已有 URL、粘贴文本、JSON 导入/导出和 Agent 工具。
 - [ ] 暂无同步/备份；先保证本地目录可复制。
+- [x] AI 摘要与自动标签（可选，使用 DSH 默认模型）。
 - [ ] 检索是本地 BM25 风格排序；下一步加标题/正文分块与搜索结果高亮。
 
 ## 许可

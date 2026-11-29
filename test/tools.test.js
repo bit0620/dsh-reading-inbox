@@ -30,10 +30,27 @@ function collectTools() {
       async listAnnotations() { return [annotation] },
       async updateAnnotation() { return annotation },
       async deleteAnnotation() { return { count: 0 } },
+      async enrich(id) {
+        return { id, summary: '摘要', aiTags: ['AI标签'], provider: 'fake', model: 'fake-1' }
+      },
     },
   })
   return tools
 }
+
+test('reading_enrich requires an id and forwards the execution signal', async () => {
+  const tools = collectTools()
+  const tool = tools.get('reading_enrich')
+  assert.ok(tool)
+  assert.deepEqual(tool.parameters.required, ['id'])
+  assert.ok(tool.output.schema.required.includes('summary'))
+  assert.ok(tool.output.schema.required.includes('aiTags'))
+
+  const result = await tool.execute({ id: 'clip' }, { signal: new AbortController().signal })
+  assert.equal(result.summary, '摘要')
+  assert.deepEqual(result.aiTags, ['AI标签'])
+  await assert.rejects(() => tool.execute({}, {}), /requires `id`/)
+})
 
 test('reading_highlight exposes a single action-based tool with a stable output shape', async () => {
   const tools = collectTools()
