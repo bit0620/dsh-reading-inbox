@@ -257,6 +257,54 @@ test('export and import a bundle round-trips clips, annotations and views', asyn
   assert.match(markdown, /批注内容/)
 })
 
+test('clip with local assets stores images and provenance', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-assets-'))
+  const image = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nJ8AAAAASUVORK5CYII=',
+    'base64',
+  )
+  const server = createServer((req, res) => {
+    if (req.url === '/image.png') {
+      res.writeHead(200, { 'content-type': 'image/png' })
+      res.end(image)
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(fixture.replace(
+      'https://example.com/articles/reading-inbox',
+      `http://127.0.0.1:${port}/article`,
+    ))
+  })
+  const port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  })
+  const inbox = new ReadingInbox(config)
+  const clip = await inbox.clip(`http://127.0.0.1:${port}/article`, { assets: 'local' })
+  const meta = JSON.parse(await readFile(join(dir, 'clips', clip.id, 'meta.json'), 'utf8'))
+  assert.equal(meta.assets.length, 1)
+  assert.equal(meta.provenance.status, 200)
+  assert.equal(meta.provenance.charset, 'utf-8')
+  assert.ok(meta.provenance.bytes > 0)
+
+  const markdown = await readFile(join(dir, 'clips', clip.id, 'article.md'), 'utf8')
+  assert.match(markdown, /assets\/[a-f0-9]{64}\.png/)
+  const loaded = await inbox.get(clip.id)
+  assert.match(loaded.html, /src="assets\/[a-f0-9]{64}\.png"/)
+
+  const file = meta.assets[0].path.split('/').pop()
+  const asset = await inbox.readAsset(clip.id, file)
+  assert.deepEqual(asset.buffer, image)
+  assert.equal(asset.contentType, 'image/png')
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

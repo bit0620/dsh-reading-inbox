@@ -133,6 +133,11 @@ export function registerTools(ctx, { inbox }) {
           type: 'boolean',
           description: 'Re-clip and refresh an existing URL instead of returning the existing clip.',
         },
+        assets: {
+          type: 'string',
+          enum: ['remote', 'local'],
+          description: 'Image policy for this clip: local downloads images into the clip assets directory; remote keeps original URLs.',
+        },
       },
       required: ['url'],
     },
@@ -159,6 +164,7 @@ export function registerTools(ctx, { inbox }) {
       return inbox.clip(args.url, {
         tags: Array.isArray(args.tags) ? args.tags : [],
         force: args.force === true,
+        assets: args.assets,
         signal: exec.signal,
       })
     },

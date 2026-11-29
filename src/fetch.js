@@ -79,9 +79,9 @@ function charsetFromHtml(buffer) {
 function decodeBody(buffer, contentType) {
   const charset = charsetFromContentType(contentType) || charsetFromHtml(buffer) || 'utf-8'
   try {
-    return iconv.decode(buffer, charset)
+    return { text: iconv.decode(buffer, charset), charset }
   } catch {
-    return buffer.toString('utf8')
+    return { text: buffer.toString('utf8'), charset: 'utf-8' }
   }
 }
 
@@ -156,17 +156,79 @@ export async function fetchHtml(rawUrl, config, options = {}) {
     const finalUrl = response.url || url.toString()
 
     if (HTML_TYPES.some(type => contentType.includes(type)) || contentType === '') {
-      return { html: decodeBody(buffer, contentType), finalUrl, contentType }
-    }
-    if (contentType.includes('text/plain')) {
-      const text = decodeBody(buffer, contentType)
+      const decoded = decodeBody(buffer, contentType)
       return {
-        html: `<!doctype html><html><head><meta charset="utf-8"></head><body><pre>${escapeHtml(text)}</pre></body></html>`,
+        html: decoded.text,
         finalUrl,
         contentType,
+        charset: decoded.charset,
+        status: response.status,
+        bytes: buffer.length,
+      }
+    }
+    if (contentType.includes('text/plain')) {
+      const decoded = decodeBody(buffer, contentType)
+      return {
+        html: `<!doctype html><html><head><meta charset="utf-8"></head><body><pre>${escapeHtml(decoded.text)}</pre></body></html>`,
+        finalUrl,
+        contentType,
+        charset: decoded.charset,
+        status: response.status,
+        bytes: buffer.length,
       }
     }
     throw new Error(`不支持的内容类型：${contentType.split(';')[0]}；目前只支持 HTML/纯文本`)
+  }
+
+  throw new Error('重定向次数过多')
+}
+
+/**
+ * Fetch an image with the same SSRF, redirect, timeout and byte-cap policy as
+ * article fetches. Used only when local asset archiving is enabled.
+ */
+export async function fetchBinary(rawUrl, config, options = {}) {
+  const dispatcher = dispatcherFor(config, options.fetchImpl !== undefined)
+  const fetchImpl = options.fetchImpl ?? undiciFetch
+  const signal = signalWithTimeout(options.signal, config.timeoutMs)
+  const maxBytes = Math.min(config.assetMaxBytes ?? config.maxBytes, config.maxBytes)
+  let current = rawUrl
+
+  for (let hop = 0; hop <= config.maxRedirects; hop += 1) {
+    const url = await assertPublicUrl(current, config)
+    const response = await fetchImpl(url, {
+      redirect: 'manual',
+      signal,
+      ...(dispatcher === undefined ? {} : { dispatcher }),
+      headers: {
+        'user-agent': config.userAgent,
+        accept: 'image/*,*/*;q=0.8',
+      },
+    })
+
+    if (REDIRECT_STATUS.has(response.status)) {
+      const location = response.headers.get('location')
+      if (location === null) throw new Error(`HTTP ${response.status} 重定向缺少 Location`)
+      current = new URL(location, url).toString()
+      if (hop === config.maxRedirects) throw new Error('重定向次数过多')
+      continue
+    }
+    if (!response.ok) {
+      throw new Error(`图片抓取失败：HTTP ${response.status} ${response.statusText}`.trim())
+    }
+
+    const contentType = (response.headers.get('content-type') || '').toLowerCase()
+    if (!contentType.startsWith('image/')) {
+      throw new Error(`不是图片内容：${contentType.split(';')[0] || 'unknown'}`)
+    }
+    const buffer = await readCapped(response, maxBytes)
+    return {
+      buffer,
+      contentType,
+      finalUrl: response.url || url.toString(),
+      status: response.status,
+      bytes: buffer.length,
+    }
   }
 
   throw new Error('重定向次数过多')

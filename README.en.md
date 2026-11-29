@@ -28,6 +28,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **One-step clipping** — paste a URL; Readability extracts the article; Markdown + original HTML + title/author/date/source/excerpt are saved.
 - **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same inbox.
 - **Import/export** — download all clips as JSON (optionally with original HTML) or one Markdown file; import JSON to restore clips, annotations and saved views.
+- **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title and tags are boosted. No model call.
@@ -49,7 +50,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.4.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.5.0`.
 
 From GitHub:
 
@@ -106,7 +107,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 
 | Tool | What it does |
 | --- | --- |
-| `reading_clip` | Fetch a URL, extract the article, save Markdown + original HTML, update the index. Duplicate URLs return the existing clip; `force: true` re-fetches. |
+| `reading_clip` | Fetch a URL, extract the article, save Markdown + original HTML, update the index. Duplicate URLs return the existing clip; `force: true` re-fetches; `assets: 'local'` downloads article images. |
 | `reading_search` | Full-text search with `tag:` / `is:` / `site:` / `after:` / `before:` / `has:highlight` grammar, status/tag filters and pagination; returns metadata plus a matched snippet, not the body. |
 | `reading_list` | List by date, filtered by status/tag. |
 | `reading_read` | Read a Markdown slice by id; use `offset` / `nextOffset` for long articles and `hasMore` to know whether it is complete. |
@@ -125,6 +126,9 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_MAX_BYTES` | `5242880` | Max page size (5 MB) |
 | `DSH_READING_INBOX_MAX_MARKDOWN_CHARS` | `400000` | Max Markdown chars per article; longer content is truncated and flagged |
 | `DSH_READING_INBOX_MAX_REDIRECTS` | `5` | Max redirects |
+| `DSH_READING_INBOX_ASSETS` | `remote` | Set to `local` to download article images into the clip `assets/`; can also be set per clip with the `assets` tool argument or the UI checkbox |
+| `DSH_READING_INBOX_ASSET_MAX_BYTES` | `5242880` | Max bytes per image |
+| `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
 | `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.1 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
@@ -141,6 +145,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
     └── <id>/
         ├── article.md          # clean Markdown body
         ├── original.html       # original HTML snapshot (archive only, never rendered)
+        ├── assets/             # optional localized article images
         ├── annotations.json    # highlights/notes (created on the first annotation)
         └── meta.json           # title, URL, author, date, tags, status, annotation count
 ```
@@ -183,7 +188,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 38 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, client bundle
+npm test               # 40 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, assets, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -200,10 +205,10 @@ Layout:
 
 ## Limits and roadmap
 
-0.4.0 is deliberately small:
+0.5.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
-- [ ] Images still point at remote URLs; download them into `clips/<id>/assets/` for a full offline archive.
+- [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
 - [ ] No PDF support; use `dsh-pdf-mineru` or a document reader for PDFs.
 - [ ] No browser extension or RSS import yet; URL, paste-text, JSON import/export and agent tools are covered.
 - [ ] No sync/backup yet; the directory is portable.

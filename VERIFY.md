@@ -62,7 +62,15 @@ dsh --profile inbox-web --no-open --port 4191
 3. 点搜索框下方的“＋ 视图”，输入名称并保存；应出现视图 chip。
 4. 清空搜索后点该 chip，搜索框应恢复保存的查询，列表回到同一组结果；点 chip 上的 × 可删除视图。
 
-### 3.3 粘贴文本、导入与导出
+### 3.3 离线图片与 provenance
+
+1. 勾选顶部“本地图片”，剪藏一篇带正文图片的文章（或先不勾选剪藏一篇，再对同一 URL 用 `reading_clip` 的 `force: true, assets: 'local'` 重新抓取）。
+2. 期望：`clips/<id>/assets/` 下出现以内容哈希命名的图片，`article.md` 里的图片地址变成 `assets/<hash>.<ext>`。
+3. 详情页里图片仍应正常显示；直接访问 `http://127.0.0.1:4191/dsh-reading-inbox/asset/<id>/<hash>.png` 应返回图片，非 `127.0.0.1` 来源应被 403 拒绝。
+4. 打开 `clips/<id>/meta.json`，`assets` 应列出图片，`provenance` 应包含 `finalUrl`、`status`、`contentType`、`charset`、`bytes`、`extractor`。
+5. 图片超过 `DSH_READING_INBOX_ASSET_MAX_BYTES`、或超过 `DSH_READING_INBOX_ASSET_MAX_COUNT` 时，不应整篇失败：图片被跳过并在 `provenance.warnings` 里记录。
+
+### 3.4 粘贴文本、导入与导出
 
 1. 点顶部“粘贴文本”，填标题和正文（不填 URL）后保存；左侧应出现来源为“手动保存”的条目，详情里不显示“打开原文”。
 2. 点顶部“导出”，应下载 `dsh-reading-inbox.json`；换一个空数据目录后点“导入”选择该文件，文章、批注和视图应恢复。

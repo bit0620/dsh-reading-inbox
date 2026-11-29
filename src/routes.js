@@ -298,6 +298,35 @@ export function createRoutes({ inbox, webDir }) {
         return
       }
 
+      if (url.pathname.startsWith(`${PREFIX}/asset/`)) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          writeError(res, 405, 'method not allowed')
+          return
+        }
+        const assetPath = url.pathname.slice(`${PREFIX}/asset/`.length)
+        const segments = assetPath.split('/').filter(Boolean)
+        if (segments.length !== 2) {
+          writeError(res, 404, 'not found')
+          return
+        }
+        try {
+          const asset = await inbox.readAsset(decodeSegment(segments[0]), decodeSegment(segments[1]))
+          res.writeHead(200, {
+            'content-type': asset.contentType,
+            'cache-control': 'private, max-age=3600',
+            'x-content-type-options': 'nosniff',
+            // SVG is active content. Sandboxing the response blocks scripts
+            // and same-origin access if a hostile SVG is opened directly;
+            // loading it through <img> is unaffected.
+            'content-security-policy': "default-src 'none'; sandbox",
+          })
+          res.end(asset.buffer)
+        } catch {
+          writeError(res, 404, 'not found')
+        }
+        return
+      }
+
       // Relative assets and API calls in web/index.html assume the trailing
       // slash. Redirect the bare prefix instead of serving a page that would
       // resolve ./style.css and ./api against the DSH root.

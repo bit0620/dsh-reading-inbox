@@ -863,3 +863,18 @@ mark.hl.pulse {
   .text-panel { padding: 10px 12px; }
   .text-form-row input { flex-basis: 100%; }
 }
+
+.clip-assets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.clip-assets input {
+  width: auto;
+  height: auto;
+  accent-color: var(--accent);
+}

@@ -28,6 +28,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **一键剪藏**：粘贴 URL → Readability 提取正文 → Markdown + 原文 HTML + 标题/作者/日期/来源/摘要。
 - **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一收件箱条目。
 - **导入/导出**：一键导出全部 JSON（可选原始 HTML）或全部 Markdown；导入 JSON 恢复文章、批注和保存视图。
+- **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
 - **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、详情阅读、复制链接、导出 Markdown。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题和标签权重更高。纯本地，不调用模型。
@@ -49,7 +50,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.4.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.5.0`。
 
 直接从 GitHub 安装：
 
@@ -106,7 +107,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 
 | 工具 | 作用 |
 | --- | --- |
-| `reading_clip` | 抓取 URL，提取正文，保存 Markdown + 原文 HTML，写入索引。重复 URL 默认返回已有条目；`force: true` 重新抓取。 |
+| `reading_clip` | 抓取 URL，提取正文，保存 Markdown + 原文 HTML，写入索引。重复 URL 默认返回已有条目；`force: true` 重新抓取；`assets: 'local'` 下载正文图片。 |
 | `reading_search` | 全文搜索，支持 `tag:` / `is:` / `site:` / `after:` / `before:` / `has:highlight` 查询语法、状态/标签过滤和分页；返回元数据 + 命中 snippet，不返回全文。 |
 | `reading_list` | 按时间列出，支持状态/标签过滤。 |
 | `reading_read` | 按 id 读取 Markdown 切片；用 `offset` / `nextOffset` 翻长文，`hasMore` 判断是否读完。 |
@@ -125,6 +126,9 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `DSH_READING_INBOX_MAX_BYTES` | `5242880` | 单页最大字节数（5 MB） |
 | `DSH_READING_INBOX_MAX_MARKDOWN_CHARS` | `400000` | 单篇 Markdown 最大字符数，超出截断并标记 |
 | `DSH_READING_INBOX_MAX_REDIRECTS` | `5` | 最大重定向次数 |
+| `DSH_READING_INBOX_ASSETS` | `remote` | 设为 `local` 时默认下载正文图片到 clip 的 `assets/`；也可以单次用 `reading_clip` 的 `assets` 参数或界面“本地图片”勾选 |
+| `DSH_READING_INBOX_ASSET_MAX_BYTES` | `5242880` | 单张图片最大字节数 |
+| `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | 单篇最多本地化图片数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
 | `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.1 ...` | 抓取时的 User-Agent |
 | `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
@@ -141,6 +145,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
     └── <id>/
         ├── article.md          # 干净正文（Markdown）
         ├── original.html       # 原始 HTML 快照（只存档，不渲染）
+        ├── assets/             # 可选：本地化后的正文图片
         ├── annotations.json    # 划线/批注（首次批注时生成）
         └── meta.json           # 标题、URL、作者、日期、标签、状态、批注数
 ```
@@ -183,7 +188,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 38 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、客户端 bundle
+npm test               # 40 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、图片本地化、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -200,10 +205,10 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.4.0，刻意不做大而全：
+当前版本是 0.5.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
-- [ ] 图片仍引用远程地址；下一步下载到 `clips/<id>/assets/` 做完整离线存档。
+- [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
 - [ ] 暂不支持 PDF；PDF 请用 `dsh-pdf-mineru` 或文档阅读插件。
 - [ ] 暂无浏览器扩展 / RSS 导入；已有 URL、粘贴文本、JSON 导入/导出和 Agent 工具。
 - [ ] 暂无同步/备份；先保证本地目录可复制。

@@ -23,6 +23,9 @@ export function loadConfig(env = process.env) {
     maxBytes: positiveInt(env.DSH_READING_INBOX_MAX_BYTES, 5 * 1024 * 1024),
     maxMarkdownChars: positiveInt(env.DSH_READING_INBOX_MAX_MARKDOWN_CHARS, 400_000),
     maxRedirects: positiveInt(env.DSH_READING_INBOX_MAX_REDIRECTS, 5),
+    assets: env.DSH_READING_INBOX_ASSETS === 'local' ? 'local' : 'remote',
+    assetMaxBytes: positiveInt(env.DSH_READING_INBOX_ASSET_MAX_BYTES, 5 * 1024 * 1024),
+    assetMaxCount: positiveInt(env.DSH_READING_INBOX_ASSET_MAX_COUNT, 50),
     allowPrivate: env.DSH_READING_INBOX_ALLOW_PRIVATE === '1' || env.DSH_READING_INBOX_ALLOW_PRIVATE === 'true',
     blockFakeIp:
       env.DSH_READING_INBOX_BLOCK_FAKE_IP === '1' || env.DSH_READING_INBOX_BLOCK_FAKE_IP === 'true',

@@ -26,6 +26,7 @@ const els = {
   clipForm: $('#clip-form'),
   clipUrl: $('#clip-url'),
   clipTags: $('#clip-tags'),
+  clipAssets: $('#clip-assets'),
   clipSubmit: $('#clip-submit'),
   saveTextToggle: $('#save-text-toggle'),
   textPanel: $('#text-panel'),
@@ -603,6 +604,13 @@ function renderDetail() {
     ${renderAnnotationSection(annotations)}
   `
 
+  for (const image of els.detail.querySelectorAll('.article img')) {
+    const source = image.getAttribute('src') ?? ''
+    if (source.startsWith('assets/')) {
+      image.src = `./asset/${encodeURIComponent(item.id)}/${source.slice('assets/'.length)}`
+    }
+  }
+
   applyHighlights(els.detail.querySelector('.article'), annotations)
 }
 
@@ -675,7 +683,11 @@ els.clipForm.addEventListener('submit', async event => {
   try {
     const data = await api('/clip', {
       method: 'POST',
-      body: JSON.stringify({ url, tags }),
+      body: JSON.stringify({
+        url,
+        tags,
+        assets: els.clipAssets?.checked ? 'local' : undefined,
+      }),
     })
     const clip = data.clip
     toast(clip.duplicate ? '这个链接已经在收件箱里了' : '已保存到阅读收件箱')

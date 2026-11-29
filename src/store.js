@@ -9,7 +9,7 @@ import {
   normalizeQuote,
   resolveAnnotations,
 } from './annotations.js'
-import { fetchHtml } from './fetch.js'
+import { fetchBinary, fetchHtml } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, renderMarkdown, renderedText } from './markdown.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
 
@@ -18,6 +18,20 @@ const STATUSES = new Set(['unread', 'reading', 'read', 'archived'])
 const MAX_TAGS = 20
 const MAX_TAG_LENGTH = 40
 const MAX_ANNOTATIONS = 500
+const ASSET_EXTENSIONS = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+  'image/svg+xml': 'svg',
+  'image/avif': 'avif',
+  'image/bmp': 'bmp',
+  'image/x-icon': 'ico',
+  'image/vnd.microsoft.icon': 'ico',
+  'image/tiff': 'tiff',
+}
+const ASSET_TYPES = new Map(Object.entries(ASSET_EXTENSIONS).map(([type, ext]) => [ext, type]))
+const ASSET_FILE_RE = /^[a-f0-9]{64}\.(png|jpg|gif|webp|svg|avif|bmp|ico|tiff|bin)$/
 
 function nowIso() {
   return new Date().toISOString()
@@ -239,6 +253,85 @@ export class ReadingInbox {
     if (this._textCache.size > 30) this._textCache.clear()
     this._textCache.set(key, text)
     return text
+  }
+
+  async localizeAssets(id, markdown, options = {}) {
+    const urls = []
+    const matcher = /!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
+    let match
+    while ((match = matcher.exec(markdown)) !== null) {
+      const url = match[1]
+      if (/^https?:\/\//i.test(url) && !urls.includes(url)) urls.push(url)
+    }
+    const warnings = []
+    if (urls.length === 0) return { markdown, assets: [], warnings }
+    const limited = urls.slice(0, this.config.assetMaxCount)
+    if (urls.length > limited.length) {
+      warnings.push({ url: '', message: `图片数量超过 ${limited.length}，其余保留远程地址` })
+    }
+
+    const assetsDir = join(this.clipsDir, id, 'assets')
+    await mkdir(assetsDir, { recursive: true })
+    const byHash = new Map()
+    const results = new Array(limited.length)
+    let cursor = 0
+
+    const fetchOne = async url => {
+      try {
+        const fetched = await fetchBinary(url, this.config, { signal: options.signal })
+        const sha256 = createHash('sha256').update(fetched.buffer).digest('hex')
+        const type = fetched.contentType.split(';')[0].trim().toLowerCase()
+        const extension = ASSET_EXTENSIONS[type] ?? 'bin'
+        const file = `${sha256}.${extension}`
+        if (!byHash.has(sha256)) {
+          await writeFile(join(assetsDir, file), fetched.buffer)
+          byHash.set(sha256, file)
+        }
+        return {
+          url,
+          path: `assets/${file}`,
+          bytes: fetched.bytes,
+          contentType: fetched.contentType,
+          sha256,
+        }
+      } catch (error) {
+        warnings.push({
+          url,
+          message: error instanceof Error ? error.message : String(error),
+        })
+        return null
+      }
+    }
+
+    const workers = Array.from({ length: Math.min(4, limited.length) }, async () => {
+      for (;;) {
+        const index = cursor
+        cursor += 1
+        if (index >= limited.length) break
+        results[index] = await fetchOne(limited[index])
+      }
+    })
+    await Promise.all(workers)
+    const assets = results.filter(Boolean)
+    let localized = markdown
+    for (const asset of assets) {
+      localized = localized.split(asset.url).join(asset.path)
+    }
+    return { markdown: localized, assets, warnings }
+  }
+
+  async readAsset(id, file) {
+    await this.ready()
+    const meta = this._byId.get(String(id))
+    if (meta === undefined) throw new Error(`找不到文章：${id}`)
+    if (!ASSET_FILE_RE.test(String(file))) throw new Error('找不到资源')
+    const asset = (meta.assets ?? []).find(item => item.path === `assets/${file}`)
+    if (asset === undefined) throw new Error('找不到资源')
+    const buffer = await readFile(join(this.clipsDir, meta.id, 'assets', file))
+    return {
+      buffer,
+      contentType: asset.contentType || ASSET_TYPES.get(file.split('.').pop()) || 'application/octet-stream',
+    }
   }
 
   async readAnnotations(meta) {
@@ -505,6 +598,13 @@ export class ReadingInbox {
         images: (markdown.match(/!\[[^\]]*\]\([^)]*\)/g) ?? []).length,
         truncated,
         annotationCount: 0,
+        assets: [],
+        provenance: {
+          source: 'manual',
+          requestedUrl: url,
+          fetchedAt: nowIso(),
+          extractor: 'manual',
+        },
         contentHash: digest(markdown, 16),
         manual: true,
         articlePath: `clips/${id}/article.md`,
@@ -574,6 +674,18 @@ export class ReadingInbox {
       const tags = explicitTags.length > 0
         ? explicitTags
         : normalizeTags((parsed.keywords ?? []).slice(0, 3))
+      const useAssets = options.assets === 'local'
+        || (options.assets === undefined && this.config.assets === 'local')
+      let markdown = parsed.markdown
+      let assets = []
+      let assetWarnings = []
+      if (useAssets) {
+        const localized = await this.localizeAssets(id, markdown, { signal: options.signal })
+        markdown = localized.markdown
+        assets = localized.assets
+        assetWarnings = localized.warnings
+      }
+      const now = nowIso()
       const meta = {
         id,
         url: fetched.finalUrl,
@@ -582,7 +694,7 @@ export class ReadingInbox {
         site: parsed.siteName,
         author: parsed.byline,
         published: parsed.published,
-        clippedAt: nowIso(),
+        clippedAt: now,
         tags,
         status: 'unread',
         excerpt: parsed.excerpt,
@@ -592,7 +704,19 @@ export class ReadingInbox {
         images: parsed.images,
         truncated: parsed.truncated === true,
         annotationCount: 0,
-        contentHash: digest(parsed.markdown, 16),
+        assets,
+        provenance: {
+          requestedUrl: url,
+          finalUrl: fetched.finalUrl,
+          status: fetched.status,
+          contentType: fetched.contentType,
+          charset: fetched.charset,
+          bytes: fetched.bytes,
+          fetchedAt: now,
+          extractor: 'readability+turndown',
+          warnings: assetWarnings,
+        },
+        contentHash: digest(markdown, 16),
         articlePath: `clips/${id}/article.md`,
         htmlPath: `clips/${id}/original.html`,
         metaPath: `clips/${id}/meta.json`,
@@ -600,7 +724,7 @@ export class ReadingInbox {
 
       const clipDir = join(this.clipsDir, id)
       await mkdir(clipDir, { recursive: true })
-      await writeFile(join(this.dir, meta.articlePath), `${parsed.markdown.trim()}\n`, 'utf8')
+      await writeFile(join(this.dir, meta.articlePath), `${markdown.trim()}\n`, 'utf8')
       await writeFile(join(this.dir, meta.htmlPath), fetched.html, 'utf8')
       await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
 
@@ -608,19 +732,32 @@ export class ReadingInbox {
       this._byId.set(meta.id, meta)
       this._byUrl.set(meta.url, meta)
       this._byUrl.set(meta.canonicalUrl, meta)
-      this._search.add(toSearchDoc(meta, parsed.markdown))
+      this._search.add(toSearchDoc(meta, markdown))
       await this.persist()
 
       return {
         ...publicMeta(meta),
         duplicate: false,
-        preview: parsed.markdown.slice(0, 1_500),
+        preview: markdown.slice(0, 1_500),
       }
     })
   }
 
   async refreshClip(meta, parsed, fetched, options = {}) {
+    const requestedUrl = meta.url
     const canonicalUrl = parsed.canonicalUrl || fetched.finalUrl
+    const useAssets = options.assets === 'local'
+      || (options.assets === undefined && this.config.assets === 'local')
+    let markdown = parsed.markdown
+    let assets = []
+    let assetWarnings = []
+    if (useAssets) {
+      const localized = await this.localizeAssets(meta.id, markdown, { signal: options.signal })
+      markdown = localized.markdown
+      assets = localized.assets
+      assetWarnings = localized.warnings
+    }
+    const now = nowIso()
     meta.url = fetched.finalUrl
     meta.canonicalUrl = canonicalUrl
     meta.title = parsed.title
@@ -634,13 +771,25 @@ export class ReadingInbox {
     meta.images = parsed.images
     meta.truncated = parsed.truncated === true
     meta.annotationCount = (await this.readAnnotations(meta)).length
-    meta.updatedAt = nowIso()
-    meta.contentHash = digest(parsed.markdown, 16)
+    meta.updatedAt = now
+    meta.assets = assets
+    meta.provenance = {
+      requestedUrl,
+      finalUrl: fetched.finalUrl,
+      status: fetched.status,
+      contentType: fetched.contentType,
+      charset: fetched.charset,
+      bytes: fetched.bytes,
+      fetchedAt: now,
+      extractor: 'readability+turndown',
+      warnings: assetWarnings,
+    }
+    meta.contentHash = digest(markdown, 16)
     if (Array.isArray(options.tags) && options.tags.length > 0) {
       meta.tags = normalizeTags(options.tags)
     }
 
-    await writeFile(join(this.dir, meta.articlePath), `${parsed.markdown.trim()}\n`, 'utf8')
+    await writeFile(join(this.dir, meta.articlePath), `${markdown.trim()}\n`, 'utf8')
     await writeFile(join(this.dir, meta.htmlPath), fetched.html, 'utf8')
     await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
 
@@ -651,13 +800,13 @@ export class ReadingInbox {
     } catch {
       // The id may be absent after a manual index edit; adding it back is enough.
     }
-    this._search.add(toSearchDoc(meta, parsed.markdown))
+    this._search.add(toSearchDoc(meta, markdown))
     await this.persist()
 
     return {
       ...publicMeta(meta),
       duplicate: false,
-      preview: parsed.markdown.slice(0, 1_500),
+      preview: markdown.slice(0, 1_500),
     }
   }
 

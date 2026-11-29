@@ -105,6 +105,32 @@ test('annotation API lists and creates annotations', async () => {
   assert.equal(JSON.parse(created.body).annotation.id, 'hl-1')
 })
 
+test('asset route serves sandboxed images and rejects writes', async () => {
+  const image = Buffer.from([0x89, 0x50, 0x4e, 0x47])
+  const inbox = {
+    async readAsset(id, file) {
+      assert.equal(id, 'clip-1')
+      assert.equal(file, 'abc.png')
+      return { buffer: image, contentType: 'image/png' }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+
+  const served = await call(route.handler, request('/dsh-reading-inbox/asset/clip-1/abc.png'))
+  assert.equal(served.status, 200)
+  assert.equal(served.headers['content-type'], 'image/png')
+  assert.equal(served.headers['x-content-type-options'], 'nosniff')
+  assert.match(served.headers['content-security-policy'], /sandbox/)
+
+  const posted = await call(route.handler, request('/dsh-reading-inbox/asset/clip-1/abc.png', {
+    method: 'POST',
+  }))
+  assert.equal(posted.status, 405)
+
+  const nested = await call(route.handler, request('/dsh-reading-inbox/asset/clip-1/nested/abc.png'))
+  assert.equal(nested.status, 404)
+})
+
 test('views API lists and saves views', async () => {
   let received
   const inbox = {
