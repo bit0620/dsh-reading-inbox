@@ -46,6 +46,8 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.2.0`.
+
 From GitHub:
 
 ```sh
