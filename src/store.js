@@ -946,10 +946,12 @@ export class ReadingInbox {
   }
 
   publicFeed(feed) {
+    const clips = this._clips.filter(meta => meta.feedId === feed.id)
     return {
       ...feed,
       tags: normalizeTags(feed.tags),
-      count: this._clips.filter(meta => meta.feedId === feed.id).length,
+      count: clips.length,
+      unread: clips.filter(meta => meta.status === 'unread').length,
     }
   }
 

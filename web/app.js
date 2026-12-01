@@ -510,8 +510,9 @@ function renderFeeds() {
     const refresh = document.createElement('button')
     refresh.type = 'button'
     refresh.className = 'view-name'
-    refresh.textContent = `${feed.title || feed.url} ${feed.count}`
-    refresh.title = `${feed.url}；点击刷新`
+    const unread = Number(feed.unread) || 0
+    refresh.textContent = `${feed.title || feed.url} ${unread}/${feed.count}`
+    refresh.title = `${feed.url}；${feed.count} 篇，${unread} 篇未读；点击刷新`
     refresh.dataset.feedId = feed.id
     const remove = document.createElement('button')
     remove.type = 'button'
