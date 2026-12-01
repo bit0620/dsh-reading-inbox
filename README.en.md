@@ -27,7 +27,7 @@ This plugin is the small implementation of those three things. Everything stays 
 
 - **One-step clipping** — paste a URL; Readability extracts the article; Markdown + original HTML + title/author/date/source/excerpt are saved.
 - **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same inbox.
-- **Import/export** — download all clips as JSON (optionally with original HTML), one Markdown, CSV or EPUB file (local images bundled); import JSON to restore clips, annotations and saved views, or select multiple `.md` files to import.
+- **Import/export** — download all clips as JSON (optionally with original HTML), one Markdown, CSV or EPUB file (local images bundled); import JSON to restore clips, annotations and saved views, select multiple `.md` files, or paste multiple URLs into “Bulk URLs”.
 - **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
 - **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; bulk mode can summarize selected clips (up to 20 at once, with confirmation); both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden/disabled and everything else still works.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.72.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.73.0`.
 
 From GitHub:
 
@@ -270,7 +270,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.72.0 is deliberately small:
+0.73.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -289,6 +289,7 @@ Layout:
 - [x] Full backup ZIP (bundle.json + original HTML + local images, importable elsewhere).
 - [x] Image lightbox (click an article image to enlarge; Esc/background closes).
 - [x] CSV export (title/URL/tags/status/words/progress for selected clips).
+- [x] Bulk URL import (one URL per line, up to 50, with success/duplicate/failure counts).
 - [x] Reading progress and resume (percentage, character offset, anchor text, list progress bar).
 - [x] Tag sources (user / default / page extraction / AI), with AI tags marked and safely regenerated.
 - [x] Saved views for the agent (`reading_views` plus a `view` parameter).

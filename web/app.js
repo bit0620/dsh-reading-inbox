@@ -60,6 +60,11 @@ const els = {
   clipAssets: $('#clip-assets'),
   clipSubmit: $('#clip-submit'),
   saveTextToggle: $('#save-text-toggle'),
+  bulkUrlToggle: $('#bulk-url-toggle'),
+  bulkUrlPanel: $('#bulk-url-panel'),
+  bulkUrlBody: $('#bulk-url-body'),
+  bulkUrlSubmit: $('#bulk-url-submit'),
+  bulkUrlCancel: $('#bulk-url-cancel'),
   bookmarkletToggle: $('#bookmarklet-toggle'),
   bookmarkletPanel: $('#bookmarklet-panel'),
   bookmarkletLink: $('#bookmarklet-link'),
@@ -2161,6 +2166,51 @@ els.clipForm.addEventListener('submit', async event => {
 })
 
 let searchTimer
+function showBulkUrlPanel() {
+  if (!els.bulkUrlPanel) return
+  els.bulkUrlPanel.hidden = false
+  els.bulkUrlBody.focus()
+}
+
+function hideBulkUrlPanel() {
+  if (!els.bulkUrlPanel) return
+  els.bulkUrlPanel.hidden = true
+  els.bulkUrlBody.value = ''
+}
+
+async function bulkImportUrls() {
+  const urls = [...new Set(els.bulkUrlBody.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean))]
+  if (urls.length === 0) {
+    toast('先输入至少一个网址', true)
+    return
+  }
+  if (urls.length > 50) {
+    toast('一次最多导入 50 个网址', true)
+    return
+  }
+  els.bulkUrlSubmit.disabled = true
+  els.bulkUrlSubmit.textContent = '保存中…'
+  let imported = 0
+  let duplicates = 0
+  let failed = 0
+  for (const raw of urls) {
+    const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
+    try {
+      const data = await api('/clip', { method: 'POST', body: JSON.stringify({ url }) })
+      if (data.clip?.duplicate === true) duplicates += 1
+      else imported += 1
+    } catch {
+      failed += 1
+    }
+  }
+  toast(`批量导入：成功 ${imported} 篇，重复 ${duplicates} 条，失败 ${failed} 条`)
+  els.bulkUrlSubmit.disabled = false
+  els.bulkUrlSubmit.textContent = '批量保存'
+  hideBulkUrlPanel()
+  await loadStats()
+  await loadList()
+}
+
 function showTextPanel() {
   if (!els.textPanel) return
   els.textPanel.hidden = false
@@ -2177,6 +2227,9 @@ function hideTextPanel() {
 }
 
 if (els.saveTextToggle) els.saveTextToggle.addEventListener('click', showTextPanel)
+if (els.bulkUrlToggle) els.bulkUrlToggle.addEventListener('click', showBulkUrlPanel)
+if (els.bulkUrlCancel) els.bulkUrlCancel.addEventListener('click', hideBulkUrlPanel)
+if (els.bulkUrlSubmit) els.bulkUrlSubmit.addEventListener('click', () => { void bulkImportUrls() })
 if (els.textCancel) els.textCancel.addEventListener('click', hideTextPanel)
 if (els.bookmarkletToggle) els.bookmarkletToggle.addEventListener('click', showBookmarkletPanel)
 if (els.bookmarkletClose) els.bookmarkletClose.addEventListener('click', hideBookmarkletPanel)

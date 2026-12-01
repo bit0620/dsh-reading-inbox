@@ -27,6 +27,7 @@
         <button type="submit" class="primary" id="clip-submit">保存</button>
       </form>
       <button type="button" id="save-text-toggle" class="button">粘贴文本</button>
+      <button type="button" id="bulk-url-toggle" class="button">批量 URL</button>
       <button type="button" id="export-all" class="button">导出</button>
       <button type="button" id="export-epub" class="button">EPUB</button>
       <button type="button" id="backup-now" class="button">备份</button>
@@ -107,6 +108,16 @@
           <button type="button" id="backup-close" class="button ghost">关闭</button>
         </div>
         <div id="backup-list" class="backup-list"></div>
+      </div>
+    </section>
+
+    <section id="bulk-url-panel" class="text-panel" hidden>
+      <div class="text-form">
+        <textarea id="bulk-url-body" rows="6" placeholder="每行一个网址，最多 50 个…"></textarea>
+        <div class="text-form-actions">
+          <button type="button" id="bulk-url-submit" class="button primary">批量保存</button>
+          <button type="button" id="bulk-url-cancel" class="button ghost">取消</button>
+        </div>
       </div>
     </section>
 
