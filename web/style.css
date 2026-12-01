@@ -1663,3 +1663,44 @@ mark.find-match {
   .article { max-width: none !important; font-size: 12pt !important; }
   .article a { color: #000 !important; text-decoration: none !important; }
 }
+
+.related-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.related-section h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.related-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.related-item {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 260px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  text-align: left;
+  font-size: 13px;
+}
+
+.related-item:hover {
+  border-color: var(--accent);
+}
+
+.related-item small {
+  color: var(--muted);
+  font-size: 11px;
+}

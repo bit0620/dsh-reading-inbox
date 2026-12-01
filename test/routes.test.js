@@ -630,6 +630,21 @@ test('original HTML route returns an attachment', async () => {
   assert.match(response.body, /clip-1/)
 })
 
+test('related API forwards the limit', async () => {
+  let received
+  const inbox = {
+    async related(id, options) {
+      received = [id, options]
+      return [{ id: 'clip-2', title: '相关文章', score: 3 }]
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/related?limit=3'))
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).total, 1)
+  assert.deepEqual(received, ['clip-1', { limit: '3' }])
+})
+
 test('item PATCH forwards pinned state', async () => {
   let received
   const inbox = {

@@ -1673,6 +1673,7 @@ function renderDetail() {
     ${summaryBlock}
     <article class="article">${item.html}${truncated}</article>
     ${renderAnnotationSection(annotations)}
+    <section id="related-section" class="related-section" hidden></section>
   `
 
   for (const image of els.detail.querySelectorAll('.article img')) {
@@ -1791,9 +1792,32 @@ async function select(id) {
     renderDetail()
     updateSelectedInList()
     els.layout.classList.add('detail-open')
+    void loadRelated(data.item.id)
     if (changed) restoreProgress(data.item)
   } catch (error) {
     toast(error.message, true)
+  }
+}
+
+async function loadRelated(id) {
+  const section = els.detail.querySelector('#related-section')
+  if (section === null) return
+  try {
+    const data = await api(`/items/${encodeURIComponent(id)}/related`)
+    if (state.selected?.id !== id) return
+    const items = Array.isArray(data.items) ? data.items : []
+    if (items.length === 0) {
+      section.hidden = true
+      return
+    }
+    section.innerHTML = `<h3>相关阅读</h3><div class="related-list">${items.map(item => `
+      <button type="button" class="related-item" data-related-id="${escapeAttr(item.id)}">
+        <span>${escapeHtml(item.title)}</span>
+        ${item.site ? `<small>${escapeHtml(item.site)}</small>` : ''}
+      </button>`).join('')}</div>`
+    section.hidden = false
+  } catch {
+    section.hidden = true
   }
 }
 
@@ -2669,6 +2693,11 @@ els.list.addEventListener('keydown', event => {
 })
 
 els.detail.addEventListener('click', async event => {
+  const related = event.target.closest('[data-related-id]')
+  if (related !== null) {
+    void select(related.dataset.relatedId)
+    return
+  }
   const toc = event.target.closest('[data-toc-target]')
   if (toc !== null) {
     const target = els.detail.querySelector(`#${CSS.escape(toc.dataset.tocTarget)}`)

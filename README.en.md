@@ -52,7 +52,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Print article** — the “Print” action uses a clean reading layout and hides navigation, tags, annotations and the sidebar.
 - **Original HTML download** — download the `original.html` archive from the detail view as an attachment; it is never rendered in the page.
 - **Data audit** — `reading_audit` checks missing article/original files, original hash mismatches, annotation-count mismatches, orphan clip directories and missing trash directories.
-- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, pinning, paged list loading, trash, RSS import, bookmarklet, reader settings, article outline, reading view, copy link, copy Markdown, export Markdown; list and detail show word count and estimated reading time.
+- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, pinning, paged list loading, trash, RSS import, bookmarklet, reader settings, article outline, reading view, related-article suggestions, copy link, copy Markdown, export Markdown; list and detail show word count and estimated reading time.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Global highlight library** — “Highlights” in the top bar collects annotations from every clip, supports quote/note search and color filters, opens the matching article at the highlighted passage, and exports the current result as Markdown.
 - **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, a 14-day clipping activity chart, plus top tags and source sites that filter the list when clicked.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.64.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.65.0`.
 
 From GitHub:
 
@@ -253,7 +253,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 128 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 130 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -270,7 +270,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.64.0 is deliberately small:
+0.65.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -282,6 +282,7 @@ Layout:
 - [x] Bulk AI summaries (up to 20 clips per batch with per-clip results).
 - [x] Paged list loading (load more beyond 100 clips with loaded/total count).
 - [x] Clipping activity chart (last 14 days in the stats panel).
+- [x] Related-article suggestions (offline similarity by tags, site and title terms).
 - [x] Reading progress and resume (percentage, character offset, anchor text, list progress bar).
 - [x] Tag sources (user / default / page extraction / AI), with AI tags marked and safely regenerated.
 - [x] Saved views for the agent (`reading_views` plus a `view` parameter).

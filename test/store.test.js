@@ -344,6 +344,19 @@ test('export bundle can limit clips to selected ids', async (t) => {
   assert.equal(all.clips.length, 3)
 })
 
+test('related returns clips sharing tags or title terms', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-related-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const target = await inbox.saveText({ title: 'Node.js 安全与阅读', text: '正文一', tags: ['技术', '安全'] })
+  const related = await inbox.saveText({ title: 'Node.js 安全实践', text: '正文二', tags: ['技术'] })
+  const unrelated = await inbox.saveText({ title: '做菜笔记', text: '完全无关', tags: ['生活'] })
+  const items = await inbox.related(target.id)
+  assert.ok(items.some(item => item.id === related.id))
+  assert.ok(!items.some(item => item.id === unrelated.id))
+  assert.ok(items[0].score >= 2)
+})
+
 test('pinned clips sort first and round-trip through export/import', async (t) => {
   const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-pin-a-'))
   const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-pin-b-'))

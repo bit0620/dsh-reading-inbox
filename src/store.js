@@ -240,6 +240,19 @@ function publicProgress(value) {
   return normalizeProgress(value) ?? { percent: 0, offset: 0, anchor: '', updatedAt: '' }
 }
 
+function relatedTitleTerms(value) {
+  const text = String(value ?? '').toLowerCase()
+  const latin = text.match(/[a-z0-9]{2,}/g) ?? []
+  const cjk = [...text.matchAll(/[㐀-鿿]+/g)].flatMap(match => {
+    const chars = [...match[0]]
+    if (chars.length <= 2) return chars
+    const grams = [...chars]
+    for (let index = 0; index < chars.length - 1; index += 1) grams.push(chars[index] + chars[index + 1])
+    return grams
+  })
+  return new Set([...latin, ...cjk])
+}
+
 function publicMeta(meta) {
   return {
     id: meta.id,
@@ -2215,6 +2228,30 @@ export class ReadingInbox {
       limit,
       items,
     }
+  }
+
+  async related(id, options = {}) {
+    await this.ready()
+    const target = this._byId.get(String(id))
+    if (target === undefined) throw new Error(`找不到文章：${id}`)
+    const limit = Math.max(1, Math.min(20, Number(options.limit) || 5))
+    const targetTags = new Set(normalizeTags(target.tags).map(tag => tag.toLowerCase()))
+    const targetTerms = relatedTitleTerms(target.title)
+    const targetSite = String(target.site ?? '').trim().toLowerCase()
+    const scored = []
+    for (const meta of this._clips) {
+      if (meta.id === target.id) continue
+      let score = 0
+      const sharedTags = normalizeTags(meta.tags).filter(tag => targetTags.has(tag.toLowerCase()))
+      score += sharedTags.length * 3
+      if (targetSite !== '' && String(meta.site ?? '').trim().toLowerCase() === targetSite) score += 1.5
+      const sharedTerms = [...relatedTitleTerms(meta.title)].filter(term => targetTerms.has(term))
+      score += sharedTerms.length
+      if (score < 2) continue
+      scored.push({ meta, score })
+    }
+    scored.sort((a, b) => b.score - a.score || String(b.meta.clippedAt).localeCompare(String(a.meta.clippedAt)))
+    return scored.slice(0, limit).map(entry => ({ ...publicMeta(entry.meta), score: Math.round(entry.score * 10) / 10 }))
   }
 
   async get(id) {

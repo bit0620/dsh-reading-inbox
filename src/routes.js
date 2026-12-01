@@ -485,6 +485,12 @@ async function handleApi(req, res, url, inbox) {
       return writeError(res, 405, 'method not allowed')
     }
 
+    if (segments.length === 3 && segments[2] === 'related') {
+      if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+      const items = await inbox.related(id, { limit: url.searchParams.get('limit') ?? undefined })
+      return writeJson(res, 200, { ok: true, items, total: items.length })
+    }
+
     if (segments.length === 3 && segments[2] === 'progress') {
       if (method !== 'PATCH') return writeError(res, 405, 'method not allowed')
       const body = await readJsonBody(req)
