@@ -157,7 +157,7 @@ dsh --profile inbox-web --no-open --port 4191
 3. 在“移除标签”输入“批量测试”，点“去标签”；期望这些文章的该标签消失。
 4. 再勾选几篇点“删除”，确认后应全部进入回收站，列表减少，顶栏回收站计数增加；逐一恢复后文章完整回来。
 5. 勾选 2 篇、格式选 JSON 点“导出”，应下载 `dsh-reading-inbox-selection.json`；在另一个数据目录导入该文件，应只恢复这 2 篇。
-6. 格式切换为 Markdown / CSV / EPUB 再导出，文件应只包含选中文章。
+6. 格式切换为 Markdown / CSV / EPUB / ZIP 再导出，文件应只包含选中文章；ZIP 应包含 `bundle.json` 与这些文章的图片。
 7. 不选任何文章时，“应用/去标签/导出/删除”按钮应禁用；按 Esc 或“取消”退出批量模式并清空选择。
 8. 对 Agent 说“把这几篇都标记为已读，并加上标签 批量”，期望模型调用 `reading_bulk`（`action: update`，`ids` + `status` + `addTags`）；说“把这几篇都删掉”，期望调用 `reading_bulk`（`action: trash`）并返回移入回收站的数量。
 

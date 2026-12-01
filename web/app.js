@@ -1148,7 +1148,7 @@ async function bulkExport() {
     return
   }
   const format = els.bulkExportFormat.value || 'json'
-  const extension = format === 'markdown' ? 'md' : format
+  const extension = format === 'markdown' ? 'md' : (format === 'zip' ? 'zip' : format)
   try {
     const response = await fetch(`./api/export?format=${encodeURIComponent(format)}&ids=${encodeURIComponent(ids.join(','))}`)
     if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)

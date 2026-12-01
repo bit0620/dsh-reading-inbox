@@ -2626,9 +2626,13 @@ export class ReadingInbox {
   async exportBackupZip(options = {}) {
     await this.ready()
     const bundle = await this.exportBundle({ includeOriginal: true, ids: options.ids })
+    const wanted = Array.isArray(options.ids) && options.ids.length > 0
+      ? new Set(options.ids.map(value => String(value)))
+      : null
     const zip = new JSZip()
     zip.file('bundle.json', JSON.stringify(bundle, null, 2))
     for (const meta of this._clips) {
+      if (wanted !== null && !wanted.has(meta.id)) continue
       for (const asset of meta.assets ?? []) {
         const file = basename(String(asset.path ?? ''))
         if (file === '') continue
