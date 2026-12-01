@@ -55,7 +55,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、排序、置顶、列表分页加载、回收站、RSS 导入、书签工具、阅读器设置、文章目录、详情阅读、复制链接、复制 Markdown、导出 Markdown；列表与详情显示字数和预计阅读时间。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全局高亮库**：顶栏“高亮”汇总所有文章的批注，支持搜索引文/笔记、按颜色筛选，点击直接打开对应文章并定位到高亮；可把当前筛选结果导出为 Markdown。
-- **阅读统计**：顶栏“统计”展示各状态文章数、总字数、批注/合集/回收站数量，以及常用标签和来源站点，点标签或站点可直接筛选列表。
+- **阅读统计**：顶栏“统计”展示各状态文章数、总字数、批注/合集/回收站数量、最近 14 天收藏活动，以及常用标签和来源站点，点标签或站点可直接筛选列表。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题、标签和批注权重更高，正文和批注引文/笔记都能搜到；搜索结果里的命中词会高亮。纯本地，不调用模型。
 - **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`is:pinned`、`collection:阅读清单`、`site:example.com`、`feed:订阅名`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`、`has:note`；结果带命中 snippet；常用查询可存成视图并重命名，Agent 可先调用 `reading_views` 查看名称，再把 `view` 传给 `reading_search` / `reading_list` 复用。
 - **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_tags`、`reading_stats`、`reading_audit`、`reading_collections`、`reading_export`、`reading_import`、`reading_import_feed`、`reading_feeds`、`reading_repair`、`reading_read`、`reading_update`、`reading_bulk`、`reading_trash`、`reading_highlight`、`reading_enrich`。
@@ -75,7 +75,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.63.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.64.0`。
 
 直接从 GitHub 安装：
 
@@ -270,7 +270,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.63.0，刻意不做大而全：
+当前版本是 0.64.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -281,6 +281,7 @@ npm run verify         # 端到端自检
 - [x] AI 摘要与自动标签（可选，使用 DSH 默认模型）。
 - [x] 批量 AI 摘要（批量模式单次最多 20 篇，逐篇报告成功/失败）。
 - [x] 列表分页加载（超过 100 篇时可继续加载，显示已加载/总数）。
+- [x] 阅读活动图（统计面板显示最近 14 天收藏数量）。
 - [x] 阅读进度与续读（百分比 + 字符偏移 + 引文锚点，列表进度条）。
 - [x] 标签来源（手动 / 默认 / 自动提取 / AI），AI 标签单独标记并可安全重生成。
 - [x] 保存视图可供 Agent 复用（`reading_views` + `view` 参数）。

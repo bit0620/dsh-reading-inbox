@@ -2427,6 +2427,7 @@ export class ReadingInbox {
     const counts = { all: this._clips.length, unread: 0, reading: 0, read: 0, archived: 0 }
     const tags = new Map()
     const sites = new Map()
+    const activityCounts = new Map()
     let words = 0
     let annotations = 0
     for (const item of this._clips) {
@@ -2436,11 +2437,19 @@ export class ReadingInbox {
       for (const tag of item.tags ?? []) tags.set(tag, (tags.get(tag) ?? 0) + 1)
       const site = String(item.site ?? '').trim()
       if (site !== '') sites.set(site, (sites.get(site) ?? 0) + 1)
+      const day = String(item.clippedAt ?? '').slice(0, 10)
+      if (day !== '') activityCounts.set(day, (activityCounts.get(day) ?? 0) + 1)
+    }
+    const activity = []
+    for (let index = 13; index >= 0; index -= 1) {
+      const day = new Date(Date.now() - index * 86_400_000).toISOString().slice(0, 10)
+      activity.push({ date: day, count: activityCounts.get(day) ?? 0 })
     }
     return {
       ...counts,
       words,
       annotations,
+      activity,
       collections: this._collections.length,
       trash: this._trash.length,
       tags: [...tags.entries()]

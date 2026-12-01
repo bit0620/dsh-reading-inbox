@@ -135,6 +135,7 @@ const els = {
   statsPanel: $('#stats-panel'),
   statsSummary: $('#stats-summary'),
   statsGrid: $('#stats-grid'),
+  statsActivity: $('#stats-activity'),
   statsTags: $('#stats-tags'),
   statsSites: $('#stats-sites'),
   statsClose: $('#stats-close'),
@@ -1353,6 +1354,18 @@ function renderStatsPanel() {
     ]
     els.statsGrid.innerHTML = tiles.map(([label, value]) => `
       <div class="stat-tile"><span>${label}</span><strong>${Number(value) || 0}</strong></div>`).join('')
+  }
+  if (els.statsActivity) {
+    const activity = Array.isArray(data.activity) ? data.activity : []
+    const max = Math.max(1, ...activity.map(day => Number(day.count) || 0))
+    els.statsActivity.innerHTML = activity.map(day => {
+      const count = Number(day.count) || 0
+      const height = count === 0 ? 2 : Math.max(6, Math.round(count / max * 100))
+      return `<div class="activity-bar" title="${escapeAttr(day.date)}：${count} 篇">
+        <span class="activity-fill" style="height:${height}%"></span>
+        <label>${escapeHtml(String(day.date ?? '').slice(5).replace('-', '/'))}</label>
+      </div>`
+    }).join('')
   }
   if (els.statsTags) {
     const tags = Array.isArray(data.tags) ? data.tags : []

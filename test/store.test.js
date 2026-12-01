@@ -1129,6 +1129,9 @@ test('stats summarize words, annotations, collections and sites', async (t) => {
   assert.equal(stats.collections, 1)
   assert.deepEqual(stats.sites, [{ name: 'example.com', count: 1 }])
   assert.deepEqual(stats.tags, [])
+  assert.equal(stats.activity.length, 14)
+  assert.equal(stats.activity.reduce((sum, day) => sum + day.count, 0), 1)
+  assert.equal(stats.activity.at(-1).count, 1)
 })
 
 test('imports and exports OPML feed subscriptions', async (t) => {

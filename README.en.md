@@ -55,7 +55,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, pinning, paged list loading, trash, RSS import, bookmarklet, reader settings, article outline, reading view, copy link, copy Markdown, export Markdown; list and detail show word count and estimated reading time.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Global highlight library** — “Highlights” in the top bar collects annotations from every clip, supports quote/note search and color filters, opens the matching article at the highlighted passage, and exports the current result as Markdown.
-- **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, plus top tags and source sites that filter the list when clicked.
+- **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, a 14-day clipping activity chart, plus top tags and source sites that filter the list when clicked.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title, tags and annotations are boosted, annotation quotes and notes are searchable, and matched terms are highlighted in results. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `is:pinned`, `collection:reading-list`, `site:example.com`, `feed:feed-name`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note`; results include a matched snippet; save frequent queries as views and rename them. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
 - **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_tags`, `reading_stats`, `reading_audit`, `reading_collections`, `reading_export`, `reading_import`, `reading_import_feed`, `reading_feeds`, `reading_repair`, `reading_read`, `reading_update`, `reading_bulk`, `reading_trash`, `reading_highlight`, `reading_enrich`.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.63.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.64.0`.
 
 From GitHub:
 
@@ -270,7 +270,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.63.0 is deliberately small:
+0.64.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -281,6 +281,7 @@ Layout:
 - [x] AI summary and auto tags (optional, uses the DSH default model).
 - [x] Bulk AI summaries (up to 20 clips per batch with per-clip results).
 - [x] Paged list loading (load more beyond 100 clips with loaded/total count).
+- [x] Clipping activity chart (last 14 days in the stats panel).
 - [x] Reading progress and resume (percentage, character offset, anchor text, list progress bar).
 - [x] Tag sources (user / default / page extraction / AI), with AI tags marked and safely regenerated.
 - [x] Saved views for the agent (`reading_views` plus a `view` parameter).
