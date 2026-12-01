@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import MiniSearch from 'minisearch'
 import {
@@ -2219,6 +2219,64 @@ export class ReadingInbox {
       if (affected > 0) await this.persist()
       return { tag, affected }
     })
+  }
+
+  async audit() {
+    await this.ready()
+    const issues = []
+    const add = (type, id, message) => {
+      if (issues.length < 200) issues.push({ type, id, message })
+    }
+    for (const meta of this._clips) {
+      try {
+        const article = await stat(join(this.dir, meta.articlePath))
+        if (!article.isFile() || article.size === 0) {
+          add('missing-article', meta.id, 'article.md 缺失或为空')
+        }
+      } catch {
+        add('missing-article', meta.id, 'article.md 缺失')
+      }
+      try {
+        const html = await readFile(join(this.dir, meta.htmlPath), 'utf8')
+        if (typeof meta.original?.sha256 === 'string' && meta.original.sha256 !== '') {
+          const sha = createHash('sha256').update(html).digest('hex')
+          if (sha !== meta.original.sha256) add('original-hash-mismatch', meta.id, 'original.html 与 meta.original.sha256 不一致')
+        }
+      } catch {
+        add('missing-original', meta.id, 'original.html 缺失')
+      }
+      try {
+        const annotations = await this.readAnnotations(meta)
+        const expected = Number.isInteger(meta.annotationCount) ? meta.annotationCount : 0
+        if (annotations.length !== expected) {
+          add('annotation-count-mismatch', meta.id, `meta.annotationCount=${expected}，实际 ${annotations.length}`)
+        }
+      } catch {
+        add('annotation-read-error', meta.id, 'annotations.json 读取失败')
+      }
+    }
+    let directories = []
+    try {
+      directories = await readdir(this.clipsDir, { withFileTypes: true })
+    } catch {
+      add('clips-dir-missing', '', 'clips 目录缺失')
+    }
+    for (const directory of directories) {
+      if (directory.isDirectory() && !this._byId.has(directory.name)) {
+        add('orphan-clip', directory.name, 'clips 下的目录不在 index.json 中')
+      }
+    }
+    for (const entry of this._trash) {
+      if (!await pathExists(join(this.trashDir, entry.id))) {
+        add('missing-trash-entry', entry.id, 'trash.json 条目缺少对应目录')
+      }
+    }
+    return {
+      ok: issues.length === 0,
+      checked: this._clips.length,
+      trashChecked: this._trash.length,
+      issues,
+    }
   }
 
   async stats() {

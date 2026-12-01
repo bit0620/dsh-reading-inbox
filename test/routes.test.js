@@ -572,3 +572,17 @@ test('OPML API imports and exports feed subscriptions', async () => {
   assert.equal(JSON.parse(imported.body).imported, 2)
   assert.match(received, /example.com\/a.xml/)
 })
+
+test('audit API returns integrity results', async () => {
+  const inbox = {
+    async audit() {
+      return { ok: false, checked: 1, trashChecked: 0, issues: [{ type: 'missing-article', id: 'clip-1', message: 'missing' }] }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, request('/dsh-reading-inbox/api/audit'))
+  assert.equal(response.status, 200)
+  const body = JSON.parse(response.body)
+  assert.equal(body.ok, false)
+  assert.equal(body.issues[0].type, 'missing-article')
+})

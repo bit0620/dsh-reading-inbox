@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -894,6 +894,21 @@ test('imports and exports OPML feed subscriptions', async (t) => {
   const exported = await inbox.exportOpml()
   assert.match(exported, /<opml version="2.0">/)
   assert.match(exported, /xmlUrl="https:\/\/example.com\/a.xml"/)
+})
+
+test('audit reports missing files and orphan clip directories', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const clip = await inbox.saveText({ title: '审计文章', text: '审计正文。' })
+  assert.equal((await inbox.audit()).ok, true)
+
+  await rm(join(dir, 'clips', clip.id, 'article.md'))
+  await mkdir(join(dir, 'clips', 'orphan-directory'))
+  const audit = await inbox.audit()
+  assert.equal(audit.ok, false)
+  assert.ok(audit.issues.some(issue => issue.type === 'missing-article' && issue.id === clip.id))
+  assert.ok(audit.issues.some(issue => issue.type === 'orphan-clip' && issue.id === 'orphan-directory'))
 })
 
 test('refuses private hosts unless explicitly allowed', async (t) => {

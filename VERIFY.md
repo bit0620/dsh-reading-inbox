@@ -205,6 +205,13 @@ dsh --profile inbox-web --no-open --port 4191
 2. 点目录中的任一条目，正文应滚动到对应小节。
 3. 只有单标题或没有标题的文章不应显示空目录。
 
+### 3.21 数据完整性审计
+
+1. 对 Agent 说“检查阅读收件箱的数据完整性”，期望调用 `reading_audit`，返回检查篇数和 `issues` 列表。
+2. 手动删除某篇 `clips/<id>/article.md`，再跑一次，应报告 `missing-article`。
+3. 在 `clips/` 下新建一个空目录，再跑一次，应报告 `orphan-clip`。
+4. 正常数据目录应返回 `ok: true`；迁移目录前后可各跑一次确认。
+
 ## 4. Agent 工具
 
 在对话里说：

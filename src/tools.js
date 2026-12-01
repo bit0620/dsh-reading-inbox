@@ -1326,6 +1326,58 @@ export function registerTools(ctx, { inbox }) {
   })
 
   ctx.tools.register({
+    name: 'reading_audit',
+    description:
+      'Audit the local data directory for integrity problems: missing article Markdown or original HTML, ' +
+      'original hash mismatches, annotation-count mismatches, orphan clip directories and missing trash directories. ' +
+      'Use this when the user suspects lost data or before/after moving the data directory.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {},
+      required: [],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          checked: { type: 'integer' },
+          trashChecked: { type: 'integer' },
+          issues: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                type: { type: 'string' },
+                id: { type: 'string' },
+                message: { type: 'string' },
+              },
+              required: ['type', 'id', 'message'],
+            },
+          },
+        },
+        required: ['ok', 'checked', 'trashChecked', 'issues'],
+      },
+      render: (_args, value) => {
+        const lines = [
+          value.ok ? `数据检查通过：${value.checked} 篇，回收站 ${value.trashChecked} 篇` : `发现 ${value.issues.length} 个问题（检查 ${value.checked} 篇）`,
+        ]
+        for (const issue of value.issues.slice(0, 10)) lines.push(`- [${issue.type}] ${issue.id || '-'}：${issue.message}`)
+        if (value.issues.length > 10) lines.push(`…另有 ${value.issues.length - 10} 个问题`)
+        return text(lines.join('\n'))
+      },
+    },
+    timeoutMs: 60_000,
+    isConcurrencySafe: () => true,
+    async execute() {
+      return inbox.audit()
+    },
+  })
+
+  ctx.tools.register({
     name: 'reading_highlight',
     description:
       'Create, list, update, or delete highlights/annotations on a clipped article. ' +

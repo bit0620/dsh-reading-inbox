@@ -123,6 +123,9 @@ function collectTools() {
       async removeFeed() {
         return { count: 0 }
       },
+      async audit() {
+        return { ok: true, checked: 2, trashChecked: 0, issues: [] }
+      },
       async stats() {
         return {
           all: 2,
@@ -466,4 +469,13 @@ test('reading_stats summarizes the inbox', async () => {
   assert.equal(stats.words, 120)
   assert.match(tool.output.render({}, stats)[0].text, /共 2 篇/)
   assert.match(tool.output.render({}, stats)[0].text, /120 字/)
+})
+
+test('reading_audit reports a clean data directory', async () => {
+  const tool = collectTools().get('reading_audit')
+  assert.ok(tool)
+  const result = await tool.execute({}, {})
+  assert.equal(result.ok, true)
+  assert.equal(result.checked, 2)
+  assert.match(tool.output.render({}, result)[0].text, /数据检查通过/)
 })

@@ -131,6 +131,11 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, ...(await inbox.stats()) })
   }
 
+  if (segments[0] === 'audit' && segments.length === 1) {
+    if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+    return writeJson(res, 200, { ok: true, ...(await inbox.audit()) })
+  }
+
   if (segments[0] === 'trash') {
     if (segments.length === 1) {
       if (method === 'GET') {
