@@ -27,7 +27,7 @@ This plugin is the small implementation of those three things. Everything stays 
 
 - **One-step clipping** — paste a URL; Readability extracts the article; Markdown + original HTML + title/author/date/source/excerpt are saved.
 - **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same inbox.
-- **Import/export** — download all clips as JSON (optionally with original HTML) or one Markdown file; import JSON to restore clips, annotations and saved views, or select multiple `.md` files to import.
+- **Import/export** — download all clips as JSON (optionally with original HTML), one Markdown file or an EPUB; import JSON to restore clips, annotations and saved views, or select multiple `.md` files to import.
 - **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
 - **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden and everything else still works.
@@ -73,7 +73,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.40.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.41.0`.
 
 From GitHub:
 
@@ -96,7 +96,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 ### In the inbox
 
 1. Paste a URL into the top bar and press Enter; use “Paste text” for content without a URL.
-2. “Export” downloads all clips as JSON; “Backup” writes a local snapshot under the data directory’s `exports/`; “Import” restores a previous JSON export, accepts a browser bookmark HTML file, or imports multiple `.md` files. Click an item to read it; mark read, archive, copy the link, export Markdown, download the original HTML, or edit tags on the right.
+2. “Export” downloads all clips as JSON; “EPUB” exports a readable e-book; “Backup” writes a local snapshot under the data directory’s `exports/`; “Import” restores a previous JSON export, accepts a browser bookmark HTML file, or imports multiple `.md` files. Click an item to read it; mark read, archive, copy the link, export Markdown, download the original HTML, or edit tags on the right.
 3. Select text in the article: a highlight toolbar appears. Pick a color, add an optional note, and save.
 4. The search box searches title, body, tags, source, collections, annotation quotes and notes as you type. Combine `tag:`, `is:`, `collection:`, `site:`, `after:`, `has:highlight` and `has:note` filters when needed; use the sort control below the search box.
 5. Save the current query as a view below the search box; one click restores the same filters, and ✎ renames the view.
@@ -180,7 +180,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.40 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.41 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
@@ -249,7 +249,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 107 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, reading annotations in read tool, client bundle
+npm test               # 110 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -266,7 +266,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.40.0 is deliberately small:
+0.41.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -304,6 +304,7 @@ Layout:
 - [x] Bulk remove from a collection (“Remove” in the bulk bar).
 - [x] Markdown file batch import (multiple `.md` files).
 - [x] JSON backups include RSS subscriptions (export/restore).
+- [x] EPUB export (all clips, with table of contents and source links).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
 

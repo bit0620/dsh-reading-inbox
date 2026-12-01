@@ -177,7 +177,16 @@ async function handleApi(req, res, url, inbox) {
       res.end(markdown)
       return
     }
-    if (format !== 'json') return writeError(res, 400, 'format 只支持 json 或 markdown')
+    if (format === 'epub') {
+      const buffer = await inbox.exportEpub()
+      res.writeHead(200, {
+        ...commonHeaders('application/epub+zip'),
+        'content-disposition': 'attachment; filename="dsh-reading-inbox.epub"',
+      })
+      res.end(buffer)
+      return
+    }
+    if (format !== 'json') return writeError(res, 400, 'format 只支持 json、markdown 或 epub')
     const bundle = await inbox.exportBundle({
       includeOriginal: url.searchParams.get('originals') === '1',
     })

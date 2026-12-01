@@ -12,6 +12,7 @@ import {
 import { parseAiResult } from './ai.js'
 import { parseBookmarksHtml } from './bookmarks.js'
 import { buildOpml, parseFeed, parseOpml } from './feed.js'
+import { buildEpub } from './epub.js'
 import { fetchBinary, fetchHtml } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, renderMarkdown, renderedText } from './markdown.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
@@ -2315,6 +2316,26 @@ export class ReadingInbox {
         .map(([name, count]) => ({ name, count })),
       warnings: this.warnings,
     }
+  }
+
+  async exportEpub(options = {}) {
+    await this.ready()
+    const wanted = Array.isArray(options.ids) && options.ids.length > 0
+      ? new Set(options.ids.map(value => String(value)))
+      : null
+    const metas = wanted === null ? this._clips : this._clips.filter(meta => wanted.has(meta.id))
+    if (metas.length === 0) throw new Error('没有可导出的文章')
+    const items = []
+    for (const meta of metas) {
+      const body = await this.readBody(meta.id).catch(() => '')
+      if (body === '') continue
+      items.push({ title: meta.title, url: meta.url, html: renderMarkdown(body) })
+    }
+    if (items.length === 0) throw new Error('没有可导出的正文')
+    return buildEpub({
+      title: options.title || '阅读收件箱',
+      items,
+    })
   }
 
   async readOriginal(id) {

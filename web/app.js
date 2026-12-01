@@ -62,6 +62,7 @@ const els = {
   textBody: $('#text-body'),
   textCancel: $('#text-cancel'),
   exportAll: $('#export-all'),
+  exportEpub: $('#export-epub'),
   backupNow: $('#backup-now'),
   importToggle: $('#import-toggle'),
   importFile: $('#import-file'),
@@ -1821,6 +1822,25 @@ async function importFeed() {
   }
 }
 
+async function exportEpub() {
+  try {
+    const response = await fetch('./api/export?format=epub')
+    if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'dsh-reading-inbox.epub'
+    document.body.append(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1_000)
+    toast('已导出 EPUB')
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
 async function backupNow() {
   try {
     const data = await api('/backup', {
@@ -1853,6 +1873,7 @@ async function exportAll() {
 }
 
 if (els.exportAll) els.exportAll.addEventListener('click', exportAll)
+if (els.exportEpub) els.exportEpub.addEventListener('click', () => { void exportEpub() })
 if (els.backupNow) els.backupNow.addEventListener('click', () => { void backupNow() })
 if (els.feedToggle) els.feedToggle.addEventListener('click', () => { void importFeed() })
 if (els.bulkToggle) els.bulkToggle.addEventListener('click', () => { setBulkMode(!state.bulk) })

@@ -975,3 +975,14 @@ test('export and import bundles include feed subscriptions', async (t) => {
   assert.equal(result.feedsImported, 1)
   assert.equal((await target.listFeeds())[0].url, 'https://example.com/a.xml')
 })
+
+test('exportEpub writes an EPUB buffer for selected clips', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const one = await inbox.saveText({ title: 'EPUB 一', text: '第一篇文章。' })
+  await inbox.saveText({ title: 'EPUB 二', text: '第二篇文章。' })
+  const buffer = await inbox.exportEpub({ ids: [one.id] })
+  assert.equal(buffer.subarray(0, 2).toString(), 'PK')
+  assert.ok(buffer.length > 100)
+})

@@ -616,3 +616,16 @@ test('backup API writes a local backup', async () => {
   assert.equal(JSON.parse(response.body).clips, 2)
   assert.deepEqual(received, { includeOriginal: true })
 })
+
+test('EPUB export route returns an attachment', async () => {
+  const inbox = {
+    async exportEpub() {
+      return Buffer.from('PK-epub')
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, request('/dsh-reading-inbox/api/export?format=epub'))
+  assert.equal(response.status, 200)
+  assert.equal(response.headers['content-type'], 'application/epub+zip')
+  assert.match(response.headers['content-disposition'], /\.epub/)
+})

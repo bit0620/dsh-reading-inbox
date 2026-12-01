@@ -284,6 +284,13 @@ dsh --profile inbox-web --no-open --port 4191
 2. 在空数据目录执行 `reading_import` 恢复该 JSON，`feeds.json` 应包含原订阅源。
 3. 恢复后的订阅可继续用 `reading_feeds` 刷新。
 
+### 3.34 EPUB 导出
+
+1. 顶栏点“EPUB”，应下载 `dsh-reading-inbox.epub`。
+2. 用 Calibre / Apple Books / 微信读书等打开，目录应列出所有文章，正文和来源链接可读。
+3. 导出文件应包含 `mimetype`（`application/epub+zip`）和 `OEBPS/content.opf`；`mimetype` 必须是未压缩存储。
+4. 无文章时导出应提示没有可导出的正文，而不是生成空文件。
+
 ## 4. Agent 工具
 
 在对话里说：
