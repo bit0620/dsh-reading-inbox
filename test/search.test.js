@@ -52,6 +52,13 @@ test('parseQuery recognizes bookmark and image filters', () => {
   assert.equal(parseQuery('is:pending').bookmarkOnly, true)
 })
 
+test('parseQuery recognizes an exact date filter', () => {
+  const parsed = parseQuery('date:2026-12-01 收藏')
+  assert.equal(parsed.date, '2026-12-01')
+  assert.equal(parsed.text, '收藏')
+  assert.equal(parseQuery('date:2026-13-99').date, '')
+})
+
 test('parseQuery recognizes has:note', () => {
   const parsed = parseQuery('has:note 关键段落')
   assert.equal(parsed.hasNote, true)

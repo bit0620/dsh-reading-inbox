@@ -1147,6 +1147,7 @@ test('stats summarize words, annotations, collections and sites', async (t) => {
   assert.equal(stats.activity.length, 14)
   assert.equal(stats.activity.reduce((sum, day) => sum + day.count, 0), 1)
   assert.equal(stats.activity.at(-1).count, 1)
+  assert.equal((await inbox.list({ q: `date:${stats.activity.at(-1).date}` })).total, 1)
 })
 
 test('imports and exports OPML feed subscriptions', async (t) => {

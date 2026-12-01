@@ -5,6 +5,10 @@ function cleanValue(value) {
   return String(value ?? '').replace(/^["']|["']$/g, '').trim()
 }
 
+function isDate(value) {
+  return DATE_RE.test(value) && !Number.isNaN(Date.parse(value))
+}
+
 /**
  * Split a search string into free text and field filters:
  *   tag:security  is:unread  site:example.com  after:2026-01-01
@@ -23,6 +27,7 @@ export function parseQuery(raw) {
     feeds: [],
     after: '',
     before: '',
+    date: '',
     hasHighlight: false,
     hasNote: false,
     hasImage: false,
@@ -74,13 +79,18 @@ export function parseQuery(raw) {
       continue
     }
     const after = /^after:(.+)$/i.exec(token)
-    if (after !== null && DATE_RE.test(cleanValue(after[1]))) {
+    if (after !== null && isDate(cleanValue(after[1]))) {
       parsed.after = cleanValue(after[1])
       continue
     }
     const before = /^before:(.+)$/i.exec(token)
-    if (before !== null && DATE_RE.test(cleanValue(before[1]))) {
+    if (before !== null && isDate(cleanValue(before[1]))) {
       parsed.before = cleanValue(before[1])
+      continue
+    }
+    const date = /^date:(.+)$/i.exec(token)
+    if (date !== null && isDate(cleanValue(date[1]))) {
+      parsed.date = cleanValue(date[1])
       continue
     }
     const has = /^has:(highlight|annotation|annotations|note|notes|image|images)$/i.exec(token)

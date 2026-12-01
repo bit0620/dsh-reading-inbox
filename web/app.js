@@ -1361,7 +1361,7 @@ function renderStatsPanel() {
     els.statsActivity.innerHTML = activity.map(day => {
       const count = Number(day.count) || 0
       const height = count === 0 ? 2 : Math.max(6, Math.round(count / max * 100))
-      return `<div class="activity-bar" title="${escapeAttr(day.date)}：${count} 篇">
+      return `<div class="activity-bar" role="button" tabindex="0" data-activity-date="${escapeAttr(day.date)}" title="${escapeAttr(day.date)}：${count} 篇；点击筛选">
         <span class="activity-fill" style="height:${height}%"></span>
         <label>${escapeHtml(String(day.date ?? '').slice(5).replace('-', '/'))}</label>
       </div>`
@@ -2212,6 +2212,19 @@ if (els.statsSites) {
     const site = event.target.closest?.('[data-stats-site]')
     if (site === null || site === undefined) return
     filterByStatsSite(site.dataset.statsSite)
+  })
+}
+if (els.statsActivity) {
+  const filterByDay = target => {
+    const day = target.closest?.('[data-activity-date]')?.dataset.activityDate
+    if (day === undefined) return
+    void applyView(`date:${day}`)
+  }
+  els.statsActivity.addEventListener('click', event => filterByDay(event.target))
+  els.statsActivity.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    filterByDay(event.target)
   })
 }
 if (els.textForm) {

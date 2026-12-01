@@ -2185,6 +2185,7 @@ export class ReadingInbox {
         if (!parsed.sites.some(value => site.includes(value) || host.includes(value))) return false
       }
       const day = String(item.clippedAt ?? '').slice(0, 10)
+      if (parsed.date !== '' && day !== parsed.date) return false
       if (parsed.after !== '' && day < parsed.after) return false
       if (parsed.before !== '' && day > parsed.before) return false
       if (parsed.hasHighlight && !(Number.isInteger(item.annotationCount) && item.annotationCount > 0)) return false

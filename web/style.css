@@ -1383,6 +1383,7 @@ mark.hl.pulse {
   flex: 1;
   min-width: 0;
   height: 100%;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
