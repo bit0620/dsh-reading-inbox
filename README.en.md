@@ -39,7 +39,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Automatic daily backup** — set `DSH_READING_INBOX_AUTO_BACKUP_DAYS` to create one `exports/auto-backup-<date>.json` snapshot per day at startup, keeping the latest `DSH_READING_INBOX_AUTO_BACKUP_KEEP` files.
 - **Archive integrity** — the first `original.html` is immutable; a re-clip stores the previous snapshot under `originals/` and records it in `meta.originalVersions`. `reading_repair` checks missing local images, downloads them again from their recorded source URLs and localizes any remaining remote images; `dryRun` reports without writing.
 - **Trash** — deleting a clip moves it to the trash, where it can be restored at any time; only “delete permanently” or “empty trash” removes files. Trashed clips are excluded from search, collection counts and backup exports.
-- **Bulk actions** — switch the list into “Bulk” mode to select multiple clips (or select all) and change status, add tags, add to a collection, or move them to the trash at once; the agent can do the same with `reading_bulk`.
+- **Bulk actions** — switch the list into “Bulk” mode to select multiple clips (or select all) and change status, add tags, add to or remove from a collection, or move them to the trash at once; the agent can do the same with `reading_bulk`.
 - **RSS/Atom import** — click “RSS” and paste a feed URL to import its latest entries as placeholders with title, summary, author, date and source; fetch the full article from the detail view later. Duplicate URLs are skipped.
 - **RSS subscription management** — imported subscriptions are saved in `feeds.json`; the left panel shows feed chips, with one-click refresh for one feed or all feeds, unsubscribe without deleting already imported clips, and OPML import/export. The agent can use `reading_feeds`.
 - **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. The agent can manage tags with `reading_tags`.
@@ -73,7 +73,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.37.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.38.0`.
 
 From GitHub:
 
@@ -106,7 +106,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 9. Reading progress saves itself: about a second after scrolling stops the plugin records the position, and reopening the article returns there. The list shows a percentage and progress bar.
 10. Tags show their source: AI tags carry an “AI” badge, and hovering distinguishes manual, default and automatically extracted tags. Regenerating a summary only replaces AI tags.
 11. “Delete” in the detail view moves a clip to the trash; the “Trash” button in the top bar lets you restore it, delete it permanently, or empty the trash. Original snapshots and annotations come back after restore.
-12. “Bulk” in the top bar switches the list to multi-select: check several clips or select all to change status, add tags, add them to a collection, or move them to the trash together. Press Esc to leave bulk mode.
+12. “Bulk” in the top bar switches the list to multi-select: check several clips or select all to change status, add tags, add them to or remove them from a collection, or move them to the trash together. Press Esc to leave bulk mode.
 13. “RSS” in the top bar accepts an RSS/Atom feed URL, imports its latest entries and saves the subscription; the left panel shows feed chips, each can be refreshed individually, “Refresh feeds” refreshes all, × unsubscribes while keeping imported clips, “Import” also accepts `.opml`, and “OPML” exports the subscription list.
 14. “Bookmark” opens the bookmarklet tool; drag its button to your bookmarks bar and click it on any page to open the inbox and clip the current URL.
 15. Use the reader settings in the detail view to change font size and line height; the choice is stored in the browser.
@@ -180,7 +180,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.37 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.38 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
@@ -266,7 +266,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.37.0 is deliberately small:
+0.38.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -301,6 +301,7 @@ Layout:
 - [x] Print article (clean reading layout, no navigation/tags/annotations/sidebar).
 - [x] Bulk mode select all / clear selection.
 - [x] Rename saved views (✎ on the view chip).
+- [x] Bulk remove from a collection (“Remove” in the bulk bar).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
 

@@ -103,6 +103,7 @@ const els = {
   bulkTags: $('#bulk-tags'),
   bulkCollection: $('#bulk-collection'),
   bulkApply: $('#bulk-apply'),
+  bulkRemoveCollection: $('#bulk-remove-collection'),
   bulkDelete: $('#bulk-delete'),
   bulkCancel: $('#bulk-cancel'),
   toast: $('#toast'),
@@ -912,6 +913,32 @@ async function bulkApply() {
     await loadCollections()
     await loadList()
     if (state.selected !== null && ids.includes(state.selected.id)) await select(state.selected.id)
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function bulkRemoveFromCollection() {
+  const ids = [...state.bulkSelected]
+  const collectionId = els.bulkCollection.value
+  if (ids.length === 0) {
+    toast('先选择文章', true)
+    return
+  }
+  if (collectionId === '') {
+    toast('先选择要移出的合集', true)
+    return
+  }
+  try {
+    const data = await api('/items', {
+      method: 'PATCH',
+      body: JSON.stringify({ ids, collectionId, collectionAction: 'remove' }),
+    })
+    toast(`已从合集移出 ${data.updated} 篇`)
+    state.bulkSelected.clear()
+    await loadStats()
+    await loadCollections()
+    await loadList()
   } catch (error) {
     toast(error.message, true)
   }
@@ -1832,6 +1859,7 @@ if (els.bulkToggle) els.bulkToggle.addEventListener('click', () => { setBulkMode
 if (els.bulkSelectAll) els.bulkSelectAll.addEventListener('click', toggleBulkSelectAll)
 if (els.bulkCancel) els.bulkCancel.addEventListener('click', () => { setBulkMode(false) })
 if (els.bulkApply) els.bulkApply.addEventListener('click', () => { void bulkApply() })
+if (els.bulkRemoveCollection) els.bulkRemoveCollection.addEventListener('click', () => { void bulkRemoveFromCollection() })
 if (els.bulkDelete) els.bulkDelete.addEventListener('click', () => { void bulkDelete() })
 if (els.trashToggle) {
   els.trashToggle.addEventListener('click', () => {
