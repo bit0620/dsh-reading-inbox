@@ -447,10 +447,15 @@ test('saves, clamps and round-trips reading progress', async (t) => {
   assert.equal(saved.progress.offset, 12)
   assert.equal(saved.progress.anchor, '读到这里的句子')
   assert.ok(saved.progress.updatedAt !== '')
+  assert.equal(saved.status, 'reading')
 
   const clamped = await inbox.saveProgress(note.id, { percent: 250, offset: -8 })
   assert.equal(clamped.progress.percent, 100)
   assert.equal(clamped.progress.offset, 0)
+  assert.equal(clamped.status, 'read')
+
+  await inbox.update(note.id, { status: 'archived' })
+  assert.equal((await inbox.saveProgress(note.id, { percent: 100, offset: 0 })).status, 'archived')
 
   const listed = await inbox.list()
   assert.equal(listed.items[0].progress.percent, 100)

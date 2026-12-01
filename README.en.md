@@ -31,7 +31,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
 - **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden and everything else still works.
-- **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage.
+- **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage. Starting to read moves a clip from unread to reading; reaching 100% marks it read (archived stays archived).
 - **Tag sources** — every tag records whether it came from you, the default-tag setting, page extraction or AI. AI tags carry an “AI” badge in the list and detail view, hover shows the source, and regenerating a summary replaces only AI-sourced tags.
 - **Collections** — group clips into custom lists or reading queues; filter from the left-panel collection bar, add or remove a clip in the detail view, and deleting a collection never deletes its clips. The agent manages collections with `reading_collections`; search accepts `collection:<name>`.
 - **Agent backup/restore** — `reading_export` writes all clips, or a view/id subset, as a JSON or Markdown file under the data directory and returns the path and sha256 instead of flooding model context; `reading_import` restores a JSON backup placed in `imports/` or `exports/`, skips duplicates and reports per-clip errors.
@@ -68,7 +68,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.28.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.29.0`.
 
 From GitHub:
 
@@ -172,7 +172,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.28 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.29 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
@@ -256,7 +256,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.28.0 is deliberately small:
+0.29.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -282,6 +282,7 @@ Layout:
 - [x] Reader settings (font size/line height, persisted in localStorage).
 - [x] Article outline (automatic H1–H3 table of contents with jump links).
 - [x] Data audit (missing files, original hashes, annotation counts, orphan directories, `reading_audit`).
+- [x] Reading progress updates status automatically (unread → reading → read; archived stays archived).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
 

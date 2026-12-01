@@ -1376,6 +1376,10 @@ export class ReadingInbox {
       updatedAt: now,
     }) ?? { percent: 0, offset: 0, anchor: '', updatedAt: now }
     meta.progress = next
+    if (next.percent > 0 || next.offset > 0) {
+      if (meta.status === 'unread') meta.status = 'reading'
+      if (next.percent >= 100 && meta.status !== 'archived') meta.status = 'read'
+    }
     await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
     await this.persist()
     return publicMeta(meta)
