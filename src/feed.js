@@ -138,10 +138,16 @@ export function parseOpml(source) {
     }
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue
     seen.add(url)
+    const tags = attribute(match[1], 'category')
+      .split(/[,/]/)
+      .map(tag => tag.trim())
+      .filter(Boolean)
+      .slice(0, 8)
     feeds.push({
       title: (attribute(match[1], 'text') || attribute(match[1], 'title') || parsed.hostname).slice(0, 200),
       url,
       site: attribute(match[1], 'htmlUrl'),
+      tags: [...new Set(tags)],
     })
   }
   return feeds
@@ -152,7 +158,10 @@ export function buildOpml(feeds) {
     const title = xmlEscape(feed.title || feed.url)
     const url = xmlEscape(feed.url)
     const site = feed.site ? ` htmlUrl="${xmlEscape(feed.site)}"` : ''
-    return `    <outline type="rss" text="${title}" title="${title}" xmlUrl="${url}"${site}/>`
+    const category = Array.isArray(feed.tags) && feed.tags.length > 0
+      ? ` category="${xmlEscape(feed.tags.join(','))}"`
+      : ''
+    return `    <outline type="rss" text="${title}" title="${title}" xmlUrl="${url}"${site}${category}/>`
   }).join('\n')
   return `<?xml version="1.0" encoding="UTF-8"?>
 <opml version="2.0">

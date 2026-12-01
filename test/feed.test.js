@@ -101,16 +101,18 @@ test('parseFeed reads Atom alternate links and relative URLs', () => {
 
 test('parseOpml and buildOpml round-trip feed subscriptions', () => {
   const xml = `<?xml version="1.0"?><opml version="2.0"><body>
-    <outline text="技术周刊" xmlUrl="https://example.com/tech.xml" htmlUrl="https://example.com"/>
+    <outline text="技术周刊" xmlUrl="https://example.com/tech.xml" htmlUrl="https://example.com" category="技术,阅读"/>
     <outline text="重复" xmlUrl="https://example.com/tech.xml"/>
     <outline text="News" xmlUrl="https://example.com/news.xml"/>
     <outline text="文件夹"><outline text="嵌套" xmlUrl="https://example.com/nested.xml"/></outline>
   </body></opml>`
   const feeds = parseOpml(xml)
   assert.equal(feeds.length, 3)
-  assert.deepEqual(feeds[1], { title: 'News', url: 'https://example.com/news.xml', site: '' })
+  assert.deepEqual(feeds[1], { title: 'News', url: 'https://example.com/news.xml', site: '', tags: [] })
+  assert.deepEqual(feeds[0].tags, ['技术', '阅读'])
   const exported = buildOpml(feeds)
   assert.match(exported, /<opml version="2.0">/)
   assert.match(exported, /xmlUrl="https:\/\/example.com\/tech.xml"/)
   assert.match(exported, /text="技术周刊"/)
+  assert.match(exported, /category="技术,阅读"/)
 })

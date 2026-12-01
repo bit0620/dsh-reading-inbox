@@ -1036,7 +1036,7 @@ export class ReadingInbox {
         skipped += 1
         continue
       }
-      await this.upsertFeed(feed.url, feed.title, feed.site, [])
+      await this.upsertFeed(feed.url, feed.title, feed.site, feed.tags ?? [])
       imported += 1
     }
     return { imported, skipped, total: feeds.length }
