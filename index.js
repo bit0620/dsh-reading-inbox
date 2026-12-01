@@ -27,8 +27,9 @@ export function apply(ctx) {
 
   registerTools(ctx, { inbox })
 
+  const gate = createHostGate(ctx)
+
   ctx.effect(() => {
-    const gate = createHostGate(ctx)
     const routes = createRoutes({ inbox, webDir })
     const disposers = routes.map(route => ctx.webServer.register({
       ...route,
