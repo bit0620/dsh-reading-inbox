@@ -27,7 +27,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 
 - **一键剪藏**：粘贴 URL → Readability 提取正文 → Markdown + 原文 HTML + 标题/作者/日期/来源/摘要。
 - **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一收件箱条目。
-- **导入/导出**：一键导出全部 JSON（可选原始 HTML）或全部 Markdown；导入 JSON 恢复文章、批注和保存视图。
+- **导入/导出**：一键导出全部 JSON（可选原始 HTML）或全部 Markdown；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入。
 - **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
 - **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；摘要与标签都会进入检索，Agent 可调用 `reading_enrich`。没有配置默认模型时按钮隐藏，其余功能不受影响。
@@ -73,7 +73,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.38.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.39.0`。
 
 直接从 GitHub 安装：
 
@@ -96,7 +96,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 ### 在收件箱里
 
 1. 把网页链接粘贴到顶部的输入框，回车；没有链接的内容用“粘贴文本”保存。
-2. 顶部“导出”下载全部 JSON，“备份”在数据目录 `exports/` 生成本地备份；“导入”可以恢复之前导出的 JSON，也可以直接选择浏览器导出的 HTML 书签文件。左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、下载原始 HTML、编辑标签。
+2. 顶部“导出”下载全部 JSON，“备份”在数据目录 `exports/` 生成本地备份；“导入”可以恢复之前导出的 JSON，也可以直接选择浏览器导出的 HTML 书签文件或一次选择多个 `.md` 文件。左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、下载原始 HTML、编辑标签。
 3. 选中正文文字，会浮出高亮工具栏：选颜色、写批注（可选），点“保存高亮”。
 4. 搜索框支持标题、正文、标签、来源、合集、批注引文和笔记；输入即搜。也可以用 `tag:`、`is:`、`collection:`、`site:`、`after:`、`has:highlight`、`has:note` 组合查询；搜索框下方可切换排序方式。
 5. 搜索框下方可以把当前查询存成“视图”，下次点一下就能回到同一组筛选，✎ 可重命名视图。
@@ -180,7 +180,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | 单篇最多本地化图片数 |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | AI 摘要最多送入模型的正文字符数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.38 ...` | 抓取时的 User-Agent |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.39 ...` | 抓取时的 User-Agent |
 | `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | 设为 `1` 时拒绝 Clash/Mihomo TUN 的 `198.18.0.0/15` fake-IP；更严格，但会让 fake-IP 环境无法剪藏 |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | 空 | 默认标签，逗号分隔；用户没给标签时生效 |
@@ -266,7 +266,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.38.0，刻意不做大而全：
+当前版本是 0.39.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -304,6 +304,7 @@ npm run verify         # 端到端自检
 - [x] 批量模式一键全选/取消全选。
 - [x] 保存视图重命名（视图 chip 的 ✎）。
 - [x] 批量移出合集（批量栏的“移出”按钮）。
+- [x] Markdown 文件批量导入（多选 `.md`）。
 
 ## 许可
 

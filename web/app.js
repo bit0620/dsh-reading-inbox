@@ -1872,8 +1872,35 @@ if (els.trashEmpty) els.trashEmpty.addEventListener('click', () => { void emptyT
 if (els.importToggle && els.importFile) {
   els.importToggle.addEventListener('click', () => els.importFile.click())
   els.importFile.addEventListener('change', async () => {
-    const file = els.importFile.files?.[0]
-    if (!file) return
+    const files = Array.from(els.importFile.files ?? [])
+    if (files.length === 0) return
+    const markdownFiles = files.filter(file => /\.(md|markdown)$/i.test(file.name) || file.type === 'text/markdown')
+    if (markdownFiles.length === files.length) {
+      let imported = 0
+      const errors = []
+      for (const file of markdownFiles) {
+        try {
+          const markdown = await file.text()
+          if (markdown.trim() === '') continue
+          await api('/save-text', {
+            method: 'POST',
+            body: JSON.stringify({
+              title: file.name.replace(/\.(md|markdown)$/i, ''),
+              markdown,
+            }),
+          })
+          imported += 1
+        } catch (error) {
+          errors.push({ name: file.name, message: error.message })
+        }
+      }
+      const suffix = errors.length > 0 ? `，失败 ${errors.length} 个` : ''
+      toast(`导入 ${imported} 篇 Markdown${suffix}`)
+      await loadStats()
+      await loadList()
+      return
+    }
+    const file = files[0]
     try {
       const text = await file.text()
       const trimmed = text.trimStart()
