@@ -1539,6 +1539,7 @@ function renderDetail() {
         <button type="button" class="button" data-action="status">${item.status === 'read' ? '标记未读' : '标记已读'}</button>
         <button type="button" class="button" data-action="archive">${item.status === 'archived' ? '移出归档' : '归档'}</button>
         <button type="button" class="button" data-action="copy">复制链接</button>
+        <button type="button" class="button" data-action="copy-markdown">复制 Markdown</button>
         ${enrichButton}
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/export" download="${escapeAttr(item.id)}.md">导出 Markdown</a>
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/original" download="${escapeAttr(item.id)}.html">原始 HTML</a>
@@ -2558,6 +2559,17 @@ els.detail.addEventListener('click', async event => {
       toast('已复制链接')
     } catch {
       toast('复制失败，请手动复制地址栏', true)
+    }
+    return
+  }
+  if (action === 'copy-markdown') {
+    try {
+      await navigator.clipboard.writeText(`# ${item.title}
+
+${item.content ?? ''}`.trim())
+      toast('已复制 Markdown')
+    } catch {
+      toast('复制失败，请检查剪贴板权限', true)
     }
     return
   }
