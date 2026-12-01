@@ -620,6 +620,21 @@ test('original HTML route returns an attachment', async () => {
   assert.match(response.body, /clip-1/)
 })
 
+test('item PATCH forwards pinned state', async () => {
+  let received
+  const inbox = {
+    async update(id, patch) {
+      received = [id, patch]
+      return { id, title: '文章', pinned: patch.pinned }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/items/clip-1', 'PATCH', { pinned: true }))
+  assert.equal(response.status, 200)
+  assert.deepEqual(received, ['clip-1', { pinned: true }])
+  assert.equal(JSON.parse(response.body).item.pinned, true)
+})
+
 test('highlights API aggregates annotations with filters', async () => {
   let received
   const inbox = {

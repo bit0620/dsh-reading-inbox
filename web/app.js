@@ -709,7 +709,7 @@ function renderList() {
         <span class="site">${escapeHtml(item.site || item.url)}</span>
         <time>${fmtDate(item.clippedAt)}</time>
       </div>
-      <h3>${highlightHtml(item.title)}</h3>
+      <h3>${item.pinned ? '<span class="pin-mark" title="已置顶">📌</span>' : ''}${highlightHtml(item.title)}</h3>
       <p class="excerpt">${highlightHtml(item.snippet || item.excerpt || '')}</p>
       <div class="item-bottom">
         <span class="status-dot ${escapeAttr(item.status)}"></span>
@@ -1538,6 +1538,7 @@ function renderDetail() {
         ${fetchButton}
         <button type="button" class="button" data-action="status">${item.status === 'read' ? '标记未读' : '标记已读'}</button>
         <button type="button" class="button" data-action="archive">${item.status === 'archived' ? '移出归档' : '归档'}</button>
+        <button type="button" class="button" data-action="pin">${item.pinned ? '取消置顶' : '置顶'}</button>
         <button type="button" class="button" data-action="copy">复制链接</button>
         <button type="button" class="button" data-action="copy-markdown">复制 Markdown</button>
         ${enrichButton}
@@ -2514,6 +2515,11 @@ els.detail.addEventListener('click', async event => {
   }
   if (action === 'archive') {
     await updateItem(item.id, { status: item.status === 'archived' ? 'read' : 'archived' })
+    return
+  }
+  if (action === 'pin') {
+    await updateItem(item.id, { pinned: !item.pinned })
+    toast(item.pinned ? '已取消置顶' : '已置顶')
     return
   }
   if (action === 'delete') {

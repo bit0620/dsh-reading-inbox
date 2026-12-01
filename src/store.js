@@ -258,6 +258,7 @@ function publicMeta(meta) {
     images: meta.images,
     truncated: meta.truncated === true,
     annotationCount: Number.isInteger(meta.annotationCount) ? meta.annotationCount : 0,
+    pinned: meta.pinned === true,
     summary: meta.ai?.summary ?? '',
     aiTags: Array.isArray(meta.ai?.tags) ? meta.ai.tags : [],
     progress: publicProgress(meta.progress),
@@ -2143,6 +2144,7 @@ export class ReadingInbox {
         return String(b.clippedAt).localeCompare(String(a.clippedAt))
       })
     }
+    ordered = [...ordered].sort((a, b) => Number(b.pinned === true) - Number(a.pinned === true))
 
     const items = ordered.slice(offset, offset + limit).map(meta => {
       const item = publicMeta(meta)
@@ -2221,6 +2223,7 @@ export class ReadingInbox {
       meta.tags = normalizeTags(patch.tags)
       meta.tagSources = tagSourcesFor(meta.tags, 'user')
     }
+    if (patch.pinned !== undefined) meta.pinned = patch.pinned === true
     await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
     const body = await this.readBody(meta.id).catch(() => '')
     try {
@@ -2666,6 +2669,7 @@ export class ReadingInbox {
             tags,
             tagSources,
             status: STATUSES.has(metaIn.status) ? metaIn.status : 'unread',
+            pinned: metaIn.pinned === true,
             excerpt: String(metaIn.excerpt ?? plain.replace(/\s+/g, ' ').trim().slice(0, 240)).slice(0, 240),
             wordCount: counts.wordCount,
             charCount: counts.charCount,

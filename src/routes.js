@@ -437,6 +437,7 @@ async function handleApi(req, res, url, inbox) {
         const patch = {}
         if (body.status !== undefined) patch.status = body.status
         if (body.tags !== undefined) patch.tags = body.tags
+        if (body.pinned !== undefined) patch.pinned = body.pinned
         return writeJson(res, 200, { ok: true, item: await inbox.update(id, patch) })
       }
       if (method === 'DELETE') {

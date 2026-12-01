@@ -273,6 +273,11 @@ button.primary:disabled { opacity: .55; cursor: default; }
   white-space: nowrap;
 }
 
+.pin-mark {
+  margin-right: 4px;
+  font-size: 12px;
+}
+
 .item h3 {
   margin: 4px 0;
   font-size: 14px;

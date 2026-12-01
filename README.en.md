@@ -52,7 +52,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Print article** — the “Print” action uses a clean reading layout and hides navigation, tags, annotations and the sidebar.
 - **Original HTML download** — download the `original.html` archive from the detail view as an attachment; it is never rendered in the page.
 - **Data audit** — `reading_audit` checks missing article/original files, original hash mismatches, annotation-count mismatches, orphan clip directories and missing trash directories.
-- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, trash, RSS import, bookmarklet, reader settings, article outline, reading view, copy link, copy Markdown, export Markdown; list and detail show word count and estimated reading time.
+- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, pinning, trash, RSS import, bookmarklet, reader settings, article outline, reading view, copy link, copy Markdown, export Markdown; list and detail show word count and estimated reading time.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Global highlight library** — “Highlights” in the top bar collects annotations from every clip, supports quote/note search and color filters, opens the matching article at the highlighted passage, and exports the current result as Markdown.
 - **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, plus top tags and source sites that filter the list when clicked.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.54.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.55.0`.
 
 From GitHub:
 
@@ -159,7 +159,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_feeds` | Manage saved subscriptions: `list`, `refresh` one feed (with `id`) or all feeds, `remove` a subscription while keeping imported clips. |
 | `reading_repair` | Check and repair offline images: missing local assets are re-downloaded from their recorded source URL, remaining remote images are localized; `dryRun: true` reports without writing. |
 | `reading_read` | Read a Markdown slice by id; use `offset` / `nextOffset` for long articles and `hasMore` to know whether it is complete. It also returns the article’s annotations, so the agent need not call `reading_highlight list` separately. |
-| `reading_update` | Change status or tags. Status: `unread` / `reading` / `read` / `archived`; supplied tags are recorded as user tags. |
+| `reading_update` | Change status, tags or pinned state. Status: `unread` / `reading` / `read` / `archived`; supplied tags are recorded as user tags; `pinned` controls pinning. |
 | `reading_bulk` | Bulk operations: `update` changes status, adds/removes tags, or adds/removes a collection for many clips; `trash` moves many clips to the trash (recoverable). `ids` accepts up to 200 clips. |
 | `reading_trash` | Manage the trash: `list`, `delete` (move to trash, reversible), `restore`, `purge` (delete one permanently), `empty` (delete everything in the trash permanently). |
 | `reading_highlight` | Create/list/update/delete highlights and notes. `action` is `create` / `list` / `update` / `delete`; `create` takes a `quote` from the article (plain text or Markdown; formatting is stripped, or pass `startOffset`/`endOffset`), plus optional `note` and `color`. |
@@ -253,7 +253,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 118 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 120 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -270,7 +270,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.54.0 is deliberately small:
+0.55.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -315,6 +315,7 @@ Layout:
 - [x] Feed unread counts (each feed chip shows unread/total).
 - [x] Reading-time estimate (word count at 350 per minute in list and detail).
 - [x] Copy Markdown (title and body from the detail view).
+- [x] Pin clips (pin/unpin in detail; pinned clips sort first and survive backup import/export).
 - [x] Bulk export selected clips (“Export” in the bulk bar, in JSON, Markdown or EPUB).
 - [x] Bulk tag removal (“Remove tags” in the bulk bar removes tags from many clips at once).
 - [x] Global highlight library (“Highlights” in the top bar lists annotations across clips, with search, color filters, click-to-locate and Markdown export).

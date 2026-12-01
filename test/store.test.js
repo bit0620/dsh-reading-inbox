@@ -326,6 +326,32 @@ test('export bundle can limit clips to selected ids', async (t) => {
   assert.equal(all.clips.length, 3)
 })
 
+test('pinned clips sort first and round-trip through export/import', async (t) => {
+  const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-pin-a-'))
+  const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-pin-b-'))
+  t.after(async () => {
+    await rm(dirA, { recursive: true, force: true })
+    await rm(dirB, { recursive: true, force: true })
+  })
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirA }))
+  await inbox.saveText({ title: '普通文章', text: '普通正文' })
+  const pinned = await inbox.saveText({ title: '置顶文章', text: '置顶正文' })
+  await inbox.update(pinned.id, { pinned: true })
+
+  const list = await inbox.list({})
+  assert.equal(list.items[0].id, pinned.id)
+  assert.equal(list.items[0].pinned, true)
+
+  const bundle = await inbox.exportBundle()
+  assert.equal(bundle.clips.find(clip => clip.meta.id === pinned.id).meta.pinned, true)
+
+  const target = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
+  await target.ready()
+  await target.importBundle(bundle)
+  const targetList = await target.list({})
+  assert.equal(targetList.items[0].pinned, true)
+})
+
 test('clip with local assets stores images and provenance', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-assets-'))
   const image = Buffer.from(

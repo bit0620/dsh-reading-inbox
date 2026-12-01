@@ -33,6 +33,7 @@ const metaProperties = {
   aiTags: { type: 'array', items: { type: 'string' } },
   progress: progressSchema,
   bookmark: { type: 'boolean' },
+  pinned: { type: 'boolean' },
   collectionIds: { type: 'array', items: { type: 'string' } },
   originalBytes: { type: 'integer' },
   originalSha256: { type: 'string' },
@@ -42,7 +43,7 @@ const metaProperties = {
 const metaRequired = [
   'id', 'title', 'url', 'site', 'author', 'published', 'clippedAt',
   'tags', 'status', 'excerpt', 'wordCount', 'charCount', 'lang', 'images', 'truncated',
-  'annotationCount', 'summary', 'aiTags', 'progress', 'bookmark', 'collectionIds',
+  'annotationCount', 'summary', 'aiTags', 'progress', 'bookmark', 'pinned', 'collectionIds',
   'originalBytes', 'originalSha256', 'originalVersions',
 ]
 
@@ -1011,7 +1012,7 @@ export function registerTools(ctx, { inbox }) {
   ctx.tools.register({
     name: 'reading_update',
     description:
-      'Update a clip\'s reading status or tags. Status values: unread, reading, read, archived. ' +
+      'Update a clip\'s reading status, tags or pinned state. Status values: unread, reading, read, archived. ' +
       'Tags replace the existing tag list.',
     parameters: {
       type: 'object',
@@ -1020,6 +1021,7 @@ export function registerTools(ctx, { inbox }) {
         id: { type: 'string' },
         status: { type: 'string', enum: ['unread', 'reading', 'read', 'archived'] },
         tags: { type: 'array', items: { type: 'string' } },
+        pinned: { type: 'boolean' },
       },
       required: ['id'],
     },
@@ -1039,6 +1041,7 @@ export function registerTools(ctx, { inbox }) {
       const patch = {}
       if (args.status !== undefined) patch.status = args.status
       if (args.tags !== undefined) patch.tags = args.tags
+      if (args.pinned !== undefined) patch.pinned = args.pinned
       return inbox.update(args.id, patch)
     },
   })
