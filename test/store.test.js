@@ -423,6 +423,7 @@ test('clip with local assets stores images and provenance', async (t) => {
 
   const markdown = await readFile(join(dir, 'clips', clip.id, 'article.md'), 'utf8')
   assert.match(markdown, /assets\/[a-f0-9]{64}\.png/)
+  assert.equal((await inbox.list({ q: 'has:image' })).total, 1)
   const loaded = await inbox.get(clip.id)
   assert.match(loaded.html, /src="assets\/[a-f0-9]{64}\.png"/)
 
@@ -966,6 +967,7 @@ test('imports RSS entries as fetch-on-demand placeholder clips', async (t) => {
   assert.equal(result.skipped, 0)
   const list = await inbox.list({})
   assert.equal(list.total, 2)
+  assert.equal((await inbox.list({ q: 'is:bookmark' })).total, 2)
   const first = await inbox.get(list.items.find(item => item.title === '订阅文章一').id)
   assert.equal(first.bookmark, true)
   assert.equal(first.site, '测试订阅')

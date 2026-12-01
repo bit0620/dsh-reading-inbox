@@ -44,6 +44,14 @@ test('parseQuery recognizes is:pinned', () => {
   assert.equal(parsed.text, '待读')
 })
 
+test('parseQuery recognizes bookmark and image filters', () => {
+  const parsed = parseQuery('is:bookmark has:image 图文')
+  assert.equal(parsed.bookmarkOnly, true)
+  assert.equal(parsed.hasImage, true)
+  assert.equal(parsed.text, '图文')
+  assert.equal(parseQuery('is:pending').bookmarkOnly, true)
+})
+
 test('parseQuery recognizes has:note', () => {
   const parsed = parseQuery('has:note 关键段落')
   assert.equal(parsed.hasNote, true)

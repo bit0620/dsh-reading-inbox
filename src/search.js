@@ -25,6 +25,8 @@ export function parseQuery(raw) {
     before: '',
     hasHighlight: false,
     hasNote: false,
+    hasImage: false,
+    bookmarkOnly: false,
     pinnedOnly: false,
   }
   const tokens = String(raw ?? '').match(/(?:[^\s"]+|"[^"]*")+/g) ?? []
@@ -52,6 +54,8 @@ export function parseQuery(raw) {
         parsed.hasHighlight = true
       } else if (value === 'pinned') {
         parsed.pinnedOnly = true
+      } else if (value === 'bookmark' || value === 'placeholder' || value === 'pending') {
+        parsed.bookmarkOnly = true
       } else {
         text.push(token)
       }
@@ -79,9 +83,10 @@ export function parseQuery(raw) {
       parsed.before = cleanValue(before[1])
       continue
     }
-    const has = /^has:(highlight|annotation|annotations|note|notes)$/i.exec(token)
+    const has = /^has:(highlight|annotation|annotations|note|notes|image|images)$/i.exec(token)
     if (has !== null) {
       if (/^note/i.test(has[1])) parsed.hasNote = true
+      else if (/^image/i.test(has[1])) parsed.hasImage = true
       else parsed.hasHighlight = true
       continue
     }

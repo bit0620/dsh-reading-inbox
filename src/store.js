@@ -2189,6 +2189,8 @@ export class ReadingInbox {
       if (parsed.before !== '' && day > parsed.before) return false
       if (parsed.hasHighlight && !(Number.isInteger(item.annotationCount) && item.annotationCount > 0)) return false
       if (parsed.hasNote && !annotationNoteIds.has(item.id)) return false
+      if (parsed.hasImage && !(Number.isInteger(item.images) && item.images > 0)) return false
+      if (parsed.bookmarkOnly && item.bookmark !== true) return false
       if (parsed.pinnedOnly && item.pinned !== true) return false
       return true
     })
