@@ -106,6 +106,8 @@ const els = {
   bulkSelectAll: $('#bulk-select-all'),
   bulkStatus: $('#bulk-status'),
   bulkTags: $('#bulk-tags'),
+  bulkRemoveTags: $('#bulk-remove-tags'),
+  bulkRemoveTagsApply: $('#bulk-remove-tags-apply'),
   bulkCollection: $('#bulk-collection'),
   bulkApply: $('#bulk-apply'),
   bulkRemoveCollection: $('#bulk-remove-collection'),
@@ -854,6 +856,7 @@ function updateBulkBar() {
   const count = state.bulkSelected.size
   els.bulkCount.textContent = `${count} 篇已选`
   els.bulkApply.disabled = count === 0
+  els.bulkRemoveTagsApply.disabled = count === 0
   els.bulkExport.disabled = count === 0
   els.bulkDelete.disabled = count === 0
   if (els.bulkSelectAll) {
@@ -931,6 +934,33 @@ async function bulkApply() {
     state.bulkSelected.clear()
     await loadStats()
     await loadCollections()
+    await loadList()
+    if (state.selected !== null && ids.includes(state.selected.id)) await select(state.selected.id)
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function bulkRemoveTags() {
+  const ids = [...state.bulkSelected]
+  if (ids.length === 0) {
+    toast('先选择文章', true)
+    return
+  }
+  const tags = els.bulkRemoveTags.value.split(/[,，]/).map(value => value.trim()).filter(Boolean)
+  if (tags.length === 0) {
+    toast('输入要移除的标签', true)
+    return
+  }
+  try {
+    const data = await api('/items', {
+      method: 'PATCH',
+      body: JSON.stringify({ ids, removeTags: tags }),
+    })
+    toast(`已从 ${data.updated} 篇移除标签`)
+    els.bulkRemoveTags.value = ''
+    state.bulkSelected.clear()
+    await loadStats()
     await loadList()
     if (state.selected !== null && ids.includes(state.selected.id)) await select(state.selected.id)
   } catch (error) {
@@ -2096,6 +2126,7 @@ if (els.bulkToggle) els.bulkToggle.addEventListener('click', () => { setBulkMode
 if (els.bulkSelectAll) els.bulkSelectAll.addEventListener('click', toggleBulkSelectAll)
 if (els.bulkCancel) els.bulkCancel.addEventListener('click', () => { setBulkMode(false) })
 if (els.bulkApply) els.bulkApply.addEventListener('click', () => { void bulkApply() })
+if (els.bulkRemoveTagsApply) els.bulkRemoveTagsApply.addEventListener('click', () => { void bulkRemoveTags() })
 if (els.bulkRemoveCollection) els.bulkRemoveCollection.addEventListener('click', () => { void bulkRemoveFromCollection() })
 if (els.bulkExport) els.bulkExport.addEventListener('click', () => { void bulkExport() })
 if (els.bulkDelete) els.bulkDelete.addEventListener('click', () => { void bulkDelete() })

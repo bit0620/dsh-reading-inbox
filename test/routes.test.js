@@ -425,6 +425,7 @@ test('bulk item API updates and trashes selected clips', async () => {
     ids: ['clip-1', 'clip-2'],
     status: 'read',
     addTags: ['批量'],
+    removeTags: ['旧标签'],
     collectionId: 'col-1',
   }))
   assert.equal(updated.status, 200)
@@ -432,7 +433,7 @@ test('bulk item API updates and trashes selected clips', async () => {
   assert.deepEqual(calls.at(-1), [
     'bulkUpdate',
     ['clip-1', 'clip-2'],
-    { status: 'read', addTags: ['批量'], collectionId: 'col-1' },
+    { status: 'read', addTags: ['批量'], removeTags: ['旧标签'], collectionId: 'col-1' },
   ])
 
   const trashed = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/items/bulk-trash', 'POST', {

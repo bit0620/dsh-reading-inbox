@@ -62,6 +62,8 @@ try {
   const second = await inbox.saveText({ title: '批量验证', text: '第二篇用于验证批量操作的文章。' })
   const bulkUpdated = await inbox.bulkUpdate([clip.id, second.id], { status: 'read', addTags: ['bulk'] })
   const bulkList = await inbox.list({ tag: 'bulk' })
+  const bulkUntagged = await inbox.bulkUpdate([clip.id, second.id], { removeTags: ['bulk'] })
+  const bulkListAfterRemove = await inbox.list({ tag: 'bulk' })
   const bulkTrashed = await inbox.bulkTrash([second.id])
   const trashAfterBulk = await inbox.listTrash()
   const feed = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10, tags: ['feed'] })
@@ -93,6 +95,8 @@ try {
       && afterRestore.total === 1,
     bulk: bulkUpdated.updated === 2
       && bulkList.total === 2
+      && bulkUntagged.updated === 2
+      && bulkListAfterRemove.total === 0
       && bulkTrashed.trashed.length === 1
       && trashAfterBulk.length === 1,
     feed: feed.imported === 1 && feed.feed.title === '验证订阅' && feedList.total === 1

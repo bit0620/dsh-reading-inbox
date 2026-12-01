@@ -39,7 +39,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Automatic daily backup** — set `DSH_READING_INBOX_AUTO_BACKUP_DAYS` to create one `exports/auto-backup-<date>.json` snapshot per day at startup, keeping the latest `DSH_READING_INBOX_AUTO_BACKUP_KEEP` files.
 - **Archive integrity** — the first `original.html` is immutable; a re-clip stores the previous snapshot under `originals/` and records it in `meta.originalVersions`. `reading_repair` checks missing local images, downloads them again from their recorded source URLs and localizes any remaining remote images; `dryRun` reports without writing.
 - **Trash** — deleting a clip moves it to the trash, where it can be restored at any time; only “delete permanently” or “empty trash” removes files. Trashed clips are excluded from search, collection counts and backup exports.
-- **Bulk actions** — switch the list into “Bulk” mode to select multiple clips (or select all) and change status, add tags, add to or remove from a collection, export the selected clips, or move them to the trash at once; the agent can do the same with `reading_bulk`.
+- **Bulk actions** — switch the list into “Bulk” mode to select multiple clips (or select all) and change status, add or remove tags, add to or remove from a collection, export the selected clips, or move them to the trash at once; the agent can do the same with `reading_bulk`.
 - **RSS/Atom import** — click “RSS” and paste a feed URL to import its latest entries as placeholders with title, summary, author, date and source; fetch the full article from the detail view later. Duplicate URLs are skipped.
 - **RSS subscription management** — imported subscriptions are saved in `feeds.json`; the left panel shows feed chips, with one-click refresh for one feed or all feeds, unsubscribe without deleting already imported clips, OPML import/export, and optional periodic refresh via `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`. The agent can use `reading_feeds`.
 - **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. The agent can manage tags with `reading_tags`.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.45.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.46.0`.
 
 From GitHub:
 
@@ -269,7 +269,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.45.0 is deliberately small:
+0.46.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -310,6 +310,7 @@ Layout:
 - [x] EPUB export (all clips, with table of contents and source links).
 - [x] Periodic RSS refresh (`DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`).
 - [x] Bulk export selected clips (“Export” in the bulk bar, producing a re-importable JSON bundle).
+- [x] Bulk tag removal (“Remove tags” in the bulk bar removes tags from many clips at once).
 - [x] Global highlight library (“Highlights” in the top bar lists annotations across clips, with color filters and click-to-locate).
 - [x] Reading stats panel (“Stats” shows status/word/annotation/collection/trash counts, top tags and source sites; click to filter).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
