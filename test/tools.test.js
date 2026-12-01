@@ -36,6 +36,18 @@ function collectTools() {
       async enrich(id) {
         return { id, summary: '摘要', aiTags: ['AI标签'], provider: 'fake', model: 'fake-1' }
       },
+      async repairClip(id, options) {
+        return {
+          ok: true,
+          id,
+          assets: 2,
+          missing: 1,
+          repaired: 1,
+          remoteImages: 0,
+          dryRun: options.dryRun === true,
+          warnings: [],
+        }
+      },
     },
   })
   return tools
@@ -213,6 +225,17 @@ test('reading_export and reading_import expose file-first backup tools', async (
   const imported = await importTool.execute({ path: 'imports/bundle.json' }, {})
   assert.equal(imported.imported, 1)
   await assert.rejects(() => importTool.execute({}, {}), /requires `path`/)
+})
+
+test('reading_repair forwards the clip id and dryRun', async () => {
+  const tools = collectTools()
+  const tool = tools.get('reading_repair')
+  assert.ok(tool)
+  const result = await tool.execute({ id: 'clip', dryRun: true }, { signal: new AbortController().signal })
+  assert.equal(result.ok, true)
+  assert.equal(result.dryRun, true)
+  assert.equal(result.repaired, 1)
+  await assert.rejects(() => tool.execute({}, {}), /requires `id`/)
 })
 
 test('reading_highlight exposes a single action-based tool with a stable output shape', async () => {

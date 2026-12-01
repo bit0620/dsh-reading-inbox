@@ -177,6 +177,25 @@ test('progress API forwards the reading position and rejects GET', async () => {
   assert.equal(rejected.status, 405)
 })
 
+test('repair API forwards dryRun and returns the report', async () => {
+  let received
+  const inbox = {
+    async repairClip(id, options) {
+      received = { id, options }
+      return { ok: true, id, assets: 2, missing: 1, repaired: 1, remoteImages: 0, dryRun: options.dryRun, warnings: [] }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const res = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/items/clip-1/repair',
+    'POST',
+    { dryRun: true },
+  ))
+  assert.equal(res.status, 200)
+  assert.deepEqual(received, { id: 'clip-1', options: { dryRun: true } })
+  assert.equal(JSON.parse(res.body).repaired, 1)
+})
+
 test('asset route serves sandboxed images and rejects writes', async () => {
   const image = Buffer.from([0x89, 0x50, 0x4e, 0x47])
   const inbox = {

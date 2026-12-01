@@ -34,12 +34,16 @@ const metaProperties = {
   progress: progressSchema,
   bookmark: { type: 'boolean' },
   collectionIds: { type: 'array', items: { type: 'string' } },
+  originalBytes: { type: 'integer' },
+  originalSha256: { type: 'string' },
+  originalVersions: { type: 'integer' },
 }
 
 const metaRequired = [
   'id', 'title', 'url', 'site', 'author', 'published', 'clippedAt',
   'tags', 'status', 'excerpt', 'wordCount', 'charCount', 'lang', 'images', 'truncated',
   'annotationCount', 'summary', 'aiTags', 'progress', 'bookmark', 'collectionIds',
+  'originalBytes', 'originalSha256', 'originalVersions',
 ]
 
 const collectionSchema = {
@@ -733,6 +737,66 @@ export function registerTools(ctx, { inbox }) {
     async execute(args, exec) {
       if (typeof args?.id !== 'string' || args.id.trim() === '') throw new Error('reading_enrich requires `id`')
       return inbox.enrich(args.id, { signal: exec.signal })
+    },
+  })
+
+  ctx.tools.register({
+    name: 'reading_repair',
+    description:
+      'Check and repair a clip\'s offline assets. Re-downloads missing local images from their recorded source URLs ' +
+      'and localizes any remaining remote images in the article. Use dryRun to report what is missing without writing. ' +
+      'Use this when an offline article shows broken images or after copying a data directory to another machine.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        id: { type: 'string', description: 'Clip id.' },
+        dryRun: { type: 'boolean', description: 'Report missing assets without downloading or writing.' },
+      },
+      required: ['id'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          id: { type: 'string' },
+          assets: { type: 'integer' },
+          missing: { type: 'integer' },
+          repaired: { type: 'integer' },
+          remoteImages: { type: 'integer' },
+          dryRun: { type: 'boolean' },
+          warnings: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                url: { type: 'string' },
+                message: { type: 'string' },
+              },
+              required: ['url', 'message'],
+            },
+          },
+        },
+        required: ['ok', 'id', 'assets', 'missing', 'repaired', 'remoteImages', 'dryRun', 'warnings'],
+      },
+      render: (_args, value) => {
+        const lines = [
+          `归档检查：${value.id}`,
+          `本地图片 ${value.assets} 张，缺失 ${value.missing} 张，修复 ${value.repaired} 张，远程图片 ${value.remoteImages} 张`,
+        ]
+        if (value.dryRun) lines.push('（dryRun：未写入）')
+        if (value.warnings.length > 0) lines.push(`警告 ${value.warnings.length} 条：${value.warnings[0].message}`)
+        return text(lines.join('\n'))
+      },
+    },
+    timeoutMs: 120_000,
+    isConcurrencySafe: () => false,
+    async execute(args, exec) {
+      if (typeof args?.id !== 'string' || args.id.trim() === '') throw new Error('reading_repair requires `id`')
+      return inbox.repairClip(args.id, { dryRun: args.dryRun === true, signal: exec.signal })
     },
   })
 

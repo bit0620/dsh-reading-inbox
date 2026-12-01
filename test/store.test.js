@@ -306,6 +306,23 @@ test('clip with local assets stores images and provenance', async (t) => {
   const asset = await inbox.readAsset(clip.id, file)
   assert.deepEqual(asset.buffer, image)
   assert.equal(asset.contentType, 'image/png')
+  assert.ok(meta.original.bytes > 0)
+  assert.match(meta.original.sha256, /^[a-f0-9]{64}$/)
+  assert.equal(meta.provenance.httpStatus, 200)
+
+  const firstOriginal = await readFile(join(dir, 'clips', clip.id, 'original.html'), 'utf8')
+  await inbox.clip(`http://127.0.0.1:${port}/article`, { force: true, assets: 'local' })
+  const refreshedMeta = JSON.parse(await readFile(join(dir, 'clips', clip.id, 'meta.json'), 'utf8'))
+  assert.equal(refreshedMeta.originalVersions.length, 1)
+  const version = await readFile(join(dir, 'clips', clip.id, refreshedMeta.originalVersions[0].path), 'utf8')
+  assert.equal(version, firstOriginal)
+  assert.equal(refreshedMeta.provenance.originalBytes, Buffer.byteLength(firstOriginal, 'utf8'))
+
+  await rm(join(dir, 'clips', clip.id, 'assets', file))
+  const repaired = await inbox.repairClip(clip.id)
+  assert.equal(repaired.repaired, 1)
+  assert.equal(repaired.missing, 1)
+  assert.deepEqual(await readFile(join(dir, 'clips', clip.id, 'assets', file)), image)
 })
 
 test('enrich stores summary and replaces its own auto tags', async (t) => {

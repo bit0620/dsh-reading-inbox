@@ -130,6 +130,15 @@ dsh --profile inbox-web --no-open --port 4191
 4. 再导入同一个文件，应全部跳过（重复 URL/ID）。
 5. 让 Agent 导入数据目录之外的文件，应被拒绝并提示必须放在 `exports/` 或 `imports/`。
 
+### 3.11 归档版本与图片修复
+
+1. 剪藏一篇文章后记录 `clips/<id>/original.html` 的大小和 sha256（`meta.original` 中也有）。
+2. 对同一 URL 用 `reading_clip` 的 `force: true` 重新抓取。
+3. 期望：`clips/<id>/originals/` 出现旧快照，`meta.originalVersions` 记录其路径、字节数和 sha256；新的 `original.html` 仍是最新抓取结果。
+4. 对同一篇用 `reading_repair`（`dryRun: true`）检查，应报告缺失图片数量但不写入。
+5. 删除 `clips/<id>/assets/` 下任意一张本地图片，再调用 `reading_repair`；期望 `repaired` 加 1，图片文件重新出现，详情页图片恢复显示。
+6. 打开 `meta.json`，`provenance` 应包含 `originalBytes`、`httpStatus`、`contentType`、`charset`、`finalUrl`、`extractor`；`meta.original` 应包含最新原文的 `bytes` 和 `sha256`。
+
 ## 4. Agent 工具
 
 在对话里说：
@@ -163,6 +172,14 @@ dsh --profile inbox-web --no-open --port 4191
 ```
 
 期望：模型调用 `reading_collections`（`create` 或 `add`），再调用 `reading_list` / `reading_search` 并传 `collection`，返回该合集内的文章。
+
+再问：
+
+```text
+检查刚才那篇的离线图片，缺了就重新下载
+```
+
+期望：模型调用 `reading_repair`，返回本地图片数、缺失数、修复数和警告。
 
 再问：
 

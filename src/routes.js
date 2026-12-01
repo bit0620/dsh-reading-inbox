@@ -310,6 +310,13 @@ async function handleApi(req, res, url, inbox) {
       return writeJson(res, 200, { ok: true, item })
     }
 
+    if (segments.length === 3 && segments[2] === 'repair') {
+      if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+      const body = await readJsonBody(req)
+      const result = await inbox.repairClip(id, { dryRun: body.dryRun === true })
+      return writeJson(res, 200, result)
+    }
+
     if (segments.length === 3 && segments[2] === 'annotations') {
       if (method === 'GET') {
         const annotations = await inbox.listAnnotations(id)

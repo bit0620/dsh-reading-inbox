@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import MiniSearch from 'minisearch'
 import {
@@ -45,6 +45,23 @@ function nowIso() {
 
 function digest(value, length = 12) {
   return createHash('sha256').update(String(value)).digest('hex').slice(0, length)
+}
+
+function originalInfo(html, path, fetchedAt, extra = {}) {
+  const text = String(html ?? '')
+  return {
+    path,
+    bytes: Buffer.byteLength(text, 'utf8'),
+    sha256: createHash('sha256').update(text).digest('hex'),
+    fetchedAt,
+    contentType: String(extra.contentType ?? 'text/html').slice(0, 200),
+    charset: String(extra.charset ?? '').slice(0, 40),
+    status: Number.isInteger(extra.status) ? extra.status : 0,
+  }
+}
+
+function versionStamp(value) {
+  return new Date(value).toISOString().replace(/[:.]/g, '-')
 }
 
 function safeClipId(value) {
@@ -233,6 +250,9 @@ function publicMeta(meta) {
     progress: publicProgress(meta.progress),
     bookmark: meta.bookmark === true,
     collectionIds: normalizeCollectionIds(meta.collectionIds),
+    originalBytes: Number.isInteger(meta.original?.bytes) ? meta.original.bytes : 0,
+    originalSha256: typeof meta.original?.sha256 === 'string' ? meta.original.sha256 : '',
+    originalVersions: Array.isArray(meta.originalVersions) ? meta.originalVersions.length : 0,
   }
 }
 
@@ -256,6 +276,16 @@ async function writeJsonAtomic(path, value) {
   const temporary = `${path}.tmp`
   await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
   await rename(temporary, path)
+}
+
+async function pathExists(path) {
+  try {
+    await stat(path)
+    return true
+  } catch (error) {
+    if (error?.code === 'ENOENT') return false
+    throw error
+  }
 }
 
 export class ReadingInbox {
@@ -937,6 +967,7 @@ export class ReadingInbox {
       const site = url === ''
         ? '手动保存'
         : (() => { try { return new URL(url).hostname } catch { return '手动保存' } })()
+      const originalHtml = rawHtml || renderMarkdown(markdown)
       const meta = {
         id,
         url,
@@ -961,6 +992,9 @@ export class ReadingInbox {
           source: input.bookmark === true ? 'bookmark' : 'manual',
           requestedUrl: url,
           fetchedAt: nowIso(),
+          originalBytes: Buffer.byteLength(originalHtml, 'utf8'),
+          httpStatus: 0,
+          contentType: 'text/html',
           extractor: input.bookmark === true ? 'bookmark' : 'manual',
         },
         contentHash: digest(markdown, 16),
@@ -970,11 +1004,15 @@ export class ReadingInbox {
         metaPath: `clips/${id}/meta.json`,
       }
       if (input.bookmark === true) meta.bookmark = true
+      meta.original = originalInfo(originalHtml, meta.htmlPath, meta.clippedAt, {
+        contentType: 'text/html',
+        charset: 'utf-8',
+      })
 
       const clipDir = join(this.clipsDir, id)
       await mkdir(clipDir, { recursive: true })
       await writeFile(join(this.dir, meta.articlePath), `${markdown}\n`, 'utf8')
-      await writeFile(join(this.dir, meta.htmlPath), rawHtml || renderMarkdown(markdown), 'utf8')
+      await writeFile(join(this.dir, meta.htmlPath), originalHtml, 'utf8')
       await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
 
       this._clips.push(meta)
@@ -1104,9 +1142,11 @@ export class ReadingInbox {
           requestedUrl: url,
           finalUrl: fetched.finalUrl,
           status: fetched.status,
+          httpStatus: fetched.status,
           contentType: fetched.contentType,
           charset: fetched.charset,
           bytes: fetched.bytes,
+          originalBytes: fetched.bytes,
           fetchedAt: now,
           extractor: 'readability+turndown',
           warnings: assetWarnings,
@@ -1116,6 +1156,11 @@ export class ReadingInbox {
         htmlPath: `clips/${id}/original.html`,
         metaPath: `clips/${id}/meta.json`,
       }
+      meta.original = originalInfo(fetched.html, meta.htmlPath, now, {
+        contentType: fetched.contentType,
+        charset: fetched.charset,
+        status: fetched.status,
+      })
 
       const clipDir = join(this.clipsDir, id)
       await mkdir(clipDir, { recursive: true })
@@ -1138,6 +1183,36 @@ export class ReadingInbox {
     })
   }
 
+  async archivePreviousOriginal(meta, now) {
+    const currentPath = join(this.dir, meta.htmlPath)
+    let previous
+    try {
+      previous = await readFile(currentPath)
+    } catch (error) {
+      if (error?.code === 'ENOENT') return
+      throw error
+    }
+    const originalsDir = join(this.clipsDir, meta.id, 'originals')
+    await mkdir(originalsDir, { recursive: true })
+    let file = `original-${versionStamp(now)}.html`
+    let counter = 2
+    while (await pathExists(join(originalsDir, file))) {
+      file = `original-${versionStamp(now)}-${counter}.html`
+      counter += 1
+    }
+    await writeFile(join(originalsDir, file), previous)
+    const record = {
+      ...originalInfo(previous, `originals/${file}`, meta.original?.fetchedAt ?? now, {
+        contentType: meta.original?.contentType ?? 'text/html',
+        charset: meta.original?.charset ?? '',
+        status: meta.original?.status ?? 0,
+      }),
+      reason: 'refresh',
+    }
+    const versions = Array.isArray(meta.originalVersions) ? meta.originalVersions : []
+    meta.originalVersions = [...versions, record].slice(-50)
+  }
+
   async refreshClip(meta, parsed, fetched, options = {}) {
     const requestedUrl = meta.url
     const canonicalUrl = parsed.canonicalUrl || fetched.finalUrl
@@ -1153,6 +1228,7 @@ export class ReadingInbox {
       assetWarnings = localized.warnings
     }
     const now = nowIso()
+    await this.archivePreviousOriginal(meta, now)
     meta.url = fetched.finalUrl
     meta.canonicalUrl = canonicalUrl
     meta.title = parsed.title
@@ -1174,13 +1250,20 @@ export class ReadingInbox {
       requestedUrl,
       finalUrl: fetched.finalUrl,
       status: fetched.status,
+      httpStatus: fetched.status,
       contentType: fetched.contentType,
       charset: fetched.charset,
       bytes: fetched.bytes,
+      originalBytes: fetched.bytes,
       fetchedAt: now,
       extractor: 'readability+turndown',
       warnings: assetWarnings,
     }
+    meta.original = originalInfo(fetched.html, meta.htmlPath, now, {
+      contentType: fetched.contentType,
+      charset: fetched.charset,
+      status: fetched.status,
+    })
     meta.contentHash = digest(markdown, 16)
     if (Array.isArray(options.tags) && options.tags.length > 0) {
       meta.tags = normalizeTags(options.tags)
@@ -1206,6 +1289,80 @@ export class ReadingInbox {
       duplicate: false,
       preview: markdown.slice(0, 1_500),
     }
+  }
+
+  async repairClip(id, options = {}) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const meta = this._byId.get(String(id))
+      if (meta === undefined) throw new Error(`找不到文章：${id}`)
+      const body = await this.readBody(meta.id)
+      const existing = Array.isArray(meta.assets) ? meta.assets.filter(asset => asset !== null && typeof asset === 'object') : []
+      const assetsDir = join(this.clipsDir, meta.id, 'assets')
+      const warnings = []
+      const missing = []
+      let repaired = 0
+
+      for (const asset of existing) {
+        const file = String(asset.path ?? '').split('/').pop()
+        if (!ASSET_FILE_RE.test(file)) {
+          warnings.push({ url: String(asset.url ?? ''), message: `资源路径无效：${asset.path}` })
+          continue
+        }
+        if (await pathExists(join(assetsDir, file))) continue
+        missing.push(file)
+        if (options.dryRun === true) continue
+        if (typeof asset.url !== 'string' || asset.url === '') {
+          warnings.push({ url: '', message: `缺少原始图片地址：${file}` })
+          continue
+        }
+        try {
+          const fetched = await fetchBinary(asset.url, this.config, { signal: options.signal })
+          const sha256 = createHash('sha256').update(fetched.buffer).digest('hex')
+          if (typeof asset.sha256 === 'string' && asset.sha256 !== '' && asset.sha256 !== sha256) {
+            warnings.push({ url: asset.url, message: `图片内容与记录不一致：${file}` })
+          }
+          await mkdir(assetsDir, { recursive: true })
+          await writeFile(join(assetsDir, file), fetched.buffer)
+          repaired += 1
+        } catch (error) {
+          warnings.push({ url: asset.url, message: error instanceof Error ? error.message : String(error) })
+        }
+      }
+
+      let markdown = body
+      const remoteImages = (body.match(/!\[[^\]]*\]\(https?:\/\/[^)\s]+/g) ?? []).length
+      if (options.dryRun !== true && remoteImages > 0) {
+        const localized = await this.localizeAssets(meta.id, markdown, { signal: options.signal })
+        if (localized.markdown !== markdown) {
+          markdown = localized.markdown
+          await writeFile(join(this.dir, meta.articlePath), `${markdown.trim()}\n`, 'utf8')
+        }
+        const byPath = new Map(existing.map(asset => [asset.path, asset]))
+        for (const asset of localized.assets) {
+          if (!byPath.has(asset.path)) repaired += 1
+          byPath.set(asset.path, asset)
+        }
+        meta.assets = [...byPath.values()]
+        meta.images = (markdown.match(/!\[[^\]]*\]\([^)]*\)/g) ?? []).length
+        warnings.push(...localized.warnings)
+      }
+
+      if (options.dryRun !== true) {
+        await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+        await this.persist()
+      }
+      return {
+        ok: true,
+        id: meta.id,
+        assets: Array.isArray(meta.assets) ? meta.assets.length : 0,
+        missing: missing.length,
+        repaired,
+        remoteImages,
+        warnings,
+        dryRun: options.dryRun === true,
+      }
+    })
   }
 
   uniqueId(title, url) {
@@ -1589,6 +1746,15 @@ export class ReadingInbox {
                 this._collections.some(collection => collection.id === collectionId) ? collectionId : null
               ))
               .filter(value => value !== null),
+            provenance: {
+              source: metaIn.manual === true ? 'manual' : 'import',
+              requestedUrl: url,
+              fetchedAt: typeof metaIn.clippedAt === 'string' ? metaIn.clippedAt : nowIso(),
+              originalBytes: 0,
+              httpStatus: 0,
+              contentType: 'text/html',
+              extractor: 'import',
+            },
             articlePath: `clips/${id}/article.md`,
             htmlPath: `clips/${id}/original.html`,
             metaPath: `clips/${id}/meta.json`,
@@ -1610,6 +1776,11 @@ export class ReadingInbox {
           const originalHtml = typeof raw.originalHtml === 'string' && raw.originalHtml !== ''
             ? raw.originalHtml
             : renderMarkdown(article)
+          meta.original = originalInfo(originalHtml, meta.htmlPath, meta.clippedAt, {
+            contentType: 'text/html',
+            charset: 'utf-8',
+          })
+          meta.provenance.originalBytes = meta.original.bytes
           const clipDir = join(this.clipsDir, id)
           await mkdir(clipDir, { recursive: true })
           await writeFile(join(this.dir, meta.articlePath), `${article}\n`, 'utf8')
