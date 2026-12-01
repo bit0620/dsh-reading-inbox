@@ -1187,7 +1187,35 @@ function renderDetail() {
   }
 
   applyHighlights(els.detail.querySelector('.article'), annotations)
+  renderArticleToc()
   applyReaderSettings()
+}
+
+function renderArticleToc() {
+  const article = els.detail.querySelector('.article')
+  if (article === null) return
+  const headings = Array.from(article.querySelectorAll('h1, h2, h3'))
+  if (headings.length < 2) return
+  const nav = document.createElement('nav')
+  nav.className = 'article-toc'
+  nav.setAttribute('aria-label', '文章目录')
+  const title = document.createElement('div')
+  title.className = 'article-toc-title'
+  title.textContent = '目录'
+  const list = document.createElement('div')
+  list.className = 'article-toc-list'
+  headings.forEach((heading, index) => {
+    const id = `article-section-${index}`
+    heading.id = id
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = `toc-link toc-level-${heading.tagName.slice(1)}`
+    button.dataset.tocTarget = id
+    button.textContent = (heading.textContent ?? '').trim().slice(0, 80)
+    list.append(button)
+  })
+  nav.append(title, list)
+  article.before(nav)
 }
 
 function applyReaderSettings() {
@@ -1864,6 +1892,12 @@ els.list.addEventListener('keydown', event => {
 })
 
 els.detail.addEventListener('click', async event => {
+  const toc = event.target.closest('[data-toc-target]')
+  if (toc !== null) {
+    const target = els.detail.querySelector(`#${CSS.escape(toc.dataset.tocTarget)}`)
+    target?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    return
+  }
   const removeFromCollection = event.target.closest('[data-remove-from-collection]')
   if (removeFromCollection !== null) {
     const item = state.selected

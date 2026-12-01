@@ -45,7 +45,8 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
 - **Browser bookmarklet** — the “Bookmark” panel provides a drag-to-bookmarks-bar button that opens the inbox and clips the current page automatically, without a browser extension.
 - **Reader settings** — adjust font size (A−/A/A+) and line height in the detail view; preferences persist in localStorage.
-- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, trash, RSS import, bookmarklet, reader settings, reading view, copy link, export Markdown.
+- **Article outline** — long articles get an automatic H1–H3 table of contents; click an entry to jump to that section.
+- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, trash, RSS import, bookmarklet, reader settings, article outline, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title, tags and annotations are boosted, annotation quotes and notes are searchable, and matched terms are highlighted in results. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `collection:reading-list`, `site:example.com`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note`; results include a matched snippet; save frequent queries as views. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
@@ -66,7 +67,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.26.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.27.0`.
 
 From GitHub:
 
@@ -103,6 +104,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 13. “RSS” in the top bar accepts an RSS/Atom feed URL, imports its latest entries and saves the subscription; the left panel shows feed chips, each can be refreshed individually, “Refresh feeds” refreshes all, × unsubscribes while keeping imported clips, “Import” also accepts `.opml`, and “OPML” exports the subscription list.
 14. “Bookmark” opens the bookmarklet tool; drag its button to your bookmarks bar and click it on any page to open the inbox and clip the current URL.
 15. Use the reader settings in the detail view to change font size and line height; the choice is stored in the browser.
+16. Articles with multiple headings get an automatic “Contents” outline; click an entry to jump to that section.
 
 ### Ask the agent
 
@@ -168,7 +170,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.26 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.27 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
@@ -252,7 +254,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.26.0 is deliberately small:
+0.27.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -276,6 +278,7 @@ Layout:
 - [x] OPML subscription import/export (migrate RSS subscription lists).
 - [x] Browser bookmarklet (one-click clipping from the bookmarks bar).
 - [x] Reader settings (font size/line height, persisted in localStorage).
+- [x] Article outline (automatic H1–H3 table of contents with jump links).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
 
