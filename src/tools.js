@@ -60,6 +60,23 @@ const collectionSchema = {
   required: ['id', 'name', 'description', 'count', 'createdAt', 'updatedAt'],
 }
 
+const trashItemSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    id: { type: 'string' },
+    title: { type: 'string' },
+    url: { type: 'string' },
+    site: { type: 'string' },
+    tags: { type: 'array', items: { type: 'string' } },
+    status: { type: 'string' },
+    wordCount: { type: 'integer' },
+    excerpt: { type: 'string' },
+    deletedAt: { type: 'string' },
+  },
+  required: ['id', 'title', 'url', 'site', 'tags', 'status', 'wordCount', 'excerpt', 'deletedAt'],
+}
+
 const annotationProperties = {
   annotationId: { type: 'string' },
   quote: { type: 'string' },
@@ -698,6 +715,92 @@ export function registerTools(ctx, { inbox }) {
       if (args.status !== undefined) patch.status = args.status
       if (args.tags !== undefined) patch.tags = args.tags
       return inbox.update(args.id, patch)
+    },
+  })
+
+  ctx.tools.register({
+    name: 'reading_trash',
+    description:
+      'Manage the trash. action list shows trashed clips; delete moves a clip to the trash (reversible); ' +
+      'restore puts a trashed clip back in the inbox; purge permanently deletes one trashed clip; ' +
+      'empty permanently deletes everything in the trash. Use this when the user asks to delete, restore, or empty deleted articles.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['list', 'delete', 'restore', 'purge', 'empty'] },
+        id: { type: 'string', description: 'Clip id; required for delete, restore and purge.' },
+      },
+      required: ['action'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          count: { type: 'integer' },
+          items: { type: 'array', items: trashItemSchema },
+          id: { type: 'string' },
+          title: { type: 'string' },
+          deletedAt: { type: 'string' },
+          urlConflict: { type: 'boolean' },
+        },
+        required: ['ok', 'count'],
+      },
+      render: (args, value) => {
+        if (Array.isArray(value.items)) {
+          const lines = [`回收站：${value.items.length} 篇`, '']
+          for (const item of value.items) {
+            lines.push(`- [${item.id}] ${item.title}（删除于 ${item.deletedAt.slice(0, 10)}）`)
+          }
+          if (value.items.length === 0) lines.push('（回收站是空的）')
+          return text(lines.join('\n'))
+        }
+        if (args?.action === 'restore') {
+          const suffix = value.urlConflict === true ? '；同 URL 已有其他条目，未覆盖' : ''
+          return text(`已恢复《${value.title}》（${value.id}）${suffix}`)
+        }
+        if (args?.action === 'delete') return text(`已移入回收站：《${value.title}》（${value.id}）`)
+        if (args?.action === 'purge') return text(`已彻底删除：${value.id}；回收站剩余 ${value.count} 篇`)
+        if (args?.action === 'empty') return text(`已清空回收站，共删除 ${value.count} 篇`)
+        return text(`操作完成；回收站剩余 ${value.count} 篇`)
+      },
+    },
+    timeoutMs: 15_000,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      const action = args?.action
+      if (action === 'list') {
+        const items = await inbox.listTrash()
+        return { ok: true, items, count: items.length }
+      }
+      if (action === 'delete') {
+        if (typeof args.id !== 'string' || args.id.trim() === '') throw new Error('reading_trash delete requires `id`')
+        const result = await inbox.trashClip(args.id)
+        return { ok: true, ...result, count: (await inbox.listTrash()).length }
+      }
+      if (action === 'restore') {
+        if (typeof args.id !== 'string' || args.id.trim() === '') throw new Error('reading_trash restore requires `id`')
+        const result = await inbox.restoreClip(args.id)
+        return {
+          ok: true,
+          id: result.item.id,
+          title: result.item.title,
+          urlConflict: result.urlConflict,
+          count: (await inbox.listTrash()).length,
+        }
+      }
+      if (action === 'purge') {
+        if (typeof args.id !== 'string' || args.id.trim() === '') throw new Error('reading_trash purge requires `id`')
+        const result = await inbox.purgeTrashItem(args.id)
+        return { ok: true, id: args.id, count: result.count }
+      }
+      if (action === 'empty') {
+        const result = await inbox.emptyTrash()
+        return { ok: true, count: result.count }
+      }
+      throw new Error(`未知 action：${action}`)
     },
   })
 

@@ -131,6 +131,29 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, ...(await inbox.stats()) })
   }
 
+  if (segments[0] === 'trash') {
+    if (segments.length === 1) {
+      if (method === 'GET') {
+        const items = await inbox.listTrash()
+        return writeJson(res, 200, { ok: true, items, total: items.length })
+      }
+      if (method === 'DELETE') {
+        const result = await inbox.emptyTrash()
+        return writeJson(res, 200, { ok: true, ...result })
+      }
+      return writeError(res, 405, 'method not allowed')
+    }
+    if (segments.length === 2 && method === 'DELETE') {
+      const result = await inbox.purgeTrashItem(decodeSegment(segments[1]))
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+    if (segments.length === 3 && segments[2] === 'restore' && method === 'POST') {
+      const result = await inbox.restoreClip(decodeSegment(segments[1]))
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+    return writeError(res, 405, 'method not allowed')
+  }
+
   if (segments[0] === 'export' && segments.length === 1) {
     if (method !== 'GET') return writeError(res, 405, 'method not allowed')
     const format = url.searchParams.get('format') || 'json'
@@ -293,6 +316,10 @@ async function handleApi(req, res, url, inbox) {
         if (body.status !== undefined) patch.status = body.status
         if (body.tags !== undefined) patch.tags = body.tags
         return writeJson(res, 200, { ok: true, item: await inbox.update(id, patch) })
+      }
+      if (method === 'DELETE') {
+        const result = await inbox.trashClip(id)
+        return writeJson(res, 200, { ok: true, ...result })
       }
       return writeError(res, 405, 'method not allowed')
     }

@@ -1018,3 +1018,33 @@ mark.hl.pulse {
   height: auto;
   accent-color: var(--accent);
 }
+
+.trash-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.trash-bar[hidden] { display: none; }
+
+.trash-title {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.trash-item { cursor: default; }
+
+.trash-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.button.active {
+  border-color: var(--accent);
+  background: var(--panel-2);
+}

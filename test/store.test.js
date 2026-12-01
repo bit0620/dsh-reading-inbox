@@ -614,6 +614,79 @@ test('collections group clips, filter search and survive export/import', async (
   assert.equal((await reopened.get(first.id)).collectionIds.length, 0)
 })
 
+test('trash keeps clips recoverable and excludes them from search', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(fixture)
+  })
+  const port = await listen(server)
+
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  })
+  const inbox = new ReadingInbox(config)
+  const url = `http://127.0.0.1:${port}/article`
+  const clip = await inbox.clip(url, { tags: ['回收'] })
+  const collection = await inbox.createCollection('待读')
+  await inbox.addItemToCollection(collection.id, clip.id)
+  const annotation = await inbox.addAnnotation(clip.id, { quote: '第一段正文', note: '重点' })
+  assert.equal(annotation.status, 'active')
+
+  const trashed = await inbox.trashClip(clip.id)
+  assert.equal(trashed.id, clip.id)
+  assert.equal((await inbox.list({})).total, 0)
+  assert.equal((await inbox.list({ q: '收件箱' })).total, 0)
+  await assert.rejects(() => inbox.get(clip.id), /找不到文章/)
+  assert.equal((await inbox.stats()).trash, 1)
+  const trash = await inbox.listTrash()
+  assert.equal(trash.length, 1)
+  assert.equal(trash[0].title, clip.title)
+  assert.equal(trash[0].status, 'unread')
+  const trashIndex = await readFile(join(dir, 'trash.json'), 'utf8')
+  assert.match(trashIndex, new RegExp(clip.id))
+
+  // The trashed id stays reserved, so clipping the same URL creates a new clip.
+  const again = await inbox.clip(url)
+  assert.equal(again.duplicate, false)
+  assert.notEqual(again.id, clip.id)
+
+  // Restoring keeps annotations and collection membership; the URL now points
+  // at the newer clip, so the restore reports the conflict instead of stealing it.
+  const restored = await inbox.restoreClip(clip.id)
+  assert.equal(restored.urlConflict, true)
+  const item = await inbox.get(clip.id)
+  assert.equal(item.title, clip.title)
+  assert.equal(item.annotations.length, 1)
+  assert.deepEqual(item.collections.map(collection => collection.name), ['待读'])
+  assert.equal((await inbox.list({})).total, 2)
+  assert.equal((await inbox.list({ collection: '待读' })).total, 1)
+
+  await inbox.trashClip(again.id)
+  assert.equal((await inbox.purgeTrashItem(again.id)).count, 0)
+  assert.equal((await inbox.listTrash()).length, 0)
+  const duplicate = await inbox.saveText({ url, text: '同一个链接' })
+  assert.equal(duplicate.duplicate, true)
+  assert.equal(duplicate.id, clip.id)
+
+  await inbox.trashClip(clip.id)
+  assert.equal((await inbox.emptyTrash()).count, 1)
+  assert.equal((await inbox.listTrash()).length, 0)
+  assert.equal((await inbox.stats()).trash, 0)
+  assert.equal((await inbox.list({})).total, 0)
+
+  const reopened = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  await reopened.ready()
+  assert.equal((await reopened.listTrash()).length, 0)
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

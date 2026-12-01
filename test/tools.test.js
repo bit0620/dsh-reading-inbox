@@ -48,6 +48,31 @@ function collectTools() {
           warnings: [],
         }
       },
+      async listTrash() {
+        return [{
+          id: 'clip-1',
+          title: '文章',
+          url: 'https://example.com',
+          site: 'example.com',
+          tags: ['标签'],
+          status: 'unread',
+          wordCount: 10,
+          excerpt: '摘要',
+          deletedAt: '2026-12-01T00:00:00.000Z',
+        }]
+      },
+      async trashClip(id) {
+        return { id, title: '文章', deletedAt: '2026-12-01T00:00:00.000Z' }
+      },
+      async restoreClip(id) {
+        return { item: { id, title: '文章' }, urlConflict: false }
+      },
+      async purgeTrashItem() {
+        return { count: 0 }
+      },
+      async emptyTrash() {
+        return { count: 1 }
+      },
       async read(id) {
         return { id, content: '正文', offset: 0, totalChars: 2, nextOffset: 2, hasMore: false, annotations: [annotation] }
       },
@@ -275,4 +300,31 @@ test('reading_highlight exposes a single action-based tool with a stable output 
   const deleted = await tool.execute({ id: 'clip', action: 'delete', annotationId: 'hl-test' }, {})
   assert.equal(deleted.count, 0)
   assert.equal(deleted.ok, true)
+})
+test('reading_trash covers list, delete, restore, purge and empty', async () => {
+  const tool = collectTools().get('reading_trash')
+  assert.ok(tool)
+
+  const listed = await tool.execute({ action: 'list' }, {})
+  assert.equal(listed.count, 1)
+  assert.equal(listed.items[0].id, 'clip-1')
+  assert.match(tool.output.render({ action: 'list' }, listed)[0].text, /回收站：1 篇/)
+
+  const deleted = await tool.execute({ action: 'delete', id: 'clip-1' }, {})
+  assert.equal(deleted.title, '文章')
+  assert.match(tool.output.render({ action: 'delete' }, deleted)[0].text, /移入回收站/)
+
+  const restored = await tool.execute({ action: 'restore', id: 'clip-1' }, {})
+  assert.equal(restored.id, 'clip-1')
+  assert.match(tool.output.render({ action: 'restore' }, restored)[0].text, /已恢复/)
+
+  const purged = await tool.execute({ action: 'purge', id: 'clip-1' }, {})
+  assert.equal(purged.count, 0)
+  assert.match(tool.output.render({ action: 'purge' }, purged)[0].text, /彻底删除/)
+
+  const emptied = await tool.execute({ action: 'empty' }, {})
+  assert.equal(emptied.count, 1)
+  assert.match(tool.output.render({ action: 'empty' }, emptied)[0].text, /清空回收站/)
+
+  await assert.rejects(() => tool.execute({ action: 'delete' }, {}), /requires `id`/)
 })

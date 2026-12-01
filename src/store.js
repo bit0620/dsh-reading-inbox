@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import MiniSearch from 'minisearch'
 import {
@@ -256,6 +256,20 @@ function publicMeta(meta) {
   }
 }
 
+function publicTrashItem(item) {
+  return {
+    id: item.id,
+    title: item.title,
+    url: item.url,
+    site: item.site,
+    tags: normalizeTags(item.tags),
+    status: STATUSES.has(item.status) ? item.status : 'unread',
+    wordCount: Number.isInteger(item.wordCount) ? item.wordCount : 0,
+    excerpt: String(item.excerpt ?? '').slice(0, 240),
+    deletedAt: item.deletedAt,
+  }
+}
+
 function exportMeta(meta) {
   const exported = publicMeta(meta)
   exported.tagSources = publicTagSources(meta)
@@ -301,12 +315,16 @@ export class ReadingInbox {
     this.indexPath = join(this.dir, 'index.json')
     this.viewsPath = join(this.dir, 'views.json')
     this.collectionsPath = join(this.dir, 'collections.json')
+    this.trashDir = join(this.dir, 'trash')
+    this.trashPath = join(this.dir, 'trash.json')
     this.warnings = []
     this._ready = null
     this._clips = []
     this._byId = new Map()
     this._byUrl = new Map()
     this._collections = []
+    this._trash = []
+    this._trashIds = new Set()
     this._search = null
     this._writeChain = Promise.resolve()
     this._mutationChain = Promise.resolve()
@@ -325,6 +343,7 @@ export class ReadingInbox {
 
   async init() {
     await mkdir(this.clipsDir, { recursive: true })
+    await mkdir(this.trashDir, { recursive: true })
     try {
       const raw = await readFile(this.indexPath, 'utf8')
       const parsed = JSON.parse(raw)
@@ -362,6 +381,8 @@ export class ReadingInbox {
       }
     }
     this._collections = await this.readCollections()
+    this._trash = await this.readTrash()
+    this._trashIds = new Set(this._trash.map(item => item.id))
     return this
   }
 
@@ -808,6 +829,158 @@ export class ReadingInbox {
         await this.persist()
       }
       return { collection: this.publicCollection(collection), item: publicMeta(meta) }
+    })
+  }
+
+  rebuildUrlIndex() {
+    this._byUrl = new Map()
+    for (const item of this._clips) {
+      if (typeof item.url === 'string' && item.url !== '') this._byUrl.set(item.url, item)
+      if (typeof item.canonicalUrl === 'string' && item.canonicalUrl !== '') this._byUrl.set(item.canonicalUrl, item)
+    }
+  }
+
+  async readTrash() {
+    try {
+      const raw = await readFile(this.trashPath, 'utf8')
+      const parsed = JSON.parse(raw)
+      const source = Array.isArray(parsed?.items) ? parsed.items : []
+      const seen = new Set()
+      const result = []
+      for (const item of source) {
+        if (item === null || typeof item !== 'object') continue
+        const id = safeClipId(item.id)
+        if (id === null || seen.has(id)) continue
+        seen.add(id)
+        result.push({
+          id,
+          title: String(item.title ?? '').slice(0, 300),
+          url: String(item.url ?? '').slice(0, 2_000),
+          site: String(item.site ?? '').slice(0, 200),
+          tags: normalizeTags(item.tags),
+          status: STATUSES.has(item.status) ? item.status : 'unread',
+          wordCount: Number.isInteger(item.wordCount) ? item.wordCount : 0,
+          excerpt: String(item.excerpt ?? '').slice(0, 240),
+          deletedAt: typeof item.deletedAt === 'string' && !Number.isNaN(Date.parse(item.deletedAt))
+            ? item.deletedAt
+            : nowIso(),
+        })
+      }
+      return result
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        this.warnings.push(`回收站读取失败：${error instanceof Error ? error.message : String(error)}`)
+      }
+      return []
+    }
+  }
+
+  async writeTrash() {
+    await writeJsonAtomic(this.trashPath, { version: 1, items: this._trash })
+  }
+
+  async listTrash() {
+    await this.ready()
+    return [...this._trash]
+      .sort((a, b) => String(b.deletedAt).localeCompare(String(a.deletedAt)))
+      .map(publicTrashItem)
+  }
+
+  async trashClip(id) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const meta = this._byId.get(String(id))
+      if (meta === undefined) throw new Error(`找不到文章：${id}`)
+      const target = join(this.trashDir, meta.id)
+      if (await pathExists(target)) throw new Error(`回收站里已有同 ID 的条目：${meta.id}`)
+      await rename(join(this.clipsDir, meta.id), target)
+      this._clips = this._clips.filter(item => item.id !== meta.id)
+      this._byId.delete(meta.id)
+      this.rebuildUrlIndex()
+      try {
+        this._search.discard(meta.id)
+      } catch {
+        // A missing index document is fine.
+      }
+      const deletedAt = nowIso()
+      const entry = {
+        id: meta.id,
+        title: String(meta.title ?? '').slice(0, 300),
+        url: String(meta.url ?? '').slice(0, 2_000),
+        site: String(meta.site ?? '').slice(0, 200),
+        tags: normalizeTags(meta.tags),
+        status: STATUSES.has(meta.status) ? meta.status : 'unread',
+        wordCount: Number.isInteger(meta.wordCount) ? meta.wordCount : 0,
+        excerpt: String(meta.excerpt ?? '').slice(0, 240),
+        deletedAt,
+      }
+      this._trash.push(entry)
+      this._trashIds.add(meta.id)
+      await this.writeTrash()
+      await this.persist()
+      return { id: meta.id, title: meta.title, deletedAt }
+    })
+  }
+
+  async restoreClip(id) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const entry = this._trash.find(item => item.id === String(id))
+      if (entry === undefined) throw new Error(`回收站里找不到文章：${id}`)
+      const source = join(this.trashDir, entry.id)
+      const destination = join(this.clipsDir, entry.id)
+      if (!await pathExists(join(source, 'meta.json'))) {
+        throw new Error(`回收站条目缺少 meta.json：${entry.id}`)
+      }
+      if (await pathExists(destination)) throw new Error(`收件箱里已有同 ID 的文章：${entry.id}`)
+      let meta
+      try {
+        meta = JSON.parse(await readFile(join(source, 'meta.json'), 'utf8'))
+      } catch {
+        throw new Error(`回收站条目损坏：${entry.id}`)
+      }
+      if (meta === null || typeof meta !== 'object' || meta.id !== entry.id) {
+        throw new Error(`回收站条目损坏：${entry.id}`)
+      }
+      await rename(source, destination)
+      const urlConflict = meta.url !== '' && this._byUrl.has(meta.url)
+      this._clips.push(meta)
+      this._byId.set(meta.id, meta)
+      this.rebuildUrlIndex()
+      const body = await this.readBody(meta.id).catch(() => '')
+      this._search.add(toSearchDoc(meta, body))
+      this._trash = this._trash.filter(item => item.id !== entry.id)
+      this._trashIds.delete(entry.id)
+      await this.writeTrash()
+      await this.persist()
+      return { item: publicMeta(meta), urlConflict }
+    })
+  }
+
+  async purgeTrashItem(id) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const entry = this._trash.find(item => item.id === String(id))
+      if (entry === undefined) throw new Error(`回收站里找不到文章：${id}`)
+      await rm(join(this.trashDir, entry.id), { recursive: true, force: true })
+      this._trash = this._trash.filter(item => item.id !== entry.id)
+      this._trashIds.delete(entry.id)
+      await this.writeTrash()
+      return { count: this._trash.length }
+    })
+  }
+
+  async emptyTrash() {
+    await this.ready()
+    return this._withMutation(async () => {
+      const count = this._trash.length
+      for (const entry of this._trash) {
+        await rm(join(this.trashDir, entry.id), { recursive: true, force: true })
+      }
+      this._trash = []
+      this._trashIds.clear()
+      await this.writeTrash()
+      return { count }
     })
   }
 
@@ -1369,7 +1542,7 @@ export class ReadingInbox {
     const base = `${slugify(title)}-${digest(url, 8)}`
     let id = base
     let counter = 2
-    while (this._byId.has(id)) {
+    while (this._byId.has(id) || this._trashIds.has(id)) {
       id = `${base}-${counter}`
       counter += 1
     }
@@ -1562,6 +1735,7 @@ export class ReadingInbox {
     }
     return {
       ...counts,
+      trash: this._trash.length,
       tags: [...tags.entries()]
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .slice(0, 40)
@@ -1686,7 +1860,7 @@ export class ReadingInbox {
             .replace(/\s+/g, ' ')
             .slice(0, 300)
           const candidate = safeClipId(metaIn.id)
-          if (candidate !== null && this._byId.has(candidate)) {
+          if (candidate !== null && (this._byId.has(candidate) || this._trashIds.has(candidate))) {
             skipped += 1
             continue
           }

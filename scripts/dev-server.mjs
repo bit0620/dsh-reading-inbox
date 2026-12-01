@@ -16,7 +16,7 @@ const [route] = createRoutes({
   webDir: fileURLToPath(new URL('../web/', import.meta.url)),
 })
 
-const port = Number(process.env.PORT) || 4173
+const port = Number(process.argv[2]) || Number(process.env.PORT) || 4173
 const server = createServer((req, res) => {
   Promise.resolve(route.handler(req, res)).catch(error => {
     if (!res.headersSent) {

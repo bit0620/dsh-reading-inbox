@@ -15,6 +15,8 @@ const state = {
   views: [],
   collections: [],
   aiEnabled: false,
+  trash: false,
+  trashItems: [],
 }
 
 const ANNOTATION_COLORS = ['yellow', 'green', 'blue', 'red']
@@ -61,6 +63,11 @@ const els = {
   collectionFilter: $('#collection-filter'),
   collectionFilterName: $('#collection-filter-name'),
   collectionClear: $('#collection-clear'),
+  trashToggle: $('#trash-toggle'),
+  trashBar: $('#trash-bar'),
+  trashCount: $('#trash-count'),
+  trashEmpty: $('#trash-empty'),
+  trashClose: $('#trash-close'),
   toast: $('#toast'),
 }
 
@@ -199,7 +206,8 @@ function updateTabs() {
     $('#count-reading').textContent = String(stats.reading ?? 0)
     $('#count-read').textContent = String(stats.read ?? 0)
     $('#count-archived').textContent = String(stats.archived ?? 0)
-    els.stats.textContent = `共 ${stats.all ?? 0} 篇 · 未读 ${stats.unread ?? 0} · 在读 ${stats.reading ?? 0} · 已读 ${stats.read ?? 0} · 归档 ${stats.archived ?? 0}`
+    const trash = Number(stats.trash) || 0
+    els.stats.textContent = `共 ${stats.all ?? 0} 篇 · 未读 ${stats.unread ?? 0} · 在读 ${stats.reading ?? 0} · 已读 ${stats.read ?? 0} · 归档 ${stats.archived ?? 0}${trash > 0 ? ` · 回收站 ${trash}` : ''}`
   }
 }
 
@@ -312,6 +320,7 @@ async function applyView(query) {
   state.collection = ''
   els.tagFilter.hidden = true
   els.collectionFilter.hidden = true
+  await exitTrash(false)
   updateTabs()
   renderCollections()
   hideViewForm()
@@ -423,6 +432,7 @@ function setCollection(id) {
     state.status = 'all'
     updateTabs()
   }
+  void exitTrash(false)
   renderCollections()
   loadList()
 }
@@ -430,6 +440,7 @@ function setCollection(id) {
 function clearCollection() {
   state.collection = ''
   els.collectionFilter.hidden = true
+  void exitTrash(false)
   renderCollections()
   loadList()
 }
@@ -522,6 +533,115 @@ async function loadList() {
     failed.className = 'list-empty'
     failed.textContent = error.message
     els.list.replaceChildren(failed)
+    toast(error.message, true)
+  }
+}
+
+function renderTrashList() {
+  if (state.trashItems.length === 0) {
+    const empty = document.createElement('div')
+    empty.className = 'list-empty'
+    empty.textContent = '回收站是空的。删除的文章会先放在这里，可以随时恢复。'
+    els.list.replaceChildren(empty)
+    return
+  }
+
+  const fragment = document.createDocumentFragment()
+  for (const item of state.trashItems) {
+    const article = document.createElement('article')
+    article.className = 'item trash-item'
+    article.dataset.id = item.id
+    article.innerHTML = `
+      <div class="item-top">
+        <span class="site">${escapeHtml(item.site || item.url || '未命名来源')}</span>
+        <time>删除于 ${fmtDate(item.deletedAt)}</time>
+      </div>
+      <h3>${escapeHtml(item.title)}</h3>
+      <p class="excerpt">${escapeHtml(item.excerpt || item.url || '')}</p>
+      <div class="item-bottom">
+        <span>${fmtWords(item.wordCount)}</span>
+        ${item.tags.slice(0, 3).map(tag => `<span class="tag">${escapeHtml(tag)}</span>`).join('')}
+      </div>
+      <div class="trash-actions">
+        <button type="button" class="button small" data-trash-action="restore" data-id="${escapeAttr(item.id)}">恢复</button>
+        <button type="button" class="button small danger" data-trash-action="purge" data-id="${escapeAttr(item.id)}">彻底删除</button>
+      </div>
+    `
+    fragment.append(article)
+  }
+  els.list.replaceChildren(fragment)
+}
+
+async function loadTrash() {
+  const token = ++state.listToken
+  renderListLoading()
+  try {
+    const data = await api('/trash')
+    if (token !== state.listToken) return
+    state.trashItems = data.items
+    if (els.trashCount) els.trashCount.textContent = String(data.items.length)
+    renderTrashList()
+  } catch (error) {
+    if (token !== state.listToken) return
+    const failed = document.createElement('div')
+    failed.className = 'list-empty'
+    failed.textContent = error.message
+    els.list.replaceChildren(failed)
+    toast(error.message, true)
+  }
+}
+
+async function enterTrash() {
+  await flushProgress()
+  state.trash = true
+  state.selected = null
+  els.layout.classList.remove('detail-open')
+  renderDetail()
+  if (els.trashBar) els.trashBar.hidden = false
+  if (els.trashToggle) els.trashToggle.classList.add('active')
+  await loadTrash()
+}
+
+async function exitTrash(reload = true) {
+  if (!state.trash) return
+  state.trash = false
+  state.trashItems = []
+  if (els.trashBar) els.trashBar.hidden = true
+  if (els.trashToggle) els.trashToggle.classList.remove('active')
+  if (reload) await loadList()
+}
+
+async function restoreTrashItem(id) {
+  try {
+    const data = await api(`/trash/${encodeURIComponent(id)}/restore`, { method: 'POST' })
+    toast(data.urlConflict ? '已恢复；同 URL 已有其他条目，未覆盖' : '已恢复到收件箱')
+    await loadStats()
+    await loadTrash()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function purgeTrashItem(id) {
+  if (!window.confirm('彻底删除这篇文章？此操作不可恢复。')) return
+  try {
+    await api(`/trash/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    toast('已彻底删除')
+    await loadStats()
+    await loadTrash()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function emptyTrash() {
+  if (!window.confirm('清空回收站并彻底删除其中所有文章？此操作不可恢复。')) return
+  try {
+    const data = await api('/trash', { method: 'DELETE' })
+    toast(`已清空回收站（${data.count} 篇）`)
+    await loadStats()
+    await loadTrash()
+  } catch (error) {
     toast(error.message, true)
   }
 }
@@ -810,6 +930,7 @@ function renderDetail() {
         <button type="button" class="button" data-action="copy">复制链接</button>
         ${enrichButton}
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/export" download="${escapeAttr(item.id)}.md">导出 Markdown</a>
+        <button type="button" class="button danger" data-action="delete">删除</button>
       </div>
       <div class="detail-tags">
         ${tags}
@@ -1084,12 +1205,14 @@ function setTag(tag) {
     state.status = 'all'
     updateTabs()
   }
+  void exitTrash(false)
   loadList()
 }
 
 function clearTag() {
   state.tag = ''
   els.tagFilter.hidden = true
+  void exitTrash(false)
   loadList()
 }
 
@@ -1211,6 +1334,14 @@ async function exportAll() {
 }
 
 if (els.exportAll) els.exportAll.addEventListener('click', exportAll)
+if (els.trashToggle) {
+  els.trashToggle.addEventListener('click', () => {
+    if (state.trash) void exitTrash()
+    else void enterTrash()
+  })
+}
+if (els.trashClose) els.trashClose.addEventListener('click', () => { void exitTrash() })
+if (els.trashEmpty) els.trashEmpty.addEventListener('click', () => { void emptyTrash() })
 if (els.importToggle && els.importFile) {
   els.importToggle.addEventListener('click', () => els.importFile.click())
   els.importFile.addEventListener('change', async () => {
@@ -1250,6 +1381,7 @@ els.search.addEventListener('input', () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
     state.q = els.search.value.trim()
+    void exitTrash(false)
     loadList()
   }, 220)
 })
@@ -1297,9 +1429,10 @@ if (els.collections) {
 }
 if (els.collectionClear) els.collectionClear.addEventListener('click', clearCollection)
 
-els.tabs.addEventListener('click', event => {
+els.tabs.addEventListener('click', async event => {
   const tab = event.target.closest('[data-status]')
   if (tab === null) return
+  await exitTrash(false)
   state.status = tab.dataset.status
   updateTabs()
   loadList()
@@ -1308,6 +1441,15 @@ els.tabs.addEventListener('click', event => {
 els.tagClear.addEventListener('click', clearTag)
 
 els.list.addEventListener('click', event => {
+  const trashAction = event.target.closest('[data-trash-action]')
+  if (trashAction !== null) {
+    event.stopPropagation()
+    const id = trashAction.dataset.id
+    if (trashAction.dataset.trashAction === 'restore') void restoreTrashItem(id)
+    if (trashAction.dataset.trashAction === 'purge') void purgeTrashItem(id)
+    return
+  }
+  if (state.trash) return
   const tag = event.target.closest('[data-tag]')
   if (tag !== null) {
     event.stopPropagation()
@@ -1320,6 +1462,7 @@ els.list.addEventListener('click', event => {
 
 els.list.addEventListener('keydown', event => {
   if (event.key !== 'Enter' && event.key !== ' ') return
+  if (state.trash) return
   const item = event.target.closest('.item')
   if (item === null) return
   event.preventDefault()
@@ -1371,6 +1514,22 @@ els.detail.addEventListener('click', async event => {
   }
   if (action === 'archive') {
     await updateItem(item.id, { status: item.status === 'archived' ? 'read' : 'archived' })
+    return
+  }
+  if (action === 'delete') {
+    if (!window.confirm(`将《${item.title}》移入回收站？可以稍后恢复。`)) return
+    try {
+      await flushProgress()
+      await api(`/items/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
+      state.selected = null
+      els.layout.classList.remove('detail-open')
+      renderDetail()
+      toast('已移入回收站')
+      await loadStats()
+      await loadList()
+    } catch (error) {
+      toast(error.message, true)
+    }
     return
   }
   if (action === 'copy') {

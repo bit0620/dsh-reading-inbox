@@ -139,6 +139,16 @@ dsh --profile inbox-web --no-open --port 4191
 5. 删除 `clips/<id>/assets/` 下任意一张本地图片，再调用 `reading_repair`；期望 `repaired` 加 1，图片文件重新出现，详情页图片恢复显示。
 6. 打开 `meta.json`，`provenance` 应包含 `originalBytes`、`httpStatus`、`contentType`、`charset`、`finalUrl`、`extractor`；`meta.original` 应包含最新原文的 `bytes` 和 `sha256`。
 
+### 3.12 回收站
+
+1. 打开任意文章，点详情页“删除”，确认后文章从列表消失，顶栏状态出现“回收站 1”。
+2. 点顶栏“回收站”，应看到刚删除的文章和“恢复 / 彻底删除”按钮；列表里搜不到它，合集计数也不包含它。
+3. 点“恢复”，文章回到原状态、原标签、原合集和原批注，详情页内容完整。
+4. 再删除一次，进入回收站点“彻底删除”，确认后条目消失，`trash/<id>/` 目录应被删除。
+5. 删除两篇后点“清空回收站”，确认后回收站计数归零，对应目录全部删除。
+6. 把同一 URL 在删除后重新剪藏，应生成新的 clip；恢复旧条目时若 URL 已被新条目占用，应提示冲突但保留两条。
+7. 对 Agent 说“把刚才那篇删掉”，应调用 `reading_trash`（`delete`）；说“恢复刚才误删的文章”，应调用 `restore`。
+
 ## 4. Agent 工具
 
 在对话里说：
@@ -188,6 +198,14 @@ dsh --profile inbox-web --no-open --port 4191
 ```
 
 期望：`reading_update` 成功，收件箱里状态变为“已读”。
+
+再问：
+
+```text
+把刚才那篇删掉
+```
+
+期望：模型调用 `reading_trash`（`action: delete`），文章移入回收站；再说“恢复刚才误删的文章”，模型应调用 `restore`，文章回到收件箱。
 
 再问：
 

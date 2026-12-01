@@ -352,3 +352,51 @@ test('views API lists and saves views', async () => {
   assert.deepEqual(received, { name: '已读', query: 'is:read' })
   assert.equal(JSON.parse(saved.body).view.id, 'view-2')
 })
+
+test('trash API lists, restores, purges and empties', async () => {
+  const calls = []
+  const inbox = {
+    async listTrash() {
+      return [{ id: 'clip-1', title: '文章', url: '', site: '', tags: [], status: 'unread', wordCount: 1, excerpt: '', deletedAt: '2026-12-01T00:00:00.000Z' }]
+    },
+    async trashClip(id) {
+      calls.push(['trash', id])
+      return { id, title: '文章', deletedAt: '2026-12-01T00:00:00.000Z' }
+    },
+    async restoreClip(id) {
+      calls.push(['restore', id])
+      return { item: { id, title: '文章' }, urlConflict: false }
+    },
+    async purgeTrashItem(id) {
+      calls.push(['purge', id])
+      return { count: 0 }
+    },
+    async emptyTrash() {
+      calls.push(['empty'])
+      return { count: 2 }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+
+  const listed = await call(route.handler, request('/dsh-reading-inbox/api/trash'))
+  assert.equal(listed.status, 200)
+  assert.equal(JSON.parse(listed.body).total, 1)
+
+  const moved = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1', { method: 'DELETE' }))
+  assert.equal(moved.status, 200)
+  assert.deepEqual(calls.at(-1), ['trash', 'clip-1'])
+
+  const restored = await call(route.handler, request('/dsh-reading-inbox/api/trash/clip-1/restore', { method: 'POST' }))
+  assert.equal(restored.status, 200)
+  assert.equal(JSON.parse(restored.body).item.id, 'clip-1')
+  assert.deepEqual(calls.at(-1), ['restore', 'clip-1'])
+
+  const purged = await call(route.handler, request('/dsh-reading-inbox/api/trash/clip-1', { method: 'DELETE' }))
+  assert.equal(purged.status, 200)
+  assert.deepEqual(calls.at(-1), ['purge', 'clip-1'])
+
+  const emptied = await call(route.handler, request('/dsh-reading-inbox/api/trash', { method: 'DELETE' }))
+  assert.equal(emptied.status, 200)
+  assert.equal(JSON.parse(emptied.body).count, 2)
+  assert.deepEqual(calls.at(-1), ['empty'])
+})

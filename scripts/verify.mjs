@@ -40,6 +40,11 @@ try {
   await inbox.addItemToCollection(collection.id, clip.id)
   const collectionList = await inbox.list({ collection: 'verify-list' })
   const backup = await exportInbox(inbox, { format: 'json' })
+  await inbox.trashClip(clip.id)
+  const trashedList = await inbox.list({})
+  const trashList = await inbox.listTrash()
+  const restored = await inbox.restoreClip(clip.id)
+  const afterRestore = await inbox.list({})
   const checks = {
     clip: clip.duplicate === false && clip.title.length > 0,
     search: list.total === 1 && list.items[0].id === clip.id,
@@ -48,6 +53,11 @@ try {
     export: exported.markdown.startsWith('---\n') && exported.markdown.includes('## 批注'),
     collection: collectionList.total === 1 && collectionList.items[0].id === clip.id,
     backup: backup.ok === true && backup.clips === 1 && backup.bytes > 0,
+    trash: trashedList.total === 0
+      && trashList.length === 1
+      && trashList[0].id === clip.id
+      && restored.item.id === clip.id
+      && afterRestore.total === 1,
   }
   const result = {
     ok: Object.values(checks).every(Boolean),

@@ -13,9 +13,9 @@ const webDir = fileURLToPath(new URL('./web/', import.meta.url))
 
 /**
  * Mount the reading inbox: storage under ~/.dsh-reading-inbox, a web panel on
- * the host webserver, thirteen reading_* tools, a /inbox command, and one system
- * prompt section so the model knows when to clip, save text, search, annotate
- * and enrich.
+ * the host webserver, fourteen reading_* tools, a /inbox command, and one system
+ * prompt section so the model knows when to clip, save text, search, annotate,
+ * delete and enrich.
  */
 export function apply(ctx) {
   const config = loadConfig()
@@ -94,7 +94,7 @@ export function apply(ctx) {
         '当用户要求把文章分组、加入清单/合集/阅读队列时，调用 reading_collections：list 查看合集，create 建合集，add/remove 传合集 id 和 clip id，delete 删除合集（会自动移出文章）。检索合集也可以直接写 collection:合集名。',
         '当用户要求备份、导出全部/部分收件箱时，调用 reading_export（文件写到数据目录 exports/，返回路径和 sha256，不把全文塞进上下文）；恢复或迁移时，先让用户把 JSON 放到数据目录 imports/，再调用 reading_import。',
         '当用户说离线文章图片坏了、缺图，或迁移数据目录后要检查归档时，调用 reading_repair；dryRun 只报告不写。',
-        '当用户要求划线、高亮、批注、标记重点时，调用 reading_highlight：create 传 clip id 和原文中的 quote，可选 note/color；list 查看已有批注；update/delete 需要 annotationId。',
+        '当用户要求删除文章、恢复误删或清空回收站时，调用 reading_trash：delete 把文章移到回收站（可恢复），restore 还原，purge 彻底删除单篇，empty 清空回收站。', '当用户要求划线、高亮、批注、标记重点时，调用 reading_highlight：create 传 clip id 和原文中的 quote，可选 note/color；list 查看已有批注；update/delete 需要 annotationId。',
         '当用户要求总结、写摘要或自动打标签时，调用 reading_enrich；它使用 DSH 的默认模型，结果写回收件箱。',
         '不要编造收件箱里没有的内容；如果搜索没有结果，明确说没有保存过。',
       ].join(''),
