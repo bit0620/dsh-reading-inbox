@@ -420,6 +420,84 @@ export function registerTools(ctx, { inbox }) {
   })
 
   ctx.tools.register({
+    name: 'reading_tags',
+    description:
+      'Manage tags across the inbox. action list shows tags with counts; rename changes one tag everywhere ' +
+      '(merging into an existing tag when the new name already exists); delete removes one tag from every clip. ' +
+      'Use this when the user asks to rename, merge, or clean up tags.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['list', 'rename', 'delete'] },
+        from: { type: 'string', description: 'Current tag name for rename.' },
+        to: { type: 'string', description: 'New tag name for rename.' },
+        tag: { type: 'string', description: 'Tag name for delete.' },
+      },
+      required: ['action'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          tags: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                name: { type: 'string' },
+                count: { type: 'integer' },
+              },
+              required: ['name', 'count'],
+            },
+          },
+          from: { type: 'string' },
+          to: { type: 'string' },
+          tag: { type: 'string' },
+          affected: { type: 'integer' },
+        },
+        required: ['ok'],
+      },
+      render: (args, value) => {
+        if (Array.isArray(value.tags)) {
+          if (value.tags.length === 0) return text('（还没有标签）')
+          return text([
+            `标签：${value.tags.length} 个`,
+            ...value.tags.slice(0, 30).map(tag => `- ${tag.name}（${tag.count}）`),
+          ].join('\n'))
+        }
+        if (args?.action === 'rename') return text(`已重命名标签「${value.from}」→「${value.to}」，影响 ${value.affected} 篇`)
+        if (args?.action === 'delete') return text(`已删除标签「${value.tag}」，影响 ${value.affected} 篇`)
+        return text('操作完成')
+      },
+    },
+    timeoutMs: 30_000,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      if (args?.action === 'list') {
+        const tags = await inbox.listTags()
+        return { ok: true, tags }
+      }
+      if (args?.action === 'rename') {
+        if (typeof args.from !== 'string' || typeof args.to !== 'string') {
+          throw new Error('reading_tags rename requires `from` and `to`')
+        }
+        return { ok: true, ...await inbox.renameTag(args.from, args.to) }
+      }
+      if (args?.action === 'delete') {
+        if (typeof args.tag !== 'string' || args.tag.trim() === '') {
+          throw new Error('reading_tags delete requires `tag`')
+        }
+        return { ok: true, ...await inbox.deleteTag(args.tag) }
+      }
+      throw new Error(`未知 action：${args?.action}`)
+    },
+  })
+
+  ctx.tools.register({
     name: 'reading_collections',
     description:
       'Manage collections (user-defined lists of clips) in the reading inbox. ' +

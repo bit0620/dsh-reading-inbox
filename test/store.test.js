@@ -809,6 +809,30 @@ test('imports RSS entries as fetch-on-demand placeholder clips', async (t) => {
   assert.equal(again.skipped, 2)
 })
 
+test('renames, merges and deletes tags across clips', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const first = await inbox.saveText({ title: '标签一', text: '正文一', tags: ['旧标签', '保留'] })
+  const second = await inbox.saveText({ title: '标签二', text: '正文二', tags: ['旧标签'] })
+
+  const tags = await inbox.listTags()
+  assert.equal(tags.find(tag => tag.name === '旧标签').count, 2)
+
+  const renamed = await inbox.renameTag('旧标签', '保留')
+  assert.equal(renamed.affected, 2)
+  assert.deepEqual((await inbox.get(first.id)).tags, ['保留'])
+  assert.deepEqual((await inbox.get(second.id)).tags, ['保留'])
+  assert.equal((await inbox.list({ tag: '旧标签' })).total, 0)
+  assert.equal((await inbox.list({ tag: '保留' })).total, 2)
+
+  const deleted = await inbox.deleteTag('保留')
+  assert.equal(deleted.affected, 2)
+  assert.deepEqual((await inbox.get(first.id)).tags, [])
+  assert.equal((await inbox.list({ tag: '保留' })).total, 0)
+  assert.equal((await inbox.listTags()).length, 0)
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

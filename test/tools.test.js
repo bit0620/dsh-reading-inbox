@@ -94,6 +94,15 @@ function collectTools() {
           errors: [],
         }
       },
+      async listTags() {
+        return [{ name: '旧标签', count: 2 }]
+      },
+      async renameTag(from, to) {
+        return { from, to, affected: 2 }
+      },
+      async deleteTag(tag) {
+        return { tag, affected: 2 }
+      },
       async read(id) {
         return { id, content: '正文', offset: 0, totalChars: 2, nextOffset: 2, hasMore: false, annotations: [annotation] }
       },
@@ -373,4 +382,20 @@ test('reading_import_feed imports a feed and reports counts', async () => {
   assert.equal(result.feed.title, '测试订阅')
   assert.equal(result.imported, 2)
   assert.match(tool.output.render({}, result)[0].text, /导入 2 条/)
+})
+
+test('reading_tags lists, renames and deletes tags', async () => {
+  const tool = collectTools().get('reading_tags')
+  assert.ok(tool)
+  const listed = await tool.execute({ action: 'list' }, {})
+  assert.equal(listed.tags[0].name, '旧标签')
+  assert.match(tool.output.render({ action: 'list' }, listed)[0].text, /旧标签/)
+
+  const renamed = await tool.execute({ action: 'rename', from: '旧标签', to: '新标签' }, {})
+  assert.equal(renamed.affected, 2)
+  assert.match(tool.output.render({ action: 'rename' }, renamed)[0].text, /已重命名/)
+
+  const deleted = await tool.execute({ action: 'delete', tag: '新标签' }, {})
+  assert.equal(deleted.affected, 2)
+  assert.match(tool.output.render({ action: 'delete' }, deleted)[0].text, /已删除/)
 })

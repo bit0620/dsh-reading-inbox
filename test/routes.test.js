@@ -470,3 +470,36 @@ test('feed import API forwards url, limit and tags', async () => {
     options: { limit: 10, tags: ['订阅'] },
   })
 })
+
+test('tags API lists, renames and deletes tags', async () => {
+  const calls = []
+  const inbox = {
+    async listTags() {
+      return [{ name: '旧标签', count: 2 }]
+    },
+    async renameTag(from, to) {
+      calls.push(['rename', from, to])
+      return { from, to, affected: 2 }
+    },
+    async deleteTag(tag) {
+      calls.push(['delete', tag])
+      return { tag, affected: 2 }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+
+  const listed = await call(route.handler, request('/dsh-reading-inbox/api/tags'))
+  assert.equal(listed.status, 200)
+  assert.equal(JSON.parse(listed.body).tags[0].count, 2)
+
+  const renamed = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/tags/rename', 'POST', {
+    from: '旧标签',
+    to: '新标签',
+  }))
+  assert.equal(renamed.status, 200)
+  assert.deepEqual(calls.at(-1), ['rename', '旧标签', '新标签'])
+
+  const deleted = await call(route.handler, request('/dsh-reading-inbox/api/tags/新标签', { method: 'DELETE' }))
+  assert.equal(deleted.status, 200)
+  assert.deepEqual(calls.at(-1), ['delete', '新标签'])
+})

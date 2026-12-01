@@ -215,6 +215,25 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, ...result })
   }
 
+  if (segments[0] === 'tags') {
+    if (segments.length === 1 && method === 'GET') {
+      return writeJson(res, 200, { ok: true, tags: await inbox.listTags() })
+    }
+    if (segments.length === 2 && segments[1] === 'rename' && method === 'POST') {
+      const body = await readJsonBody(req)
+      if (typeof body.from !== 'string' || body.from.trim() === '' || typeof body.to !== 'string' || body.to.trim() === '') {
+        return writeError(res, 400, '缺少 from 或 to')
+      }
+      const result = await inbox.renameTag(body.from, body.to)
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+    if (segments.length === 2 && method === 'DELETE') {
+      const result = await inbox.deleteTag(decodeSegment(segments[1]))
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+    return writeError(res, 405, 'method not allowed')
+  }
+
   if (segments[0] === 'views') {
     if (segments.length === 1) {
       if (method === 'GET') {

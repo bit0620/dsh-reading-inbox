@@ -1957,6 +1957,85 @@ export class ReadingInbox {
     return publicMeta(meta)
   }
 
+  async listTags() {
+    const stats = await this.stats()
+    return stats.tags
+  }
+
+  async renameTag(fromRaw, toRaw) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const from = String(fromRaw ?? '').replace(/^#/, '').trim()
+      const to = normalizeTags([String(toRaw ?? '').replace(/^#/, '')])[0] ?? ''
+      if (from === '') throw new Error('标签不能为空')
+      if (to === '') throw new Error('新标签不能为空')
+      let affected = 0
+      const now = nowIso()
+      for (const meta of this._clips) {
+        const tags = normalizeTags(meta.tags)
+        const index = tags.findIndex(tag => tag.toLowerCase() === from.toLowerCase())
+        if (index === -1) continue
+        const sources = publicTagSources(meta)
+        const source = sources[tags[index]] ?? 'user'
+        const next = normalizeTags(tags.map((tag, tagIndex) => (tagIndex === index ? to : tag)))
+        const nextSources = {}
+        for (const tag of next) {
+          nextSources[tag] = tag.toLowerCase() === to.toLowerCase()
+            ? (sources[tag] ?? source)
+            : (sources[tag] ?? 'user')
+        }
+        meta.tags = next
+        meta.tagSources = nextSources
+        meta.updatedAt = now
+        await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+        const body = await this.readBody(meta.id).catch(() => '')
+        const annotations = await this.readAnnotations(meta).catch(() => [])
+        try {
+          this._search.discard(meta.id)
+        } catch {
+          // A missing index document is fine.
+        }
+        this._search.add(toSearchDoc(meta, body, annotations))
+        affected += 1
+      }
+      if (affected > 0) await this.persist()
+      return { from, to, affected }
+    })
+  }
+
+  async deleteTag(tagRaw) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const tag = String(tagRaw ?? '').replace(/^#/, '').trim()
+      if (tag === '') throw new Error('标签不能为空')
+      let affected = 0
+      const now = nowIso()
+      for (const meta of this._clips) {
+        const tags = normalizeTags(meta.tags)
+        if (!tags.some(value => value.toLowerCase() === tag.toLowerCase())) continue
+        const sources = publicTagSources(meta)
+        const next = tags.filter(value => value.toLowerCase() !== tag.toLowerCase())
+        const nextSources = {}
+        for (const value of next) nextSources[value] = sources[value] ?? 'user'
+        meta.tags = next
+        meta.tagSources = nextSources
+        meta.updatedAt = now
+        await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+        const body = await this.readBody(meta.id).catch(() => '')
+        const annotations = await this.readAnnotations(meta).catch(() => [])
+        try {
+          this._search.discard(meta.id)
+        } catch {
+          // A missing index document is fine.
+        }
+        this._search.add(toSearchDoc(meta, body, annotations))
+        affected += 1
+      }
+      if (affected > 0) await this.persist()
+      return { tag, affected }
+    })
+  }
+
   async stats() {
     await this.ready()
     const counts = { all: this._clips.length, unread: 0, reading: 0, read: 0, archived: 0 }

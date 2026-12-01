@@ -50,6 +50,8 @@ const els = {
   tagFilter: $('#tag-filter'),
   tagFilterName: $('#tag-filter-name'),
   tagClear: $('#tag-clear'),
+  tagRename: $('#tag-rename'),
+  tagDelete: $('#tag-delete'),
   selectionToolbar: $('#selection-toolbar'),
   selectionQuote: $('#selection-quote'),
   selectionNote: $('#selection-note'),
@@ -1332,7 +1334,7 @@ async function flushProgress() {
 
 function setTag(tag) {
   state.tag = tag
-  state.tagFilterName.textContent = tag
+  els.tagFilterName.textContent = tag
   els.tagFilter.hidden = false
   if (state.status !== 'all') {
     state.status = 'all'
@@ -1347,6 +1349,42 @@ function clearTag() {
   els.tagFilter.hidden = true
   void exitTrash(false)
   loadList()
+}
+
+async function renameActiveTag() {
+  if (state.tag === '') return
+  const target = window.prompt(`将标签「${state.tag}」重命名为：`, state.tag)
+  if (target === null) return
+  const value = target.trim()
+  if (value === '' || value === state.tag) return
+  try {
+    const data = await api('/tags/rename', {
+      method: 'POST',
+      body: JSON.stringify({ from: state.tag, to: value }),
+    })
+    toast(`已重命名为「${value}」，影响 ${data.affected} 篇`)
+    state.tag = value
+    els.tagFilterName.textContent = value
+    await loadStats()
+    await loadList()
+    if (state.selected !== null) await select(state.selected.id)
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function deleteActiveTag() {
+  if (state.tag === '') return
+  if (!window.confirm(`从所有文章中删除标签「${state.tag}」？`)) return
+  try {
+    const data = await api(`/tags/${encodeURIComponent(state.tag)}`, { method: 'DELETE' })
+    toast(`已删除标签「${state.tag}」，影响 ${data.affected} 篇`)
+    clearTag()
+    await loadStats()
+    if (state.selected !== null) await select(state.selected.id)
+  } catch (error) {
+    toast(error.message, true)
+  }
 }
 
 function moveSelection(delta) {
@@ -1596,6 +1634,8 @@ els.tabs.addEventListener('click', async event => {
 })
 
 els.tagClear.addEventListener('click', clearTag)
+if (els.tagRename) els.tagRename.addEventListener('click', () => { void renameActiveTag() })
+if (els.tagDelete) els.tagDelete.addEventListener('click', () => { void deleteActiveTag() })
 
 els.list.addEventListener('click', event => {
   const trashAction = event.target.closest('[data-trash-action]')

@@ -62,6 +62,9 @@ try {
   const trashAfterBulk = await inbox.listTrash()
   const feed = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10, tags: ['feed'] })
   const feedList = await inbox.list({ tag: 'feed' })
+  const tagRenamed = await inbox.renameTag('verify', 'verify-renamed')
+  const renamedTagList = await inbox.list({ tag: 'verify-renamed' })
+  const tagDeleted = await inbox.deleteTag('verify-renamed')
   const checks = {
     clip: clip.duplicate === false && clip.title.length > 0,
     search: list.total === 1 && list.items[0].id === clip.id,
@@ -81,6 +84,7 @@ try {
       && bulkTrashed.trashed.length === 1
       && trashAfterBulk.length === 1,
     feed: feed.imported === 1 && feed.feed.title === '验证订阅' && feedList.total === 1,
+    tags: tagRenamed.affected === 1 && renamedTagList.total === 1 && tagDeleted.affected === 1,
   }
   const result = {
     ok: Object.values(checks).every(Boolean),
