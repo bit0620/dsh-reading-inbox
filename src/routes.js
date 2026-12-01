@@ -81,6 +81,17 @@ async function readJsonBody(req, maxBytes = 64 * 1024) {
   }
 }
 
+async function readBufferBody(req, maxBytes = 200 * 1024 * 1024) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > maxBytes) throw new Error('请求体过大')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+
 function decodeSegment(value) {
   try {
     return decodeURIComponent(value)
@@ -208,6 +219,15 @@ async function handleApi(req, res, url, inbox) {
     if (method !== 'GET') return writeError(res, 405, 'method not allowed')
     const format = url.searchParams.get('format') || 'json'
     const ids = (url.searchParams.get('ids') ?? '').split(',').map(value => value.trim()).filter(Boolean)
+    if (format === 'zip') {
+      const buffer = await inbox.exportBackupZip({ ids })
+      res.writeHead(200, {
+        ...commonHeaders('application/zip'),
+        'content-disposition': 'attachment; filename="dsh-reading-inbox-backup.zip"',
+      })
+      res.end(buffer)
+      return
+    }
     if (format === 'markdown') {
       const markdown = await inbox.exportAllMarkdown({ ids })
       res.writeHead(200, {
@@ -226,7 +246,7 @@ async function handleApi(req, res, url, inbox) {
       res.end(buffer)
       return
     }
-    if (format !== 'json') return writeError(res, 400, 'format 只支持 json、markdown 或 epub')
+    if (format !== 'json') return writeError(res, 400, 'format 只支持 json、markdown、epub 或 zip')
     const bundle = await inbox.exportBundle({
       includeOriginal: url.searchParams.get('originals') === '1',
       ids,
@@ -243,6 +263,13 @@ async function handleApi(req, res, url, inbox) {
     if (method !== 'POST') return writeError(res, 405, 'method not allowed')
     const body = await readJsonBody(req, 20 * 1024 * 1024)
     const result = await inbox.importBundle(body)
+    return writeJson(res, 200, { ok: true, ...result })
+  }
+
+  if (segments[0] === 'import-backup' && segments.length === 1) {
+    if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+    const buffer = await readBufferBody(req)
+    const result = await inbox.importBackupZip(buffer)
     return writeJson(res, 200, { ok: true, ...result })
   }
 

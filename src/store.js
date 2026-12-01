@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import MiniSearch from 'minisearch'
+import JSZip from 'jszip'
 import {
   buildAnnotationAnchor,
   normalizeColor,
@@ -301,6 +302,17 @@ function exportMeta(meta) {
   const exported = publicMeta(meta)
   exported.tagSources = publicTagSources(meta)
   if (typeof meta.feedId === 'string' && meta.feedId !== '') exported.feedId = meta.feedId
+  if (Array.isArray(meta.assets) && meta.assets.length > 0) {
+    exported.assets = meta.assets
+      .filter(asset => asset !== null && typeof asset === 'object' && typeof asset.path === 'string')
+      .map(asset => ({
+        url: String(asset.url ?? '').slice(0, 2_000),
+        path: String(asset.path).slice(0, 300),
+        bytes: Number.isInteger(asset.bytes) ? asset.bytes : 0,
+        contentType: String(asset.contentType ?? '').slice(0, 200),
+        sha256: String(asset.sha256 ?? '').slice(0, 64),
+      }))
+  }
   if (meta.ai === null || typeof meta.ai !== 'object') return exported
   exported.ai = {
     summary: String(meta.ai.summary ?? '').slice(0, 1_000),
@@ -2601,6 +2613,64 @@ export class ReadingInbox {
     }
   }
 
+  async exportBackupZip(options = {}) {
+    await this.ready()
+    const bundle = await this.exportBundle({ includeOriginal: true, ids: options.ids })
+    const zip = new JSZip()
+    zip.file('bundle.json', JSON.stringify(bundle, null, 2))
+    for (const meta of this._clips) {
+      for (const asset of meta.assets ?? []) {
+        const file = basename(String(asset.path ?? ''))
+        if (file === '') continue
+        try {
+          const data = await this.readAsset(meta.id, file)
+          zip.file(`assets/${meta.id}/${file}`, data.buffer)
+        } catch {
+          // A missing asset should not break the backup.
+        }
+      }
+    }
+    return zip.generateAsync({
+      type: 'nodebuffer',
+      mimeType: 'application/zip',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 6 },
+    })
+  }
+
+  async importBackupZip(buffer) {
+    await this.ready()
+    const zip = await JSZip.loadAsync(buffer)
+    const bundleFile = zip.file('bundle.json')
+    if (bundleFile === null) throw new Error('备份压缩包缺少 bundle.json')
+    let bundle
+    try {
+      bundle = JSON.parse(await bundleFile.async('string'))
+    } catch {
+      throw new Error('备份压缩包里的 bundle.json 不是合法 JSON')
+    }
+    const result = await this.importBundle(bundle)
+    let assets = 0
+    for (const [name, entry] of Object.entries(zip.files)) {
+      if (entry.dir) continue
+      const match = /^assets\/([^/]+)\/([^/]+)$/.exec(name)
+      if (match === null) continue
+      const id = safeClipId(match[1])
+      const file = basename(match[2])
+      if (id === null || file !== match[2] || !this._byId.has(id)) continue
+      try {
+        const data = await entry.async('nodebuffer')
+        const assetsDir = join(this.clipsDir, id, 'assets')
+        await mkdir(assetsDir, { recursive: true })
+        await writeFile(join(assetsDir, file), data)
+        assets += 1
+      } catch {
+        // Skip unreadable asset entries.
+      }
+    }
+    return { ...result, assets }
+  }
+
   async listBackups() {
     await this.ready()
     const exportsDir = join(this.dir, 'exports')
@@ -2843,6 +2913,18 @@ export class ReadingInbox {
             lang: counts.cjk > 0 ? 'zh' : 'en',
             images: (article.match(/!\[[^\]]*\]\([^)]*\)/g) ?? []).length,
             truncated: metaIn.truncated === true,
+            assets: Array.isArray(metaIn.assets)
+              ? metaIn.assets
+                .filter(asset => asset !== null && typeof asset === 'object' && typeof asset.path === 'string')
+                .map(asset => ({
+                  url: String(asset.url ?? '').slice(0, 2_000),
+                  path: String(asset.path).slice(0, 300),
+                  bytes: Number.isInteger(asset.bytes) ? asset.bytes : 0,
+                  contentType: String(asset.contentType ?? '').slice(0, 200),
+                  sha256: String(asset.sha256 ?? '').slice(0, 64),
+                }))
+                .filter(asset => /^assets\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(asset.path))
+              : [],
             annotationCount: annotations.length,
             contentHash: digest(article, 16),
             manual: metaIn.manual === true,

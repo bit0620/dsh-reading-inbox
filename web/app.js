@@ -139,6 +139,7 @@ const els = {
   statsTags: $('#stats-tags'),
   statsSites: $('#stats-sites'),
   statsClose: $('#stats-close'),
+  backupZip: $('#backup-zip'),
   backupRestore: $('#backup-restore'),
   backupPanel: $('#backup-panel'),
   backupSummary: $('#backup-summary'),
@@ -2412,6 +2413,25 @@ async function deleteBackup(name) {
   }
 }
 
+async function exportBackupZip() {
+  try {
+    const response = await fetch('./api/export?format=zip')
+    if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
+    const blob = await response.blob()
+    const link = document.createElement('a')
+    const url = URL.createObjectURL(blob)
+    link.href = url
+    link.download = 'dsh-reading-inbox-backup.zip'
+    document.body.append(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1_000)
+    toast('已导出完整备份（含原文和本地图片）')
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
 async function exportAll() {
   try {
     const response = await fetch('./api/export?format=json')
@@ -2434,6 +2454,7 @@ async function exportAll() {
 if (els.exportAll) els.exportAll.addEventListener('click', exportAll)
 if (els.exportEpub) els.exportEpub.addEventListener('click', () => { void exportEpub() })
 if (els.backupNow) els.backupNow.addEventListener('click', () => { void backupNow() })
+if (els.backupZip) els.backupZip.addEventListener('click', () => { void exportBackupZip() })
 if (els.backupRestore) els.backupRestore.addEventListener('click', () => { void setBackupPanelOpen(!state.backupOpen) })
 if (els.backupClose) els.backupClose.addEventListener('click', () => { void setBackupPanelOpen(false) })
 if (els.backupList) {
@@ -2498,6 +2519,23 @@ if (els.importToggle && els.importFile) {
     }
     const file = files[0]
     try {
+      if (/\.zip$/i.test(file.name) || file.type === 'application/zip') {
+        const response = await fetch('./api/import-backup', {
+          method: 'POST',
+          headers: { 'content-type': 'application/zip' },
+          body: await file.arrayBuffer(),
+        })
+        const data = await response.json()
+        if (!response.ok || data.ok !== true) throw new Error(data.error || `导入失败：HTTP ${response.status}`)
+        const suffix = data.skipped > 0 ? `，跳过 ${data.skipped} 篇` : ''
+        toast(`导入 ${data.imported} 篇${suffix}，恢复 ${data.assets ?? 0} 个图片`)
+        await loadStats()
+        await loadList()
+        await loadViews()
+        await loadCollections()
+        await loadBackups()
+        return
+      }
       const text = await file.text()
       const trimmed = text.trimStart()
       const isOpml = /\.opml$/i.test(file.name) || /<opml\b/i.test(trimmed)

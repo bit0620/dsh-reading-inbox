@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import JSZip from 'jszip'
 import { loadConfig } from '../src/config.js'
 import { ReadingInbox } from '../src/store.js'
 
@@ -1202,6 +1203,29 @@ test('backupNow writes an export file to the data directory', async (t) => {
   assert.ok(backup.bytes > 0)
   const parsed = JSON.parse(await readFile(backup.path, 'utf8'))
   assert.equal(parsed.clips.length, 1)
+})
+
+test('exportBackupZip and importBackupZip round-trip full backups', async (t) => {
+  const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-zip-a-'))
+  const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-zip-b-'))
+  t.after(async () => {
+    await rm(dirA, { recursive: true, force: true })
+    await rm(dirB, { recursive: true, force: true })
+  })
+  const source = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirA }))
+  await source.saveText({ title: 'ZIP 备份', text: 'ZIP 正文' })
+  const buffer = await source.exportBackupZip()
+  assert.equal(buffer.subarray(0, 2).toString(), 'PK')
+  const zip = await JSZip.loadAsync(buffer)
+  const bundle = JSON.parse(await zip.file('bundle.json').async('string'))
+  assert.equal(bundle.clips.length, 1)
+  assert.match(bundle.clips[0].originalHtml, /ZIP 正文/)
+
+  const target = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
+  await target.ready()
+  const restored = await target.importBackupZip(buffer)
+  assert.equal(restored.imported, 1)
+  assert.equal((await target.list({})).total, 1)
 })
 
 test('listBackups and restoreBackup restore from exports', async (t) => {

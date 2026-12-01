@@ -773,6 +773,31 @@ test('backups API lists and restores backups', async () => {
   assert.equal(JSON.parse(deleted.body).name, 'backup-1.json')
 })
 
+test('ZIP backup export and import routes', async () => {
+  let receivedBuffer = null
+  const inbox = {
+    async exportBackupZip(options) {
+      assert.deepEqual(options, { ids: [] })
+      return Buffer.from('PK-zip')
+    },
+    async importBackupZip(buffer) {
+      receivedBuffer = buffer
+      return { imported: 1, skipped: 0, assets: 2 }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const zip = await call(route.handler, request('/dsh-reading-inbox/api/export?format=zip'))
+  assert.equal(zip.status, 200)
+  assert.equal(zip.headers['content-type'], 'application/zip')
+  assert.match(zip.headers['content-disposition'], /\.zip/)
+  const imported = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/import-backup', 'POST', {}))
+  assert.equal(imported.status, 200)
+  const body = JSON.parse(imported.body)
+  assert.equal(body.imported, 1)
+  assert.equal(body.assets, 2)
+  assert.ok(receivedBuffer.length > 0)
+})
+
 test('EPUB export route returns an attachment', async () => {
   const inbox = {
     async exportEpub() {

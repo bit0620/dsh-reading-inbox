@@ -386,6 +386,12 @@ dsh --profile inbox-web --no-open --port 4191
 1. 搜索 `is:bookmark`，应只出现书签/RSS 占位文章。
 2. 搜索 `has:image`，应只出现正文含图片的文章。
 
+### 3.49 完整备份 ZIP
+
+1. 顶栏点“完整备份”，应下载 `dsh-reading-inbox-backup.zip`。
+2. 解压后应包含 `bundle.json` 和 `assets/<clipId>/<file>` 图片。
+3. 在空数据目录通过“导入”选择该 ZIP，文章、批注、原文和本地图片应恢复。
+
 ## 4. Agent 工具
 
 在对话里说：
