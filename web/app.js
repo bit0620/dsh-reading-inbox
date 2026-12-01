@@ -12,6 +12,7 @@ const state = {
   selected: null,
   stats: null,
   listToken: 0,
+  listLoadingMore: false,
   selection: null,
   selectionColor: 'yellow',
   views: [],
@@ -759,17 +760,48 @@ function renderList() {
     fragment.append(article)
   }
   els.list.replaceChildren(fragment)
+  if (state.items.length < state.total) {
+    const more = document.createElement('button')
+    more.type = 'button'
+    more.className = 'load-more'
+    more.dataset.loadMore = ''
+    more.textContent = `加载更多（已显示 ${state.items.length} / 共 ${state.total}）`
+    els.list.append(more)
+  }
   if (state.bulk) updateBulkBar()
 }
 
-async function loadList() {
-  const token = ++state.listToken
-  renderListLoading()
+function listParams(offset = 0) {
   const params = new URLSearchParams({ status: state.status, limit: '100', sort: state.sort })
   if (state.q !== '') params.set('q', state.q)
   if (state.tag !== '') params.set('tag', state.tag)
   if (state.collection !== '') params.set('collection', state.collection)
   if (state.feed !== '') params.set('feed', state.feed)
+  if (offset > 0) params.set('offset', String(offset))
+  return params
+}
+
+async function loadMore() {
+  if (state.listLoadingMore || state.items.length >= state.total) return
+  state.listLoadingMore = true
+  const token = state.listToken
+  try {
+    const data = await api(`/items?${listParams(state.items.length).toString()}`)
+    if (token !== state.listToken) return
+    state.items = [...state.items, ...data.items]
+    state.total = data.total
+    renderList()
+  } catch (error) {
+    toast(error.message, true)
+  } finally {
+    state.listLoadingMore = false
+  }
+}
+
+async function loadList() {
+  const token = ++state.listToken
+  renderListLoading()
+  const params = listParams()
 
   try {
     const data = await api(`/items?${params.toString()}`)
@@ -2579,6 +2611,11 @@ if (els.tagRename) els.tagRename.addEventListener('click', () => { void renameAc
 if (els.tagDelete) els.tagDelete.addEventListener('click', () => { void deleteActiveTag() })
 
 els.list.addEventListener('click', event => {
+  const loadMoreButton = event.target.closest('[data-load-more]')
+  if (loadMoreButton !== null) {
+    void loadMore()
+    return
+  }
   const trashAction = event.target.closest('[data-trash-action]')
   if (trashAction !== null) {
     event.stopPropagation()

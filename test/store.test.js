@@ -194,6 +194,24 @@ test('listHighlights aggregates annotations across clips with filters', async (t
   assert.equal(queried[0].color, 'blue')
 })
 
+test('list pagination returns offset pages and total', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-pagination-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  await inbox.saveText({ title: '分页一', text: '正文一' })
+  await inbox.saveText({ title: '分页二', text: '正文二' })
+  await inbox.saveText({ title: '分页三', text: '正文三' })
+  const first = await inbox.list({ limit: 2 })
+  assert.equal(first.items.length, 2)
+  assert.equal(first.total, 3)
+  assert.equal(first.offset, 0)
+  const second = await inbox.list({ limit: 2, offset: 2 })
+  assert.equal(second.items.length, 1)
+  assert.equal(second.total, 3)
+  assert.equal(second.offset, 2)
+  assert.notEqual(second.items[0].id, first.items[0].id)
+})
+
 test('concurrent clips of the same URL keep a single index entry', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   const server = createServer((_req, res) => {

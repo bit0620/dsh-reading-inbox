@@ -1087,6 +1087,23 @@ mark.hl.pulse {
 
 .bulk-bar input { flex: 1 1 120px; }
 
+.load-more {
+  display: block;
+  width: calc(100% - 20px);
+  margin: 10px;
+  height: 34px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.load-more:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
 .item.bulk-mode { padding-left: 34px; }
 
 .item-check {
