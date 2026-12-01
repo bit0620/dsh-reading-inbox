@@ -743,6 +743,7 @@ export function registerTools(ctx, { inbox }) {
             },
             required: ['title', 'site', 'url', 'entries'],
           },
+          feedId: { type: 'string' },
           imported: { type: 'integer' },
           skipped: { type: 'integer' },
           limit: { type: 'integer' },
@@ -784,6 +785,107 @@ export function registerTools(ctx, { inbox }) {
         signal: exec.signal,
       })
       return { ok: true, ...result }
+    },
+  })
+
+  ctx.tools.register({
+    name: 'reading_feeds',
+    description:
+      'Manage saved RSS/Atom subscriptions. action list shows saved feeds and their last refresh status; ' +
+      'refresh fetches new entries for one feed (with id) or all feeds; remove deletes a subscription but keeps ' +
+      'already imported clips. Use this after the user has imported a feed and asks to refresh or unsubscribe.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['list', 'refresh', 'remove'] },
+        id: { type: 'string', description: 'Feed id for refresh/remove; omit to refresh all feeds.' },
+        limit: { type: 'integer', description: 'Maximum entries per feed when refreshing, default 20.' },
+      },
+      required: ['action'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          feeds: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                id: { type: 'string' },
+                url: { type: 'string' },
+                title: { type: 'string' },
+                site: { type: 'string' },
+                tags: { type: 'array', items: { type: 'string' } },
+                count: { type: 'integer' },
+                lastFetchedAt: { type: 'string' },
+                lastImportedAt: { type: 'string' },
+                lastImported: { type: 'integer' },
+                lastSkipped: { type: 'integer' },
+                lastError: { type: 'string' },
+              },
+              required: ['id', 'url', 'title', 'site', 'tags', 'count', 'lastFetchedAt', 'lastImportedAt', 'lastImported', 'lastSkipped', 'lastError'],
+            },
+          },
+          imported: { type: 'integer' },
+          skipped: { type: 'integer' },
+          results: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                id: { type: 'string' },
+                title: { type: 'string' },
+                imported: { type: 'integer' },
+                skipped: { type: 'integer' },
+                error: { type: 'string' },
+              },
+              required: ['id', 'title', 'imported', 'skipped', 'error'],
+            },
+          },
+        },
+        required: ['ok'],
+      },
+      render: (args, value) => {
+        if (args?.action === 'list') {
+          const lines = [`订阅源：${value.feeds.length} 个`, '']
+          for (const feed of value.feeds) {
+            lines.push(`- [${feed.id}] ${feed.title}（${feed.count} 篇，${feed.url}）`)
+            if (feed.lastError) lines.push(`  最近错误：${feed.lastError}`)
+          }
+          if (value.feeds.length === 0) lines.push('（还没有订阅源）')
+          return text(lines.join('\n'))
+        }
+        if (args?.action === 'refresh') {
+          const lines = [`刷新完成：导入 ${value.imported ?? 0} 条，跳过 ${value.skipped ?? 0} 条`]
+          for (const result of value.results ?? []) {
+            lines.push(`- ${result.title}: 导入 ${result.imported}，跳过 ${result.skipped}${result.error ? `，错误：${result.error}` : ''}`)
+          }
+          return text(lines.join('\n'))
+        }
+        return text(`已删除订阅源；剩余 ${value.feeds?.length ?? 0} 个`)
+      },
+    },
+    timeoutMs: 180_000,
+    isConcurrencySafe: () => false,
+    async execute(args, exec) {
+      if (args?.action === 'list') {
+        return { ok: true, feeds: await inbox.listFeeds() }
+      }
+      if (args?.action === 'refresh') {
+        return { ok: true, ...await inbox.refreshFeeds({ id: args.id, limit: args.limit, signal: exec.signal }) }
+      }
+      if (args?.action === 'remove') {
+        if (typeof args.id !== 'string' || args.id.trim() === '') throw new Error('reading_feeds remove requires `id`')
+        await inbox.removeFeed(args.id)
+        return { ok: true, feeds: await inbox.listFeeds() }
+      }
+      throw new Error(`未知 action：${args?.action}`)
     },
   })
 

@@ -807,6 +807,18 @@ test('imports RSS entries as fetch-on-demand placeholder clips', async (t) => {
   const again = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10 })
   assert.equal(again.imported, 0)
   assert.equal(again.skipped, 2)
+  assert.ok(result.feedId)
+
+  const feeds = await inbox.listFeeds()
+  assert.equal(feeds.length, 1)
+  assert.equal(feeds[0].title, '测试订阅')
+  assert.equal(feeds[0].count, 2)
+  const refreshed = await inbox.refreshFeeds()
+  assert.equal(refreshed.imported, 0)
+  assert.equal(refreshed.skipped, 2)
+  const removed = await inbox.removeFeed(feeds[0].id)
+  assert.equal(removed.count, 0)
+  assert.equal((await inbox.list({})).total, 2)
 })
 
 test('renames, merges and deletes tags across clips', async (t) => {

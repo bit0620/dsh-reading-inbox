@@ -202,17 +202,32 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, clip: result })
   }
 
-  if (segments[0] === 'feeds' && segments.length === 2 && segments[1] === 'import') {
-    if (method !== 'POST') return writeError(res, 405, 'method not allowed')
-    const body = await readJsonBody(req)
-    if (typeof body.url !== 'string' || body.url.trim() === '') {
-      return writeError(res, 400, '缺少 url')
+  if (segments[0] === 'feeds') {
+    if (segments.length === 1 && method === 'GET') {
+      const feeds = await inbox.listFeeds()
+      return writeJson(res, 200, { ok: true, feeds, total: feeds.length })
     }
-    const result = await inbox.importFeed(body.url, {
-      limit: body.limit,
-      tags: Array.isArray(body.tags) ? body.tags : [],
-    })
-    return writeJson(res, 200, { ok: true, ...result })
+    if (segments.length === 2 && segments[1] === 'import' && method === 'POST') {
+      const body = await readJsonBody(req)
+      if (typeof body.url !== 'string' || body.url.trim() === '') {
+        return writeError(res, 400, '缺少 url')
+      }
+      const result = await inbox.importFeed(body.url, {
+        limit: body.limit,
+        tags: Array.isArray(body.tags) ? body.tags : [],
+      })
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+    if (segments.length === 2 && segments[1] === 'refresh' && method === 'POST') {
+      const body = await readJsonBody(req)
+      const result = await inbox.refreshFeeds({ id: body.id, limit: body.limit })
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+    if (segments.length === 2 && method === 'DELETE') {
+      const result = await inbox.removeFeed(decodeSegment(segments[1]))
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+    return writeError(res, 405, 'method not allowed')
   }
 
   if (segments[0] === 'tags') {

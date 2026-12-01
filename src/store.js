@@ -26,6 +26,7 @@ const MAX_COLLECTION_NAME = 60
 const MAX_COLLECTION_DESCRIPTION = 200
 const MAX_COLLECTIONS_PER_CLIP = 50
 const MAX_BULK_ITEMS = 200
+const MAX_FEEDS = 500
 const ASSET_EXTENSIONS = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -325,6 +326,7 @@ export class ReadingInbox {
     this.indexPath = join(this.dir, 'index.json')
     this.viewsPath = join(this.dir, 'views.json')
     this.collectionsPath = join(this.dir, 'collections.json')
+    this.feedsPath = join(this.dir, 'feeds.json')
     this.trashDir = join(this.dir, 'trash')
     this.trashPath = join(this.dir, 'trash.json')
     this.warnings = []
@@ -333,6 +335,7 @@ export class ReadingInbox {
     this._byId = new Map()
     this._byUrl = new Map()
     this._collections = []
+    this._feeds = []
     this._trash = []
     this._trashIds = new Set()
     this._search = null
@@ -392,6 +395,7 @@ export class ReadingInbox {
       }
     }
     this._collections = await this.readCollections()
+    this._feeds = await this.readFeeds()
     this._trash = await this.readTrash()
     this._trashIds = new Set(this._trash.map(item => item.id))
     return this
@@ -870,6 +874,133 @@ export class ReadingInbox {
     }
   }
 
+  async readFeeds() {
+    try {
+      const raw = await readFile(this.feedsPath, 'utf8')
+      const parsed = JSON.parse(raw)
+      const source = Array.isArray(parsed?.feeds) ? parsed.feeds : []
+      const seen = new Set()
+      const result = []
+      for (const item of source) {
+        if (item === null || typeof item !== 'object') continue
+        const id = safeClipId(item.id)
+        const url = typeof item.url === 'string' ? item.url.trim() : ''
+        if (id === null || url === '' || seen.has(id)) continue
+        seen.add(id)
+        result.push({
+          id,
+          url,
+          title: String(item.title ?? '').slice(0, 200),
+          site: String(item.site ?? '').slice(0, 300),
+          tags: normalizeTags(item.tags),
+          addedAt: typeof item.addedAt === 'string' ? item.addedAt : nowIso(),
+          lastFetchedAt: typeof item.lastFetchedAt === 'string' ? item.lastFetchedAt : '',
+          lastImportedAt: typeof item.lastImportedAt === 'string' ? item.lastImportedAt : '',
+          lastImported: Number.isInteger(item.lastImported) ? item.lastImported : 0,
+          lastSkipped: Number.isInteger(item.lastSkipped) ? item.lastSkipped : 0,
+          lastError: String(item.lastError ?? '').slice(0, 500),
+        })
+        if (result.length >= MAX_FEEDS) break
+      }
+      return result
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        this.warnings.push(`订阅源读取失败：${error instanceof Error ? error.message : String(error)}`)
+      }
+      return []
+    }
+  }
+
+  async writeFeeds() {
+    await writeJsonAtomic(this.feedsPath, { version: 1, feeds: this._feeds })
+  }
+
+  publicFeed(feed) {
+    return {
+      ...feed,
+      tags: normalizeTags(feed.tags),
+      count: this._clips.filter(meta => meta.feedId === feed.id).length,
+    }
+  }
+
+  async listFeeds() {
+    await this.ready()
+    return this._feeds.map(feed => this.publicFeed(feed))
+  }
+
+  async upsertFeed(url, title, site, tags = []) {
+    const now = nowIso()
+    let feed = this._feeds.find(item => item.url === url)
+    if (feed === undefined) {
+      if (this._feeds.length >= MAX_FEEDS) throw new Error(`订阅源数量已达上限（${MAX_FEEDS}）`)
+      feed = {
+        id: `feed-${digest(url, 10)}`,
+        url,
+        title: String(title ?? '').slice(0, 200),
+        site: String(site ?? '').slice(0, 300),
+        tags: normalizeTags(tags),
+        addedAt: now,
+        lastFetchedAt: '',
+        lastImportedAt: '',
+        lastImported: 0,
+        lastSkipped: 0,
+        lastError: '',
+      }
+      this._feeds.push(feed)
+    } else {
+      if (String(title ?? '').trim() !== '') feed.title = String(title).slice(0, 200)
+      if (String(site ?? '').trim() !== '') feed.site = String(site).slice(0, 300)
+      if (normalizeTags(tags).length > 0) feed.tags = normalizeTags(tags)
+    }
+    await this.writeFeeds()
+    return feed
+  }
+
+  async removeFeed(id) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const before = this._feeds.length
+      this._feeds = this._feeds.filter(feed => feed.id !== String(id))
+      if (this._feeds.length === before) throw new Error(`找不到订阅源：${id}`)
+      await this.writeFeeds()
+      return { count: this._feeds.length }
+    })
+  }
+
+  async refreshFeeds(options = {}) {
+    await this.ready()
+    const selected = options.id === undefined
+      ? this._feeds
+      : this._feeds.filter(feed => feed.id === String(options.id))
+    if (selected.length === 0) throw new Error(options.id === undefined ? '还没有订阅源' : `找不到订阅源：${options.id}`)
+    const results = []
+    let imported = 0
+    let skipped = 0
+    for (const feed of selected) {
+      try {
+        const result = await this.importFeed(feed.url, {
+          limit: options.limit ?? 20,
+          tags: feed.tags,
+          save: true,
+          signal: options.signal,
+        })
+        imported += result.imported
+        skipped += result.skipped
+        results.push({ id: feed.id, title: feed.title, imported: result.imported, skipped: result.skipped, error: '' })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        const current = this._feeds.find(item => item.id === feed.id)
+        if (current !== undefined) {
+          current.lastFetchedAt = nowIso()
+          current.lastError = message.slice(0, 500)
+          await this.writeFeeds()
+        }
+        results.push({ id: feed.id, title: feed.title, imported: 0, skipped: 0, error: message })
+      }
+    }
+    return { results, imported, skipped, feeds: await this.listFeeds() }
+  }
+
   async readTrash() {
     try {
       const raw = await readFile(this.trashPath, 'utf8')
@@ -1340,6 +1471,7 @@ export class ReadingInbox {
         metaPath: `clips/${id}/meta.json`,
       }
       if (input.bookmark === true) meta.bookmark = true
+      if (typeof input.feedId === 'string' && input.feedId !== '') meta.feedId = input.feedId.slice(0, 120)
       meta.original = originalInfo(originalHtml, meta.htmlPath, meta.clippedAt, {
         contentType: 'text/html',
         charset: 'utf-8',
@@ -1372,6 +1504,9 @@ export class ReadingInbox {
     if (parsed.entries.length === 0) throw new Error('订阅源里没有找到文章')
     const limit = Math.max(1, Math.min(100, Number(options.limit) || 20))
     const userTags = normalizeTags(options.tags)
+    const feedRecord = options.save === false
+      ? undefined
+      : await this.upsertFeed(fetched.finalUrl, parsed.title, parsed.site, userTags)
     let imported = 0
     let skipped = 0
     const errors = []
@@ -1389,6 +1524,7 @@ export class ReadingInbox {
           site: parsed.title,
           bookmark: true,
           feed: true,
+          feedId: feedRecord?.id,
         }, { persist: false })
         if (result.duplicate) skipped += 1
         else imported += 1
@@ -1401,6 +1537,14 @@ export class ReadingInbox {
       }
     }
     if (imported > 0) await this.persist()
+    if (feedRecord !== undefined) {
+      feedRecord.lastFetchedAt = nowIso()
+      feedRecord.lastImportedAt = nowIso()
+      feedRecord.lastImported = imported
+      feedRecord.lastSkipped = skipped
+      feedRecord.lastError = ''
+      await this.writeFeeds()
+    }
     return {
       feed: {
         title: parsed.title,
@@ -1408,6 +1552,7 @@ export class ReadingInbox {
         url: fetched.finalUrl,
         entries: parsed.entries.length,
       },
+      feedId: feedRecord?.id ?? '',
       imported,
       skipped,
       limit,

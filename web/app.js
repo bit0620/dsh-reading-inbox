@@ -14,6 +14,7 @@ const state = {
   selectionColor: 'yellow',
   views: [],
   collections: [],
+  feeds: [],
   aiEnabled: false,
   trash: false,
   trashItems: [],
@@ -62,6 +63,8 @@ const els = {
   viewCancel: $('#view-cancel'),
   collections: $('#collections'),
   createCollection: $('#create-collection'),
+  feeds: $('#feeds'),
+  refreshFeeds: $('#refresh-feeds'),
   collectionForm: $('#collection-form'),
   collectionName: $('#collection-name'),
   collectionCancel: $('#collection-cancel'),
@@ -401,6 +404,71 @@ async function loadCollections() {
     renderCollections()
     renderBulkCollections()
     if (state.items.length > 0) renderList()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+function renderFeeds() {
+  if (!els.feeds) return
+  const fragment = document.createDocumentFragment()
+  for (const feed of state.feeds) {
+    const chip = document.createElement('span')
+    chip.className = 'view-chip'
+    const refresh = document.createElement('button')
+    refresh.type = 'button'
+    refresh.className = 'view-name'
+    refresh.textContent = `${feed.title || feed.url} ${feed.count}`
+    refresh.title = `${feed.url}；点击刷新`
+    refresh.dataset.feedId = feed.id
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.className = 'view-remove'
+    remove.textContent = '×'
+    remove.title = '退订（已导入文章保留）'
+    remove.dataset.removeFeed = feed.id
+    chip.append(refresh, remove)
+    fragment.append(chip)
+  }
+  els.feeds.replaceChildren(fragment)
+}
+
+async function loadFeeds() {
+  if (!els.feeds) return
+  try {
+    const data = await api('/feeds')
+    state.feeds = Array.isArray(data.feeds) ? data.feeds : []
+    renderFeeds()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function refreshFeeds(id = '') {
+  try {
+    const data = await api('/feeds/refresh', {
+      method: 'POST',
+      body: JSON.stringify(id === '' ? {} : { id }),
+    })
+    const failed = (data.results ?? []).filter(result => result.error !== '')
+    const suffix = failed.length > 0 ? `，${failed.length} 个失败` : ''
+    toast(`刷新订阅：导入 ${data.imported ?? 0} 条，跳过 ${data.skipped ?? 0} 条${suffix}`)
+    await loadStats()
+    await loadFeeds()
+    await loadList()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function removeFeed(id) {
+  const feed = state.feeds.find(item => item.id === id)
+  if (feed === undefined) return
+  if (!window.confirm(`退订「${feed.title || feed.url}」？已导入的文章会保留。`)) return
+  try {
+    await api(`/feeds/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    toast('已退订')
+    await loadFeeds()
   } catch (error) {
     toast(error.message, true)
   }
@@ -1498,6 +1566,7 @@ async function importFeed() {
     const suffix = data.skipped > 0 ? `，跳过 ${data.skipped} 条` : ''
     toast(`已从「${data.feed.title}」导入 ${data.imported} 条${suffix}`)
     await loadStats()
+    await loadFeeds()
     await loadList()
   } catch (error) {
     toast(error.message, true)
@@ -1622,6 +1691,19 @@ if (els.collections) {
     if (apply !== null) setCollection(apply.dataset.collectionId)
   })
 }
+if (els.feeds) {
+  els.feeds.addEventListener('click', event => {
+    const remove = event.target.closest('[data-remove-feed]')
+    if (remove !== null) {
+      event.stopPropagation()
+      void removeFeed(remove.dataset.removeFeed)
+      return
+    }
+    const refresh = event.target.closest('[data-feed-id]')
+    if (refresh !== null) void refreshFeeds(refresh.dataset.feedId)
+  })
+}
+if (els.refreshFeeds) els.refreshFeeds.addEventListener('click', () => { void refreshFeeds() })
 if (els.collectionClear) els.collectionClear.addEventListener('click', clearCollection)
 
 els.tabs.addEventListener('click', async event => {
@@ -1951,4 +2033,5 @@ loadHealth()
 loadStats()
 loadViews()
 loadCollections()
+loadFeeds()
 loadList()

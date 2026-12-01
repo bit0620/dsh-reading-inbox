@@ -503,3 +503,46 @@ test('tags API lists, renames and deletes tags', async () => {
   assert.equal(deleted.status, 200)
   assert.deepEqual(calls.at(-1), ['delete', '新标签'])
 })
+
+test('feeds API lists, refreshes and removes subscriptions', async () => {
+  const calls = []
+  const feed = {
+    id: 'feed-1',
+    url: 'https://example.com/feed.xml',
+    title: '测试订阅',
+    site: 'https://example.com',
+    tags: [],
+    count: 2,
+    lastFetchedAt: '',
+    lastImportedAt: '',
+    lastImported: 0,
+    lastSkipped: 0,
+    lastError: '',
+  }
+  const inbox = {
+    async listFeeds() {
+      return [feed]
+    },
+    async refreshFeeds(options) {
+      calls.push(['refresh', options])
+      return { results: [], imported: 0, skipped: 0, feeds: [feed] }
+    },
+    async removeFeed(id) {
+      calls.push(['remove', id])
+      return { count: 0 }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+
+  const listed = await call(route.handler, request('/dsh-reading-inbox/api/feeds'))
+  assert.equal(listed.status, 200)
+  assert.equal(JSON.parse(listed.body).total, 1)
+
+  const refreshed = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/feeds/refresh', 'POST', { id: 'feed-1', limit: 5 }))
+  assert.equal(refreshed.status, 200)
+  assert.deepEqual(calls.at(-1), ['refresh', { id: 'feed-1', limit: 5 }])
+
+  const removed = await call(route.handler, request('/dsh-reading-inbox/api/feeds/feed-1', { method: 'DELETE' }))
+  assert.equal(removed.status, 200)
+  assert.deepEqual(calls.at(-1), ['remove', 'feed-1'])
+})

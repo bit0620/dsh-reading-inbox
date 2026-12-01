@@ -39,12 +39,13 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **回收站**：删除文章会先移入回收站，可以随时恢复；只有“彻底删除”或“清空回收站”才会移除文件。回收站内容不参与检索、合集计数和备份导出。
 - **批量操作**：列表进入“批量”模式后可多选文章，一次修改状态、加标签、加入合集或移入回收站；Agent 可用 `reading_bulk` 完成同样的批量更新/删除。
 - **RSS/Atom 订阅导入**：点“RSS”粘贴订阅地址，即可把最新条目导入收件箱；条目先保存标题、摘要、作者、日期和来源，详情页再按需抓取完整正文，重复 URL 自动跳过。
+- **RSS 订阅管理**：导入的订阅保存在 `feeds.json`，左侧显示订阅源，可一键刷新全部或单个订阅；退订只删除订阅，已导入文章保留。Agent 可用 `reading_feeds` 查看、刷新和退订。
 - **标签管理**：标签筛选中可直接重命名或删除标签，重命名会合并到已有标签并同步所有文章、检索索引和来源记录；Agent 可用 `reading_tags` 查看/重命名/删除标签。
 - **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、回收站、RSS 导入、详情阅读、复制链接、导出 Markdown。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题、标签和批注权重更高，正文和批注引文/笔记都能搜到；搜索结果里的命中词会高亮。纯本地，不调用模型。
 - **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`collection:阅读清单`、`site:example.com`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`、`has:note`；结果带命中 snippet；常用查询可存成视图，Agent 可先调用 `reading_views` 查看名称，再把 `view` 传给 `reading_search` / `reading_list` 复用。
-- **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_tags`、`reading_collections`、`reading_export`、`reading_import`、`reading_import_feed`、`reading_repair`、`reading_read`、`reading_update`、`reading_bulk`、`reading_trash`、`reading_highlight`、`reading_enrich`。
+- **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_tags`、`reading_collections`、`reading_export`、`reading_import`、`reading_import_feed`、`reading_feeds`、`reading_repair`、`reading_read`、`reading_update`、`reading_bulk`、`reading_trash`、`reading_highlight`、`reading_enrich`。
 - **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
 - **中文网页友好**：自动识别 GBK / GB2312 / UTF-8 / Big5 编码，避免乱码。
 - **安全默认**：只允许 http/https；逐跳校验重定向；DNS 解析结果在连接时再校验一次（防 DNS rebinding）；拒绝本机/内网/云元数据地址；5 MB、20 秒、5 次重定向的硬上限。
@@ -61,7 +62,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.20.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.21.0`。
 
 直接从 GitHub 安装：
 
@@ -95,7 +96,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 10. 标签会显示来源：AI 生成的标签带“AI”徽标，手动、默认和自动提取的标签可在悬停提示里区分；再次生成摘要只会替换 AI 标签。
 11. 详情页“删除”会把文章移入回收站；顶栏“回收站”里可以恢复文章，或彻底删除、清空回收站。删除不会影响原文快照和批注，恢复后两者都会回来。
 12. 顶栏“批量”进入多选模式：勾选多篇文章后，可以统一改状态、加标签、加入合集，或一次移入回收站；按 Esc 退出批量模式。
-13. 顶栏“RSS”输入 RSS/Atom 订阅地址，会把最新条目导入收件箱；打开占位条目后可点“抓取正文”获取完整文章。
+13. 顶栏“RSS”输入 RSS/Atom 订阅地址，会把最新条目导入收件箱并保存订阅；左侧订阅源 chip 可单独刷新，旁边“刷新订阅”刷新全部，× 退订但保留已导入文章。
 
 ### 让 Agent 帮你
 
@@ -134,6 +135,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `reading_export` | 备份导出到数据目录 `exports/`：`format` 为 `json` / `markdown`，可用 `ids` 或 `view` 选择子集，JSON 可含原文快照。返回路径、字节数、sha256，不返回全文。 |
 | `reading_import` | 从数据目录 `exports/` 或 `imports/` 的 JSON 备份导入；重复 URL/ID 跳过，按条报告错误和导入计数。 |
 | `reading_import_feed` | 导入 RSS/Atom 订阅的最新条目，保存为占位文章（标题、摘要、作者、日期和来源）；最多 100 条，重复 URL 跳过，完整正文可在详情页再抓取。 |
+| `reading_feeds` | 管理已保存的订阅源：`list` 查看，`refresh` 刷新单个（传 `id`）或全部，`remove` 退订（已导入文章保留）。 |
 | `reading_repair` | 检查并修复离线图片：缺失的本地图片按记录的源 URL 重新下载，剩余远程图片本地化；`dryRun: true` 只报告不写。 |
 | `reading_read` | 按 id 读取 Markdown 切片；用 `offset` / `nextOffset` 翻长文，`hasMore` 判断是否读完；同时返回该文章的批注列表（`annotations`），避免 Agent 再单独调用 `reading_highlight list`。 |
 | `reading_update` | 修改阅读状态或标签。状态：`unread` / `reading` / `read` / `archived`；传入的标签会记为手动来源。 |
@@ -159,7 +161,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | 单篇最多本地化图片数 |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | AI 摘要最多送入模型的正文字符数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.20 ...` | 抓取时的 User-Agent |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.21 ...` | 抓取时的 User-Agent |
 | `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | 设为 `1` 时拒绝 Clash/Mihomo TUN 的 `198.18.0.0/15` fake-IP；更严格，但会让 fake-IP 环境无法剪藏 |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | 空 | 默认标签，逗号分隔；用户没给标签时生效 |
@@ -171,6 +173,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 ├── index.json                  # 元数据 + 全文检索的源数据
 ├── views.json                  # 保存的检索视图
 ├── collections.json            # 合集定义
+├── feeds.json                  # RSS/Atom 订阅源
 ├── trash.json                  # 回收站条目
 ├── trash/                      # 回收站里的文章目录（可恢复）
 ├── exports/                    # reading_export 生成的备份
@@ -225,7 +228,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 91 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度、标签来源与标签管理、书签导入、RSS/Atom 导入、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、阅读工具批注返回、客户端 bundle
+npm test               # 93 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -242,7 +245,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.20.0，刻意不做大而全：
+当前版本是 0.21.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -260,7 +263,7 @@ npm run verify         # 端到端自检
 - [x] 搜索结果命中词高亮；检索仍是本地 BM25 风格排序，不做语义检索。
 - [x] 回收站（软删除 + 恢复 + 彻底删除/清空，界面与 `reading_trash` 工具）。
 - [x] 批量操作（多选后批量改状态/加标签/加入合集/移入回收站，`reading_bulk` 工具）。
-- [x] RSS/Atom 订阅导入（最新条目导入为占位文章，完整正文按需抓取）。
+- [x] RSS/Atom 订阅导入与订阅管理（最新条目导入为占位文章、刷新全部/单个、退订保留文章）。
 - [x] 批注内容进入全文检索（引文和笔记可搜索，支持 `has:note` 过滤）。
 - [x] 标签管理（全局重命名/合并、删除，`reading_tags` 工具与筛选栏入口）。
 

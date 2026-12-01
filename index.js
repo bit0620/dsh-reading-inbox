@@ -13,9 +13,9 @@ const webDir = fileURLToPath(new URL('./web/', import.meta.url))
 
 /**
  * Mount the reading inbox: storage under ~/.dsh-reading-inbox, a web panel on
- * the host webserver, seventeen reading_* tools, a /inbox command, and one
+ * the host webserver, eighteen reading_* tools, a /inbox command, and one
  * system prompt section so the model knows when to clip, save text, search,
- * annotate, bulk-edit, import feeds, manage tags and enrich.
+ * annotate, bulk-edit, import/refresh feeds, manage tags and enrich.
  */
 export function apply(ctx) {
   const config = loadConfig()
@@ -96,7 +96,7 @@ export function apply(ctx) {
         '当用户说离线文章图片坏了、缺图，或迁移数据目录后要检查归档时，调用 reading_repair；dryRun 只报告不写。',
         '当用户要求删除文章、恢复误删或清空回收站时，调用 reading_trash：delete 把文章移到回收站（可恢复），restore 还原，purge 彻底删除单篇，empty 清空回收站。',
         '当用户要求查看、重命名、合并或删除标签时，调用 reading_tags：list 查看标签计数，rename 传 from/to，delete 传 tag。',
-        '当用户给出 RSS/Atom 订阅地址，或要求订阅博客/新闻源时，调用 reading_import_feed 导入最新条目；条目先保存为占位文章，详情页可再抓取完整正文。',
+        '当用户给出 RSS/Atom 订阅地址，或要求订阅博客/新闻源时，调用 reading_import_feed 导入最新条目；条目先保存为占位文章，详情页可再抓取完整正文。已保存的订阅可以用 reading_feeds 查看、刷新或退订。',
         '当用户一次要处理多篇文章（批量标记已读/未读、加标签、移入合集或删除）时，调用 reading_bulk：update 传 ids 和 status/addTags/removeTags/collectionId，trash 传 ids 批量移入回收站。', '当用户要求划线、高亮、批注、标记重点时，调用 reading_highlight：create 传 clip id 和原文中的 quote，可选 note/color；list 查看已有批注；update/delete 需要 annotationId。',
         '当用户要求总结、写摘要或自动打标签时，调用 reading_enrich；它使用 DSH 的默认模型，结果写回收件箱。',
         '不要编造收件箱里没有的内容；如果搜索没有结果，明确说没有保存过。',

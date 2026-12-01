@@ -97,6 +97,32 @@ function collectTools() {
       async listTags() {
         return [{ name: '旧标签', count: 2 }]
       },
+      async listFeeds() {
+        return [{
+          id: 'feed-1',
+          url: 'https://example.com/feed.xml',
+          title: '测试订阅',
+          site: 'https://example.com',
+          tags: [],
+          count: 2,
+          lastFetchedAt: '',
+          lastImportedAt: '',
+          lastImported: 0,
+          lastSkipped: 0,
+          lastError: '',
+        }]
+      },
+      async refreshFeeds() {
+        return {
+          results: [{ id: 'feed-1', title: '测试订阅', imported: 2, skipped: 0, error: '' }],
+          imported: 2,
+          skipped: 0,
+          feeds: [],
+        }
+      },
+      async removeFeed() {
+        return { count: 0 }
+      },
       async renameTag(from, to) {
         return { from, to, affected: 2 }
       },
@@ -398,4 +424,20 @@ test('reading_tags lists, renames and deletes tags', async () => {
   const deleted = await tool.execute({ action: 'delete', tag: '新标签' }, {})
   assert.equal(deleted.affected, 2)
   assert.match(tool.output.render({ action: 'delete' }, deleted)[0].text, /已删除/)
+})
+
+test('reading_feeds lists, refreshes and removes subscriptions', async () => {
+  const tool = collectTools().get('reading_feeds')
+  assert.ok(tool)
+  const listed = await tool.execute({ action: 'list' }, {})
+  assert.equal(listed.feeds[0].title, '测试订阅')
+  assert.match(tool.output.render({ action: 'list' }, listed)[0].text, /订阅源：1 个/)
+
+  const refreshed = await tool.execute({ action: 'refresh' }, {})
+  assert.equal(refreshed.imported, 2)
+  assert.match(tool.output.render({ action: 'refresh' }, refreshed)[0].text, /刷新完成/)
+
+  const removed = await tool.execute({ action: 'remove', id: 'feed-1' }, {})
+  assert.equal(removed.ok, true)
+  assert.match(tool.output.render({ action: 'remove' }, removed)[0].text, /已删除订阅源/)
 })
