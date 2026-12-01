@@ -45,7 +45,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. Tag inputs autocomplete from existing tags. The agent can manage tags with `reading_tags`.
 - **List sorting** — sort by newest, oldest, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
 - **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
-- **Browser bookmarklet** — the “Bookmark” panel provides a drag-to-bookmarks-bar button that opens the inbox and clips the current page automatically, without a browser extension.
+- **Browser bookmarklet** — the “Bookmark” panel provides two drag-to-bookmarks-bar buttons: clip the current page automatically, or fill the paste-text panel with the current selection, without a browser extension.
 - **Reader settings** — adjust font size (A−/A/A+), line height and theme (system/light/sepia/dark) in the detail view; preferences persist in localStorage.
 - **Article outline** — long articles get an automatic H1–H3 table of contents; click an entry to jump to that section.
 - **In-article find** — type a keyword in the detail view to highlight every match, show the match count and jump to the first hit.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.77.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.78.0`.
 
 From GitHub:
 
@@ -270,7 +270,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.77.0 is deliberately small:
+0.78.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -305,7 +305,7 @@ Layout:
 - [x] List sorting (newest/oldest/title/words/progress, `sort` argument for agents).
 - [x] Reading overview (top-bar word/annotation stats and the `reading_stats` tool).
 - [x] OPML subscription import/export (migrate RSS subscription lists).
-- [x] Browser bookmarklet (one-click clipping from the bookmarks bar).
+- [x] Browser bookmarklet (clip a link or capture the current selection from the bookmarks bar).
 - [x] Reader settings (font size/line height/theme, persisted in localStorage).
 - [x] Article outline (automatic H1–H3 table of contents with jump links).
 - [x] Data audit (missing files, original hashes, annotation counts, orphan directories, `reading_audit`).

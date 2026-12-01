@@ -77,6 +77,7 @@ const els = {
   bookmarkletToggle: $('#bookmarklet-toggle'),
   bookmarkletPanel: $('#bookmarklet-panel'),
   bookmarkletLink: $('#bookmarklet-link'),
+  bookmarkletSelectionLink: $('#bookmarklet-selection-link'),
   bookmarkletClose: $('#bookmarklet-close'),
   textPanel: $('#text-panel'),
   textForm: $('#text-form'),
@@ -2353,14 +2354,18 @@ if (els.textForm) {
   })
 }
 
-function bookmarkletHref() {
+function bookmarkletHref(selectionMode = false) {
   const pluginUrl = new URL('./', location.href).toString()
+  if (selectionMode) {
+    return `javascript:(()=>{const u=encodeURIComponent(location.href);const t=encodeURIComponent(document.title);const s=encodeURIComponent(String(window.getSelection()||''));const w=window.open('${pluginUrl}?clip='+u+'&title='+t+'&selection='+s,'dsh-reading-inbox');if(!w)alert('请允许本站弹窗后重试');})()`
+  }
   return `javascript:(()=>{const u=encodeURIComponent(location.href);const w=window.open('${pluginUrl}?clip='+u,'dsh-reading-inbox');if(!w)alert('请允许本站弹窗后重试');})()`
 }
 
 function showBookmarkletPanel() {
   if (!els.bookmarkletPanel) return
   els.bookmarkletLink.href = bookmarkletHref()
+  if (els.bookmarkletSelectionLink) els.bookmarkletSelectionLink.href = bookmarkletHref(true)
   els.bookmarkletPanel.hidden = false
 }
 
@@ -2372,7 +2377,19 @@ function consumeClipParam() {
   const params = new URLSearchParams(location.search)
   const clip = params.get('clip')
   if (clip === null || clip.trim() === '') return
+  const title = params.get('title') ?? ''
+  const selection = params.get('selection') ?? ''
   history.replaceState({}, '', location.pathname)
+  if (selection.trim() !== '') {
+    showTextPanel()
+    els.textTitle.value = title.trim()
+    els.textUrl.value = clip.trim()
+    els.textTags.value = ''
+    els.textBody.value = selection.trim()
+    els.textBody.focus()
+    toast('已填入选中文字，确认后保存')
+    return
+  }
   els.clipUrl.value = clip
   els.clipForm.requestSubmit()
 }
