@@ -146,6 +146,9 @@ const els = {
   backupList: $('#backup-list'),
   backupClose: $('#backup-close'),
   tagSuggestions: $('#tag-suggestions'),
+  imagePreview: $('#image-preview'),
+  imagePreviewImg: $('#image-preview-img'),
+  imagePreviewClose: $('#image-preview-close'),
   toast: $('#toast'),
 }
 
@@ -1466,6 +1469,18 @@ function scrollToAnnotation(annotationId) {
   setTimeout(() => mark.classList.remove('pulse'), 1200)
 }
 
+function openImagePreview(src) {
+  if (!els.imagePreview || !els.imagePreviewImg || src === '') return
+  els.imagePreviewImg.src = src
+  els.imagePreview.hidden = false
+}
+
+function closeImagePreview() {
+  if (!els.imagePreview) return
+  els.imagePreview.hidden = true
+  if (els.imagePreviewImg) els.imagePreviewImg.src = ''
+}
+
 function hideSelectionToolbar() {
   if (!els.selectionToolbar) return
   els.selectionToolbar.hidden = true
@@ -2744,6 +2759,12 @@ els.list.addEventListener('keydown', event => {
 })
 
 els.detail.addEventListener('click', async event => {
+  const image = event.target.closest('.article img')
+  if (image !== null) {
+    event.preventDefault()
+    openImagePreview(image.src)
+    return
+  }
   const related = event.target.closest('[data-related-id]')
   if (related !== null) {
     void select(related.dataset.relatedId)
@@ -3018,6 +3039,12 @@ els.detail.addEventListener('scroll', () => {
   scheduleSaveProgress()
 }, { passive: true })
 window.addEventListener('resize', hideSelectionToolbar)
+if (els.imagePreviewClose) els.imagePreviewClose.addEventListener('click', closeImagePreview)
+if (els.imagePreview) {
+  els.imagePreview.addEventListener('click', event => {
+    if (event.target === els.imagePreview) closeImagePreview()
+  })
+}
 els.detail.addEventListener('keydown', event => {
   if (event.key !== 'Enter') return
   const input = event.target.closest?.('.annotation-note')
@@ -3035,6 +3062,10 @@ document.addEventListener('keydown', event => {
     return
   }
   if (event.key === 'Escape') {
+    if (els.imagePreview && !els.imagePreview.hidden) {
+      closeImagePreview()
+      return
+    }
     hideSelectionToolbar()
     hideViewForm()
     if (state.backupOpen) {
