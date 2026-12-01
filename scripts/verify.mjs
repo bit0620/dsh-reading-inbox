@@ -43,6 +43,7 @@ try {
     color: 'green',
   })
   const annotations = await inbox.listAnnotations(clip.id)
+  const highlights = await inbox.listHighlights()
   const annotationSearch = await inbox.list({ q: 'verify annotation' })
   const noteFilter = await inbox.list({ q: 'has:note' })
   const exported = await inbox.export(clip.id)
@@ -78,6 +79,7 @@ try {
     search: list.total === 1 && list.items[0].id === clip.id,
     read: read.content.length > 0 && read.totalChars >= read.content.length,
     highlight: annotation.status === 'active' && annotations.length === 1,
+    highlights: highlights.length === 1 && highlights[0].clipId === clip.id,
     annotationSearch: annotationSearch.total === 1 && noteFilter.total === 1,
     export: exported.markdown.startsWith('---\n') && exported.markdown.includes('## 批注')
       && originalHtml.includes('<html') && epub.subarray(0, 2).toString() === 'PK',

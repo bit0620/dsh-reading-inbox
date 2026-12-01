@@ -54,6 +54,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Data audit** — `reading_audit` checks missing article/original files, original hash mismatches, annotation-count mismatches, orphan clip directories and missing trash directories.
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, trash, RSS import, bookmarklet, reader settings, article outline, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
+- **Global highlight library** — “Highlights” in the top bar collects annotations from every clip, supports color filters, and opens the matching article at the highlighted passage.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title, tags and annotations are boosted, annotation quotes and notes are searchable, and matched terms are highlighted in results. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `collection:reading-list`, `site:example.com`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note`; results include a matched snippet; save frequent queries as views and rename them. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
 - **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_tags`, `reading_stats`, `reading_audit`, `reading_collections`, `reading_export`, `reading_import`, `reading_import_feed`, `reading_feeds`, `reading_repair`, `reading_read`, `reading_update`, `reading_bulk`, `reading_trash`, `reading_highlight`, `reading_enrich`.
@@ -73,7 +74,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.43.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.44.0`.
 
 From GitHub:
 
@@ -250,7 +251,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 112 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 114 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -267,7 +268,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.43.0 is deliberately small:
+0.44.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -308,6 +309,7 @@ Layout:
 - [x] EPUB export (all clips, with table of contents and source links).
 - [x] Periodic RSS refresh (`DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`).
 - [x] Bulk export selected clips (“Export” in the bulk bar, producing a re-importable JSON bundle).
+- [x] Global highlight library (“Highlights” in the top bar lists annotations across clips, with color filters and click-to-locate).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
 

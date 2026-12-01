@@ -1149,6 +1149,142 @@ mark.hl.pulse {
   .bookmarklet-card { align-items: flex-start; flex-direction: column; }
 }
 
+.highlights-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 44vh;
+  min-height: 0;
+}
+
+.highlights-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.highlights-head h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.highlights-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.highlights-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.highlight-filters {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.highlight-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.highlight-filter.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.highlight-filter .color-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+}
+
+.highlights-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  overflow: auto;
+  min-height: 0;
+  padding-bottom: 2px;
+}
+
+.highlight-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+  cursor: pointer;
+  text-align: left;
+}
+
+.highlight-card:hover {
+  border-color: var(--accent);
+}
+
+.highlight-card blockquote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--border);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.highlight-card .highlight-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.highlight-card footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.highlight-card footer .highlight-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.highlight-card footer .color-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+}
+
+.highlight-empty {
+  grid-column: 1 / -1;
+  padding: 18px;
+  color: var(--muted);
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+
+
 .reader-controls {
   display: flex;
   align-items: center;

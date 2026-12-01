@@ -34,6 +34,7 @@
       <button type="button" id="bookmarklet-toggle" class="button">书签</button>
       <button type="button" id="feed-toggle" class="button">RSS</button>
       <button type="button" id="bulk-toggle" class="button">批量</button>
+      <button type="button" id="highlights-toggle" class="button">高亮</button>
       <button type="button" id="trash-toggle" class="button">回收站</button>
       <input id="import-file" type="file" multiple accept="application/json,.json,.html,.htm,.opml,.md,.markdown,text/markdown,text/html,text/x-opml,application/xml,text/xml" hidden>
     </header>
@@ -48,6 +49,22 @@
           <a id="bookmarklet-link" class="button primary" href="javascript:void(0)">剪藏到阅读收件箱</a>
           <button type="button" id="bookmarklet-close" class="button ghost">关闭</button>
         </div>
+      </div>
+    </section>
+
+    <section id="highlights-panel" class="text-panel" hidden>
+      <div class="highlights-card">
+        <div class="highlights-head">
+          <div>
+            <h3>全部高亮</h3>
+            <p id="highlights-summary">加载中…</p>
+          </div>
+          <div class="highlights-actions">
+            <div id="highlight-filters" class="highlight-filters" aria-label="按颜色筛选"></div>
+            <button type="button" id="highlights-close" class="button ghost">关闭</button>
+          </div>
+        </div>
+        <div id="highlights-list" class="highlights-list"></div>
       </div>
     </section>
 

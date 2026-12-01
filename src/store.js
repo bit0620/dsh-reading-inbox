@@ -537,6 +537,33 @@ export class ReadingInbox {
     return resolveAnnotations(text, annotations)
   }
 
+  async listHighlights(options = {}) {
+    await this.ready()
+    const color = typeof options.color === 'string' ? options.color.trim() : ''
+    const query = typeof options.q === 'string' ? options.q.trim().toLowerCase() : ''
+    const highlights = []
+    for (const meta of this._clips) {
+      if ((Number(meta.annotationCount) || 0) === 0) continue
+      const annotations = await this.listAnnotations(meta.id).catch(() => [])
+      for (const annotation of annotations) {
+        if (color !== '' && annotation.color !== color) continue
+        if (query !== '') {
+          const haystack = `${annotation.quote ?? ''}\n${annotation.note ?? ''}\n${meta.title ?? ''}`.toLowerCase()
+          if (!haystack.includes(query)) continue
+        }
+        highlights.push({
+          ...annotation,
+          clipId: meta.id,
+          clipTitle: meta.title,
+          clipSite: meta.site ?? '',
+          clipUrl: meta.url ?? '',
+        })
+      }
+    }
+    highlights.sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
+    return highlights
+  }
+
   async addAnnotation(id, input = {}) {
     await this.ready()
     return this._withMutation(async () => {

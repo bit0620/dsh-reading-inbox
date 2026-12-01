@@ -21,6 +21,9 @@ const state = {
   trashItems: [],
   bulk: false,
   bulkSelected: new Set(),
+  highlightsOpen: false,
+  highlights: [],
+  highlightColor: 'all',
   readerFont: storedNumber('dsh-reader-font', 16),
   readerLine: storedNumber('dsh-reader-line', 1.8),
 }
@@ -108,6 +111,12 @@ const els = {
   bulkExport: $('#bulk-export'),
   bulkDelete: $('#bulk-delete'),
   bulkCancel: $('#bulk-cancel'),
+  highlightsToggle: $('#highlights-toggle'),
+  highlightsPanel: $('#highlights-panel'),
+  highlightsSummary: $('#highlights-summary'),
+  highlightFilters: $('#highlight-filters'),
+  highlightsList: $('#highlights-list'),
+  highlightsClose: $('#highlights-close'),
   toast: $('#toast'),
 }
 
@@ -1036,6 +1045,78 @@ function renderAnnotationSection(annotations) {
     </section>`
 }
 
+const HIGHLIGHT_FILTERS = [
+  { key: 'all', label: '全部' },
+  { key: 'yellow', label: '黄' },
+  { key: 'green', label: '绿' },
+  { key: 'blue', label: '蓝' },
+  { key: 'red', label: '红' },
+]
+
+function renderHighlights() {
+  if (!els.highlightsList) return
+  const filtered = state.highlightColor === 'all'
+    ? state.highlights
+    : state.highlights.filter(highlight => highlight.color === state.highlightColor)
+  if (els.highlightFilters) {
+    els.highlightFilters.innerHTML = HIGHLIGHT_FILTERS.map(filter => {
+      const active = filter.key === state.highlightColor ? ' active' : ''
+      const dot = filter.key === 'all' ? '' : `<span class="color-dot ${filter.key}"></span>`
+      return `<button type="button" class="highlight-filter${active}" data-highlight-color="${filter.key}">${dot}${filter.label}</button>`
+    }).join('')
+  }
+  if (els.highlightsSummary) {
+    els.highlightsSummary.textContent = state.highlights.length === 0
+      ? '还没有高亮。选中文章正文后即可添加。'
+      : `共 ${state.highlights.length} 条高亮${state.highlightColor === 'all' ? '' : `，当前显示 ${filtered.length} 条`}`
+  }
+  if (filtered.length === 0) {
+    els.highlightsList.innerHTML = '<div class="highlight-empty">这个筛选下还没有高亮。</div>'
+    return
+  }
+  els.highlightsList.innerHTML = filtered.map(highlight => {
+    const stale = highlight.status === 'stale'
+    return `
+      <article class="highlight-card" role="button" tabindex="0"
+        data-highlight-clip="${escapeAttr(highlight.clipId)}" data-highlight-id="${escapeAttr(highlight.id)}">
+        <blockquote>${escapeHtml(highlight.quote || '')}</blockquote>
+        ${highlight.note ? `<p class="highlight-note">${escapeHtml(highlight.note)}</p>` : ''}
+        <footer>
+          <span class="color-dot ${escapeAttr(highlight.color || 'yellow')}"></span>
+          <span class="highlight-title">${escapeHtml(highlight.clipTitle || '未命名')}</span>
+          ${highlight.createdAt ? `<span>·</span><span>${fmtDate(highlight.createdAt)}</span>` : ''}
+          ${stale ? '<span>·</span><span>原文已变化</span>' : ''}
+        </footer>
+      </article>`
+  }).join('')
+}
+
+async function loadHighlights() {
+  if (!els.highlightsList) return
+  if (els.highlightsSummary) els.highlightsSummary.textContent = '加载中…'
+  try {
+    const data = await api('/highlights')
+    state.highlights = Array.isArray(data.highlights) ? data.highlights : []
+    renderHighlights()
+  } catch (error) {
+    toast(error.message, true)
+    if (els.highlightsList) els.highlightsList.innerHTML = '<div class="highlight-empty">加载高亮失败。</div>'
+  }
+}
+
+function setHighlightsOpen(open) {
+  state.highlightsOpen = open
+  if (els.highlightsPanel) els.highlightsPanel.hidden = !open
+  if (els.highlightsToggle) els.highlightsToggle.classList.toggle('active', open)
+  if (open) void loadHighlights()
+}
+
+async function openHighlight(clipId, annotationId) {
+  setHighlightsOpen(false)
+  await select(clipId)
+  if (state.selected?.id === clipId) scrollToAnnotation(annotationId)
+}
+
 function wrapCodePointRange(root, start, end, annotation) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const nodes = []
@@ -1770,6 +1851,32 @@ if (els.saveTextToggle) els.saveTextToggle.addEventListener('click', showTextPan
 if (els.textCancel) els.textCancel.addEventListener('click', hideTextPanel)
 if (els.bookmarkletToggle) els.bookmarkletToggle.addEventListener('click', showBookmarkletPanel)
 if (els.bookmarkletClose) els.bookmarkletClose.addEventListener('click', hideBookmarkletPanel)
+if (els.highlightsToggle) {
+  els.highlightsToggle.addEventListener('click', () => setHighlightsOpen(!state.highlightsOpen))
+}
+if (els.highlightsClose) els.highlightsClose.addEventListener('click', () => setHighlightsOpen(false))
+if (els.highlightFilters) {
+  els.highlightFilters.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-highlight-color]')
+    if (button === null || button === undefined) return
+    state.highlightColor = button.dataset.highlightColor || 'all'
+    renderHighlights()
+  })
+}
+if (els.highlightsList) {
+  els.highlightsList.addEventListener('click', event => {
+    const card = event.target.closest?.('.highlight-card')
+    if (card === null || card === undefined) return
+    void openHighlight(card.dataset.highlightClip, card.dataset.highlightId)
+  })
+  els.highlightsList.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    const card = event.target.closest?.('.highlight-card')
+    if (card === null || card === undefined) return
+    event.preventDefault()
+    void openHighlight(card.dataset.highlightClip, card.dataset.highlightId)
+  })
+}
 if (els.textForm) {
   els.textForm.addEventListener('submit', async event => {
     event.preventDefault()
@@ -2417,6 +2524,10 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     hideSelectionToolbar()
     hideViewForm()
+    if (state.highlightsOpen) {
+      setHighlightsOpen(false)
+      return
+    }
     if (state.bulk) {
       setBulkMode(false)
       return

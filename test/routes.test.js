@@ -602,6 +602,31 @@ test('original HTML route returns an attachment', async () => {
   assert.match(response.body, /clip-1/)
 })
 
+test('highlights API aggregates annotations with filters', async () => {
+  let received
+  const inbox = {
+    async listHighlights(options) {
+      received = options
+      return [{
+        id: 'hl-1',
+        clipId: 'clip-1',
+        clipTitle: '第一篇',
+        quote: '第一段正文',
+        note: '重点甲',
+        color: 'yellow',
+      }]
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, request('/dsh-reading-inbox/api/highlights?color=yellow&q=%E9%87%8D%E7%82%B9'))
+  assert.equal(response.status, 200)
+  const body = JSON.parse(response.body)
+  assert.equal(body.ok, true)
+  assert.equal(body.total, 1)
+  assert.equal(body.highlights[0].clipId, 'clip-1')
+  assert.deepEqual(received, { color: 'yellow', q: '重点' })
+})
+
 test('backup API writes a local backup', async () => {
   let received
   const inbox = {

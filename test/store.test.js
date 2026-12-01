@@ -166,6 +166,34 @@ test('clip -> list -> search -> read -> update -> export', async (t) => {
   assert.equal(stats.read, 1)
 })
 
+test('listHighlights aggregates annotations across clips with filters', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-highlights-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const first = await inbox.saveText({ title: '第一篇', text: '第一段正文。\n\n第二段正文。' })
+  const second = await inbox.saveText({ title: '第二篇', text: '第一段正文。\n\n第二段正文。' })
+  await inbox.addAnnotation(first.id, { quote: '第一段正文', note: '重点甲', color: 'yellow' })
+  await inbox.addAnnotation(second.id, { quote: '第二段正文', note: '重点乙', color: 'blue' })
+
+  const all = await inbox.listHighlights()
+  assert.equal(all.length, 2)
+  assert.deepEqual(
+    all.map(highlight => highlight.clipId).sort(),
+    [first.id, second.id].sort(),
+  )
+  assert.ok(all.every(highlight => typeof highlight.clipTitle === 'string' && highlight.clipTitle.length > 0))
+
+  const yellow = await inbox.listHighlights({ color: 'yellow' })
+  assert.equal(yellow.length, 1)
+  assert.equal(yellow[0].clipId, first.id)
+  assert.equal(yellow[0].note, '重点甲')
+
+  const queried = await inbox.listHighlights({ q: '重点乙' })
+  assert.equal(queried.length, 1)
+  assert.equal(queried[0].clipId, second.id)
+  assert.equal(queried[0].color, 'blue')
+})
+
 test('concurrent clips of the same URL keep a single index entry', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   const server = createServer((_req, res) => {
