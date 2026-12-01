@@ -112,6 +112,7 @@ const els = {
   bulkCollection: $('#bulk-collection'),
   bulkApply: $('#bulk-apply'),
   bulkRemoveCollection: $('#bulk-remove-collection'),
+  bulkExportFormat: $('#bulk-export-format'),
   bulkExport: $('#bulk-export'),
   bulkDelete: $('#bulk-delete'),
   bulkCancel: $('#bulk-cancel'),
@@ -1018,19 +1019,21 @@ async function bulkExport() {
     toast('先选择文章', true)
     return
   }
+  const format = els.bulkExportFormat.value || 'json'
+  const extension = format === 'markdown' ? 'md' : format
   try {
-    const response = await fetch(`./api/export?format=json&ids=${encodeURIComponent(ids.join(','))}`)
+    const response = await fetch(`./api/export?format=${encodeURIComponent(format)}&ids=${encodeURIComponent(ids.join(','))}`)
     if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
     const blob = await response.blob()
     const link = document.createElement('a')
     const url = URL.createObjectURL(blob)
     link.href = url
-    link.download = 'dsh-reading-inbox-selection.json'
+    link.download = `dsh-reading-inbox-selection.${extension}`
     document.body.append(link)
     link.click()
     link.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1_000)
-    toast(`已导出选中 ${ids.length} 篇`)
+    toast(`已导出选中 ${ids.length} 篇（${format}）`)
   } catch (error) {
     toast(error.message, true)
   }

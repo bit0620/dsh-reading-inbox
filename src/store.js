@@ -2490,10 +2490,14 @@ export class ReadingInbox {
     }
   }
 
-  async exportAllMarkdown() {
+  async exportAllMarkdown(options = {}) {
     await this.ready()
+    const ids = Array.isArray(options.ids) && options.ids.length > 0
+      ? new Set(options.ids.map(value => String(value)))
+      : null
     const parts = []
     for (const meta of this._clips) {
+      if (ids !== null && !ids.has(meta.id)) continue
       const body = await this.readBody(meta.id).catch(() => '')
       if (body === '') continue
       const annotations = await this.listAnnotations(meta.id, body)

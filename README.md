@@ -75,7 +75,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.47.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.48.0`。
 
 直接从 GitHub 安装：
 
@@ -252,7 +252,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 116 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/OPML、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 117 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/OPML、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -269,7 +269,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.47.0，刻意不做大而全：
+当前版本是 0.48.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -312,7 +312,7 @@ npm run verify         # 端到端自检
 - [x] EPUB 导出（全部文章，带目录和来源链接）。
 - [x] 定时刷新 RSS 订阅（`DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`）。
 - [x] 批量抓取占位文章正文（书签/RSS 占位条目一键补全，单次最多 50 篇）。
-- [x] 批量导出选中文章（批量栏“导出”，生成可再次导入的 JSON）。
+- [x] 批量导出选中文章（批量栏“导出”，支持 JSON / Markdown / EPUB）。
 - [x] 批量移除标签（批量栏“去标签”，一次从多篇移除指定标签）。
 - [x] 全局高亮库（顶栏“高亮”跨文章浏览批注，支持按颜色筛选和点击定位）。
 - [x] 阅读统计面板（顶栏“统计”展示状态/字数/批注/合集/回收站、常用标签和来源站点，可点击筛选）。

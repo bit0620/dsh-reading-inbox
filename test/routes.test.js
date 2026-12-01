@@ -675,6 +675,31 @@ test('JSON export route passes selected ids', async () => {
   assert.equal(JSON.parse(response.body).version, 1)
 })
 
+test('markdown and EPUB export routes pass selected ids', async () => {
+  const received = []
+  const inbox = {
+    async exportAllMarkdown(options) {
+      received.push(['markdown', options])
+      return '# markdown'
+    },
+    async exportEpub(options) {
+      received.push(['epub', options])
+      return Buffer.from('PK-epub')
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+
+  const markdown = await call(route.handler, request('/dsh-reading-inbox/api/export?format=markdown&ids=clip-1'))
+  assert.equal(markdown.status, 200)
+  assert.match(markdown.headers['content-type'], /text\/markdown/)
+  assert.deepEqual(received[0], ['markdown', { ids: ['clip-1'] }])
+
+  const epub = await call(route.handler, request('/dsh-reading-inbox/api/export?format=epub&ids=clip-1,clip-2'))
+  assert.equal(epub.status, 200)
+  assert.equal(epub.headers['content-type'], 'application/epub+zip')
+  assert.deepEqual(received[1], ['epub', { ids: ['clip-1', 'clip-2'] }])
+})
+
 test('EPUB export route returns an attachment', async () => {
   const inbox = {
     async exportEpub() {

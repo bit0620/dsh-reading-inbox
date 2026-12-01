@@ -177,8 +177,9 @@ async function handleApi(req, res, url, inbox) {
   if (segments[0] === 'export' && segments.length === 1) {
     if (method !== 'GET') return writeError(res, 405, 'method not allowed')
     const format = url.searchParams.get('format') || 'json'
+    const ids = (url.searchParams.get('ids') ?? '').split(',').map(value => value.trim()).filter(Boolean)
     if (format === 'markdown') {
-      const markdown = await inbox.exportAllMarkdown()
+      const markdown = await inbox.exportAllMarkdown({ ids })
       res.writeHead(200, {
         ...commonHeaders('text/markdown; charset=utf-8'),
         'content-disposition': 'attachment; filename="dsh-reading-inbox.md"',
@@ -187,7 +188,7 @@ async function handleApi(req, res, url, inbox) {
       return
     }
     if (format === 'epub') {
-      const buffer = await inbox.exportEpub()
+      const buffer = await inbox.exportEpub({ ids })
       res.writeHead(200, {
         ...commonHeaders('application/epub+zip'),
         'content-disposition': 'attachment; filename="dsh-reading-inbox.epub"',
@@ -196,7 +197,6 @@ async function handleApi(req, res, url, inbox) {
       return
     }
     if (format !== 'json') return writeError(res, 400, 'format 只支持 json、markdown 或 epub')
-    const ids = (url.searchParams.get('ids') ?? '').split(',').map(value => value.trim()).filter(Boolean)
     const bundle = await inbox.exportBundle({
       includeOriginal: url.searchParams.get('originals') === '1',
       ids,
