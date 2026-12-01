@@ -24,6 +24,7 @@ const state = {
   highlightsOpen: false,
   highlights: [],
   highlightColor: 'all',
+  highlightQuery: '',
   statsOpen: false,
   readerFont: storedNumber('dsh-reader-font', 16),
   readerLine: storedNumber('dsh-reader-line', 1.8),
@@ -119,8 +120,10 @@ const els = {
   highlightsToggle: $('#highlights-toggle'),
   highlightsPanel: $('#highlights-panel'),
   highlightsSummary: $('#highlights-summary'),
+  highlightSearch: $('#highlight-search'),
   highlightFilters: $('#highlight-filters'),
   highlightsList: $('#highlights-list'),
+  highlightsExport: $('#highlights-export'),
   highlightsClose: $('#highlights-close'),
   statsToggle: $('#stats-toggle'),
   statsPanel: $('#stats-panel'),
@@ -1112,22 +1115,34 @@ const HIGHLIGHT_FILTERS = [
   { key: 'red', label: '红' },
 ]
 
+function filteredHighlights() {
+  const query = state.highlightQuery.trim().toLowerCase()
+  return state.highlights.filter(highlight => {
+    if (state.highlightColor !== 'all' && highlight.color !== state.highlightColor) return false
+    if (query === '') return true
+    const haystack = `${highlight.quote ?? ''}\n${highlight.note ?? ''}\n${highlight.clipTitle ?? ''}`.toLowerCase()
+    return haystack.includes(query)
+  })
+}
+
 function renderHighlights() {
   if (!els.highlightsList) return
-  const filtered = state.highlightColor === 'all'
-    ? state.highlights
-    : state.highlights.filter(highlight => highlight.color === state.highlightColor)
+  const filtered = filteredHighlights()
+  if (els.highlightsSummary) {
+    const query = state.highlightQuery.trim()
+    const filteredText = state.highlightColor !== 'all' || query !== ''
+      ? `，当前显示 ${filtered.length} 条`
+      : ''
+    els.highlightsSummary.textContent = state.highlights.length === 0
+      ? '还没有高亮。选中文章正文后即可添加。'
+      : `共 ${state.highlights.length} 条高亮${filteredText}`
+  }
   if (els.highlightFilters) {
     els.highlightFilters.innerHTML = HIGHLIGHT_FILTERS.map(filter => {
       const active = filter.key === state.highlightColor ? ' active' : ''
       const dot = filter.key === 'all' ? '' : `<span class="color-dot ${filter.key}"></span>`
       return `<button type="button" class="highlight-filter${active}" data-highlight-color="${filter.key}">${dot}${filter.label}</button>`
     }).join('')
-  }
-  if (els.highlightsSummary) {
-    els.highlightsSummary.textContent = state.highlights.length === 0
-      ? '还没有高亮。选中文章正文后即可添加。'
-      : `共 ${state.highlights.length} 条高亮${state.highlightColor === 'all' ? '' : `，当前显示 ${filtered.length} 条`}`
   }
   if (filtered.length === 0) {
     els.highlightsList.innerHTML = '<div class="highlight-empty">这个筛选下还没有高亮。</div>'
@@ -1171,6 +1186,39 @@ function setHighlightsOpen(open) {
     void setStatsOpen(false)
     void loadHighlights()
   }
+}
+
+function exportHighlights() {
+  const highlights = filteredHighlights()
+  if (highlights.length === 0) {
+    toast('没有可导出的高亮', true)
+    return
+  }
+  const lines = ['# 阅读收件箱高亮', '']
+  for (const highlight of highlights) {
+    lines.push(`## ${highlight.clipTitle || '未命名'}`)
+    lines.push('')
+    lines.push(`> ${String(highlight.quote ?? '').replace(/\n/g, '\n> ')}`)
+    if (highlight.note) {
+      lines.push('')
+      lines.push(highlight.note)
+    }
+    if (highlight.clipUrl) {
+      lines.push('')
+      lines.push(`[原文](${highlight.clipUrl})`)
+    }
+    lines.push('')
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' })
+  const link = document.createElement('a')
+  const url = URL.createObjectURL(blob)
+  link.href = url
+  link.download = 'dsh-reading-inbox-highlights.md'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1_000)
+  toast(`已导出 ${highlights.length} 条高亮`)
 }
 
 async function openHighlight(clipId, annotationId) {
@@ -1972,6 +2020,13 @@ if (els.highlightsToggle) {
   els.highlightsToggle.addEventListener('click', () => setHighlightsOpen(!state.highlightsOpen))
 }
 if (els.highlightsClose) els.highlightsClose.addEventListener('click', () => setHighlightsOpen(false))
+if (els.highlightSearch) {
+  els.highlightSearch.addEventListener('input', () => {
+    state.highlightQuery = els.highlightSearch.value
+    renderHighlights()
+  })
+}
+if (els.highlightsExport) els.highlightsExport.addEventListener('click', exportHighlights)
 if (els.highlightFilters) {
   els.highlightFilters.addEventListener('click', event => {
     const button = event.target.closest?.('[data-highlight-color]')

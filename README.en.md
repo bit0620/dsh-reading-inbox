@@ -54,7 +54,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Data audit** — `reading_audit` checks missing article/original files, original hash mismatches, annotation-count mismatches, orphan clip directories and missing trash directories.
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, trash, RSS import, bookmarklet, reader settings, article outline, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
-- **Global highlight library** — “Highlights” in the top bar collects annotations from every clip, supports color filters, and opens the matching article at the highlighted passage.
+- **Global highlight library** — “Highlights” in the top bar collects annotations from every clip, supports quote/note search and color filters, opens the matching article at the highlighted passage, and exports the current result as Markdown.
 - **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, plus top tags and source sites that filter the list when clicked.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title, tags and annotations are boosted, annotation quotes and notes are searchable, and matched terms are highlighted in results. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `collection:reading-list`, `site:example.com`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note`; results include a matched snippet; save frequent queries as views and rename them. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.48.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.49.0`.
 
 From GitHub:
 
@@ -269,7 +269,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.48.0 is deliberately small:
+0.49.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -312,7 +312,7 @@ Layout:
 - [x] Bulk placeholder fetch (fills bookmark/RSS placeholder bodies, up to 50 at a time).
 - [x] Bulk export selected clips (“Export” in the bulk bar, in JSON, Markdown or EPUB).
 - [x] Bulk tag removal (“Remove tags” in the bulk bar removes tags from many clips at once).
-- [x] Global highlight library (“Highlights” in the top bar lists annotations across clips, with color filters and click-to-locate).
+- [x] Global highlight library (“Highlights” in the top bar lists annotations across clips, with search, color filters, click-to-locate and Markdown export).
 - [x] Reading stats panel (“Stats” shows status/word/annotation/collection/trash counts, top tags and source sites; click to filter).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
