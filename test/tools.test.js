@@ -73,6 +73,18 @@ function collectTools() {
       async emptyTrash() {
         return { count: 1 }
       },
+      async bulkUpdate(ids) {
+        return { requested: ids.length, updated: ids.length, missing: [], warnings: [] }
+      },
+      async bulkTrash(ids) {
+        return {
+          requested: ids.length,
+          trashed: ids.map(id => ({ id, title: id, deletedAt: '2026-12-01T00:00:00.000Z' })),
+          missing: [],
+          failed: [],
+          count: ids.length,
+        }
+      },
       async read(id) {
         return { id, content: '正文', offset: 0, totalChars: 2, nextOffset: 2, hasMore: false, annotations: [annotation] }
       },
@@ -327,4 +339,19 @@ test('reading_trash covers list, delete, restore, purge and empty', async () => 
   assert.match(tool.output.render({ action: 'empty' }, emptied)[0].text, /清空回收站/)
 
   await assert.rejects(() => tool.execute({ action: 'delete' }, {}), /requires `id`/)
+})
+
+test('reading_bulk updates and trashes multiple ids', async () => {
+  const tool = collectTools().get('reading_bulk')
+  assert.ok(tool)
+
+  const updated = await tool.execute({ action: 'update', ids: ['clip-1', 'clip-2'], status: 'read', addTags: ['批量'] }, {})
+  assert.equal(updated.updated, 2)
+  assert.match(tool.output.render({ action: 'update' }, updated)[0].text, /批量更新：2/)
+
+  const trashed = await tool.execute({ action: 'trash', ids: ['clip-1', 'clip-2'] }, {})
+  assert.equal(trashed.trashed.length, 2)
+  assert.match(tool.output.render({ action: 'trash' }, trashed)[0].text, /批量移入回收站：2/)
+
+  await assert.rejects(() => tool.execute({ action: 'trash', ids: [] }, {}), /non-empty `ids`/)
 })

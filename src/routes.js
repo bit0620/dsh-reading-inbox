@@ -302,7 +302,25 @@ async function handleApi(req, res, url, inbox) {
         })
         return writeJson(res, 200, { ok: true, ...result })
       }
+      if (method === 'PATCH') {
+        const body = await readJsonBody(req)
+        const patch = {}
+        if (body.status !== undefined) patch.status = body.status
+        if (body.addTags !== undefined) patch.addTags = body.addTags
+        if (body.removeTags !== undefined) patch.removeTags = body.removeTags
+        if (body.collectionId !== undefined) patch.collectionId = body.collectionId
+        if (body.collectionAction !== undefined) patch.collectionAction = body.collectionAction
+        const result = await inbox.bulkUpdate(body.ids, patch)
+        return writeJson(res, 200, { ok: true, ...result })
+      }
       return writeError(res, 405, 'method not allowed')
+    }
+
+    if (segments.length === 2 && segments[1] === 'bulk-trash') {
+      if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+      const body = await readJsonBody(req)
+      const result = await inbox.bulkTrash(body.ids)
+      return writeJson(res, 200, { ok: true, ...result })
     }
 
     const id = decodeSegment(segments[1])

@@ -29,6 +29,7 @@
       <button type="button" id="save-text-toggle" class="button">粘贴文本</button>
       <button type="button" id="export-all" class="button">导出</button>
       <button type="button" id="import-toggle" class="button">导入</button>
+      <button type="button" id="bulk-toggle" class="button">批量</button>
       <button type="button" id="trash-toggle" class="button">回收站</button>
       <input id="import-file" type="file" accept="application/json,.json,.html,.htm,text/html" hidden>
     </header>
@@ -52,6 +53,23 @@
       <aside class="list-pane">
         <div class="list-head">
           <input id="search" type="search" placeholder="搜索标题、正文、标签… 支持 tag: is: site: after: has:highlight" autocomplete="off">
+          <div id="bulk-bar" class="bulk-bar" hidden>
+            <span id="bulk-count" class="bulk-count">0 篇已选</span>
+            <select id="bulk-status" aria-label="批量修改状态">
+              <option value="">状态…</option>
+              <option value="unread">未读</option>
+              <option value="reading">在读</option>
+              <option value="read">已读</option>
+              <option value="archived">归档</option>
+            </select>
+            <input id="bulk-tags" type="text" placeholder="加标签，逗号分隔">
+            <select id="bulk-collection" aria-label="批量加入合集">
+              <option value="">加入合集…</option>
+            </select>
+            <button type="button" id="bulk-apply" class="button small primary">应用</button>
+            <button type="button" id="bulk-delete" class="button small danger">删除</button>
+            <button type="button" id="bulk-cancel" class="button small">取消</button>
+          </div>
           <div id="trash-bar" class="trash-bar" hidden>
             <span class="trash-title">🗑️ 回收站 <span id="trash-count">0</span></span>
             <button type="button" id="trash-empty" class="button small danger">清空回收站</button>

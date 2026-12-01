@@ -45,6 +45,11 @@ try {
   const trashList = await inbox.listTrash()
   const restored = await inbox.restoreClip(clip.id)
   const afterRestore = await inbox.list({})
+  const second = await inbox.saveText({ title: '批量验证', text: '第二篇用于验证批量操作的文章。' })
+  const bulkUpdated = await inbox.bulkUpdate([clip.id, second.id], { status: 'read', addTags: ['bulk'] })
+  const bulkList = await inbox.list({ tag: 'bulk' })
+  const bulkTrashed = await inbox.bulkTrash([second.id])
+  const trashAfterBulk = await inbox.listTrash()
   const checks = {
     clip: clip.duplicate === false && clip.title.length > 0,
     search: list.total === 1 && list.items[0].id === clip.id,
@@ -58,6 +63,10 @@ try {
       && trashList[0].id === clip.id
       && restored.item.id === clip.id
       && afterRestore.total === 1,
+    bulk: bulkUpdated.updated === 2
+      && bulkList.total === 2
+      && bulkTrashed.trashed.length === 1
+      && trashAfterBulk.length === 1,
   }
   const result = {
     ok: Object.values(checks).every(Boolean),

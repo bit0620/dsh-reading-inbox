@@ -240,6 +240,7 @@ button.primary:disabled { opacity: .55; cursor: default; }
 }
 
 .item {
+  position: relative;
   padding: 10px 11px;
   border: 1px solid transparent;
   border-radius: 11px;
@@ -1047,4 +1048,59 @@ mark.hl.pulse {
 .button.active {
   border-color: var(--accent);
   background: var(--panel-2);
+}
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.bulk-bar[hidden] { display: none; }
+
+.bulk-count {
+  font-weight: 600;
+  margin-right: auto;
+}
+
+.bulk-bar select,
+.bulk-bar input {
+  height: 26px;
+  min-width: 0;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.bulk-bar input { flex: 1 1 120px; }
+
+.item.bulk-mode { padding-left: 34px; }
+
+.item-check {
+  position: absolute;
+  left: 10px;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.item-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.item.bulk-checked {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }

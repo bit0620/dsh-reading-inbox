@@ -687,6 +687,67 @@ test('trash keeps clips recoverable and excludes them from search', async (t) =>
   assert.equal((await reopened.listTrash()).length, 0)
 })
 
+test('bulk update and trash multiple clips', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(fixture)
+  })
+  const port = await listen(server)
+
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  })
+  const inbox = new ReadingInbox(config)
+  const base = `http://127.0.0.1:${port}`
+  const first = await inbox.saveText({ url: `${base}/a`, title: '批量 A', text: '批量文章 A', tags: ['原标签'] })
+  const second = await inbox.saveText({ url: `${base}/b`, title: '批量 B', text: '批量文章 B' })
+  const third = await inbox.saveText({ url: `${base}/c`, title: '批量 C', text: '批量文章 C' })
+  const collection = await inbox.createCollection('批量清单')
+
+  const updated = await inbox.bulkUpdate([first.id, second.id, 'missing-id'], {
+    status: 'read',
+    addTags: ['批量', '共享'],
+    collectionId: collection.id,
+  })
+  assert.deepEqual(updated, { requested: 3, updated: 2, missing: ['missing-id'], warnings: [] })
+
+  const firstAfter = await inbox.get(first.id)
+  assert.equal(firstAfter.status, 'read')
+  assert.deepEqual(firstAfter.tags, ['原标签', '批量', '共享'])
+  assert.equal(firstAfter.tagSources['批量'], 'user')
+  assert.deepEqual(firstAfter.collections.map(item => item.name), ['批量清单'])
+  assert.equal((await inbox.get(second.id)).status, 'read')
+  assert.equal((await inbox.get(third.id)).status, 'unread')
+  assert.equal((await inbox.list({ collection: '批量清单' })).total, 2)
+
+  await inbox.bulkUpdate([first.id], { removeTags: ['共享'], collectionId: collection.id, collectionAction: 'remove' })
+  const firstRemoved = await inbox.get(first.id)
+  assert.deepEqual(firstRemoved.tags, ['原标签', '批量'])
+  assert.equal(firstRemoved.collections.length, 0)
+
+  const trashed = await inbox.bulkTrash([first.id, second.id, 'missing-id'])
+  assert.equal(trashed.requested, 3)
+  assert.equal(trashed.trashed.length, 2)
+  assert.deepEqual(trashed.missing, ['missing-id'])
+  assert.equal((await inbox.list({})).total, 1)
+  assert.equal((await inbox.listTrash()).length, 2)
+  assert.equal((await inbox.stats()).trash, 2)
+
+  // Restoring from the trash keeps the bulk changes.
+  await inbox.restoreClip(first.id)
+  const restored = await inbox.get(first.id)
+  assert.equal(restored.status, 'read')
+  assert.deepEqual(restored.tags, ['原标签', '批量'])
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

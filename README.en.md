@@ -37,11 +37,12 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Agent backup/restore** — `reading_export` writes all clips, or a view/id subset, as a JSON or Markdown file under the data directory and returns the path and sha256 instead of flooding model context; `reading_import` restores a JSON backup placed in `imports/` or `exports/`, skips duplicates and reports per-clip errors.
 - **Archive integrity** — the first `original.html` is immutable; a re-clip stores the previous snapshot under `originals/` and records it in `meta.originalVersions`. `reading_repair` checks missing local images, downloads them again from their recorded source URLs and localizes any remaining remote images; `dryRun` reports without writing.
 - **Trash** — deleting a clip moves it to the trash, where it can be restored at any time; only “delete permanently” or “empty trash” removes files. Trashed clips are excluded from search, collection counts and backup exports.
-- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, trash, reading view, copy link, export Markdown.
+- **Bulk actions** — switch the list into “Bulk” mode to select multiple clips and change status, add tags, add to a collection, or move them to the trash at once; the agent can do the same with `reading_bulk`.
+- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, trash, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title and tags are boosted, and matched terms are highlighted in results. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `collection:reading-list`, `site:example.com`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`; results include a matched snippet; save frequent queries as views. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
-- **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_collections`, `reading_export`, `reading_import`, `reading_repair`, `reading_read`, `reading_update`, `reading_trash`, `reading_highlight`, `reading_enrich`.
+- **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_collections`, `reading_export`, `reading_import`, `reading_repair`, `reading_read`, `reading_update`, `reading_bulk`, `reading_trash`, `reading_highlight`, `reading_enrich`.
 - **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
 - **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
 - **Safe defaults** — http/https only; every redirect hop is re-validated; DNS answers are checked again at connect time (DNS rebinding defense); loopback, private networks, CGNAT, link-local and cloud metadata addresses are rejected; hard caps of 5 MB, 20 seconds and 5 redirects.
@@ -58,7 +59,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.16.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.17.0`.
 
 From GitHub:
 
@@ -91,6 +92,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 9. Reading progress saves itself: about a second after scrolling stops the plugin records the position, and reopening the article returns there. The list shows a percentage and progress bar.
 10. Tags show their source: AI tags carry an “AI” badge, and hovering distinguishes manual, default and automatically extracted tags. Regenerating a summary only replaces AI tags.
 11. “Delete” in the detail view moves a clip to the trash; the “Trash” button in the top bar lets you restore it, delete it permanently, or empty the trash. Original snapshots and annotations come back after restore.
+12. “Bulk” in the top bar switches the list to multi-select: check several clips to change status, add tags, add them to a collection, or move them to the trash together. Press Esc to leave bulk mode.
 
 ### Ask the agent
 
@@ -130,6 +132,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_repair` | Check and repair offline images: missing local assets are re-downloaded from their recorded source URL, remaining remote images are localized; `dryRun: true` reports without writing. |
 | `reading_read` | Read a Markdown slice by id; use `offset` / `nextOffset` for long articles and `hasMore` to know whether it is complete. It also returns the article’s annotations, so the agent need not call `reading_highlight list` separately. |
 | `reading_update` | Change status or tags. Status: `unread` / `reading` / `read` / `archived`; supplied tags are recorded as user tags. |
+| `reading_bulk` | Bulk operations: `update` changes status, adds/removes tags, or adds/removes a collection for many clips; `trash` moves many clips to the trash (recoverable). `ids` accepts up to 200 clips. |
 | `reading_trash` | Manage the trash: `list`, `delete` (move to trash, reversible), `restore`, `purge` (delete one permanently), `empty` (delete everything in the trash permanently). |
 | `reading_highlight` | Create/list/update/delete highlights and notes. `action` is `create` / `list` / `update` / `delete`; `create` takes a `quote` from the article (plain text or Markdown; formatting is stripped, or pass `startOffset`/`endOffset`), plus optional `note` and `color`. |
 | `reading_save_text` | Save pasted text / Markdown / HTML as a clip; use it for login walls, paywalled snippets, selections, or notes with no fetchable URL. Provide at least one of `text` / `markdown` / `html`. |
@@ -151,7 +154,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.16 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.17 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
@@ -217,7 +220,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 79 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, DSH host admission, assets, AI parsing/enrichment, reading progress, tag sources, bookmark import, agent views, collections, backup import/export, archive versions and repair, trash, reading annotations in read tool, client bundle
+npm test               # 82 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, DSH host admission, assets, AI parsing/enrichment, reading progress, tag sources, bookmark import, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -234,7 +237,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.16.0 is deliberately small:
+0.17.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -251,6 +254,7 @@ Layout:
 - [x] Immutable original versions (`originals/` + `meta.originalVersions`) and missing-image repair (`reading_repair`).
 - [x] Matched terms are highlighted in search results; ranking is still local BM25-style, not semantic search.
 - [x] Trash (soft delete + restore + permanent delete/empty, UI and `reading_trash` tool).
+- [x] Bulk actions (multi-select status/tags/collection/trash with `reading_bulk` tool).
 
 ## License
 

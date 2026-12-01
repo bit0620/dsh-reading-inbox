@@ -24,6 +24,7 @@ const MAX_COLLECTIONS = 200
 const MAX_COLLECTION_NAME = 60
 const MAX_COLLECTION_DESCRIPTION = 200
 const MAX_COLLECTIONS_PER_CLIP = 50
+const MAX_BULK_ITEMS = 200
 const ASSET_EXTENSIONS = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -886,39 +887,167 @@ export class ReadingInbox {
       .map(publicTrashItem)
   }
 
+  async _moveToTrash(meta, deletedAt) {
+    const target = join(this.trashDir, meta.id)
+    if (await pathExists(target)) throw new Error(`回收站里已有同 ID 的条目：${meta.id}`)
+    await rename(join(this.clipsDir, meta.id), target)
+    this._clips = this._clips.filter(item => item.id !== meta.id)
+    this._byId.delete(meta.id)
+    this.rebuildUrlIndex()
+    try {
+      this._search.discard(meta.id)
+    } catch {
+      // A missing index document is fine.
+    }
+    const entry = {
+      id: meta.id,
+      title: String(meta.title ?? '').slice(0, 300),
+      url: String(meta.url ?? '').slice(0, 2_000),
+      site: String(meta.site ?? '').slice(0, 200),
+      tags: normalizeTags(meta.tags),
+      status: STATUSES.has(meta.status) ? meta.status : 'unread',
+      wordCount: Number.isInteger(meta.wordCount) ? meta.wordCount : 0,
+      excerpt: String(meta.excerpt ?? '').slice(0, 240),
+      deletedAt,
+    }
+    this._trash.push(entry)
+    this._trashIds.add(meta.id)
+    return entry
+  }
+
   async trashClip(id) {
     await this.ready()
     return this._withMutation(async () => {
       const meta = this._byId.get(String(id))
       if (meta === undefined) throw new Error(`找不到文章：${id}`)
-      const target = join(this.trashDir, meta.id)
-      if (await pathExists(target)) throw new Error(`回收站里已有同 ID 的条目：${meta.id}`)
-      await rename(join(this.clipsDir, meta.id), target)
-      this._clips = this._clips.filter(item => item.id !== meta.id)
-      this._byId.delete(meta.id)
-      this.rebuildUrlIndex()
-      try {
-        this._search.discard(meta.id)
-      } catch {
-        // A missing index document is fine.
-      }
-      const deletedAt = nowIso()
-      const entry = {
-        id: meta.id,
-        title: String(meta.title ?? '').slice(0, 300),
-        url: String(meta.url ?? '').slice(0, 2_000),
-        site: String(meta.site ?? '').slice(0, 200),
-        tags: normalizeTags(meta.tags),
-        status: STATUSES.has(meta.status) ? meta.status : 'unread',
-        wordCount: Number.isInteger(meta.wordCount) ? meta.wordCount : 0,
-        excerpt: String(meta.excerpt ?? '').slice(0, 240),
-        deletedAt,
-      }
-      this._trash.push(entry)
-      this._trashIds.add(meta.id)
+      const entry = await this._moveToTrash(meta, nowIso())
       await this.writeTrash()
       await this.persist()
-      return { id: meta.id, title: meta.title, deletedAt }
+      return { id: entry.id, title: entry.title, deletedAt: entry.deletedAt }
+    })
+  }
+
+  async bulkTrash(ids) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const unique = [...new Set((Array.isArray(ids) ? ids : []).map(value => String(value).trim()).filter(Boolean))]
+      if (unique.length === 0) throw new Error('需要至少一篇文章')
+      if (unique.length > MAX_BULK_ITEMS) throw new Error(`一次最多批量操作 ${MAX_BULK_ITEMS} 篇文章`)
+      const deletedAt = nowIso()
+      const trashed = []
+      const missing = []
+      const failed = []
+      for (const id of unique) {
+        const meta = this._byId.get(id)
+        if (meta === undefined) {
+          missing.push(id)
+          continue
+        }
+        try {
+          const entry = await this._moveToTrash(meta, deletedAt)
+          trashed.push({ id: entry.id, title: entry.title, deletedAt })
+        } catch (error) {
+          failed.push({ id, message: error instanceof Error ? error.message : String(error) })
+        }
+      }
+      if (trashed.length > 0) {
+        await this.writeTrash()
+        await this.persist()
+      }
+      return { requested: unique.length, trashed, missing, failed, count: this._trash.length }
+    })
+  }
+
+  async bulkUpdate(ids, patch = {}) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const unique = [...new Set((Array.isArray(ids) ? ids : []).map(value => String(value).trim()).filter(Boolean))]
+      if (unique.length === 0) throw new Error('需要至少一篇文章')
+      if (unique.length > MAX_BULK_ITEMS) throw new Error(`一次最多批量操作 ${MAX_BULK_ITEMS} 篇文章`)
+      const status = patch.status
+      if (status !== undefined && !STATUSES.has(status)) {
+        throw new Error(`无效状态：${status}；可选 unread/reading/read/archived`)
+      }
+      const addTags = normalizeTags(patch.addTags)
+      const removeTags = new Set(normalizeTags(patch.removeTags).map(tag => tag.toLowerCase()))
+      let collection
+      let collectionAction = ''
+      if (patch.collectionId !== undefined && String(patch.collectionId).trim() !== '') {
+        collection = this._collections.find(item => item.id === String(patch.collectionId))
+        if (collection === undefined) throw new Error(`找不到合集：${patch.collectionId}`)
+        collectionAction = patch.collectionAction === 'remove' ? 'remove' : 'add'
+      }
+      if (status === undefined && addTags.length === 0 && removeTags.size === 0 && collection === undefined) {
+        throw new Error('批量更新至少需要 status、addTags、removeTags 或 collectionId')
+      }
+      const missing = []
+      const warnings = []
+      let updated = 0
+      const now = nowIso()
+      for (const id of unique) {
+        const meta = this._byId.get(id)
+        if (meta === undefined) {
+          missing.push(id)
+          continue
+        }
+        let changed = false
+        if (status !== undefined && meta.status !== status) {
+          meta.status = status
+          changed = true
+        }
+        if (addTags.length > 0 || removeTags.size > 0) {
+          const before = normalizeTags(meta.tags)
+          const beforeKeys = new Set(before.map(tag => tag.toLowerCase()))
+          const sources = publicTagSources(meta)
+          const next = before.filter(tag => !removeTags.has(tag.toLowerCase()))
+          for (const tag of addTags) {
+            if (!next.some(value => value.toLowerCase() === tag.toLowerCase())) next.push(tag)
+          }
+          const normalized = normalizeTags(next)
+          const same = normalized.length === before.length
+            && normalized.every((tag, index) => tag === before[index])
+          if (!same) {
+            meta.tags = normalized
+            const nextSources = {}
+            for (const tag of normalized) {
+              const added = addTags.some(value => value.toLowerCase() === tag.toLowerCase())
+                && !beforeKeys.has(tag.toLowerCase())
+              nextSources[tag] = added ? 'user' : (sources[tag] ?? 'user')
+            }
+            meta.tagSources = nextSources
+            changed = true
+          }
+        }
+        if (collection !== undefined) {
+          const current = normalizeCollectionIds(meta.collectionIds)
+          if (collectionAction === 'add') {
+            if (!current.includes(collection.id)) {
+              if (current.length >= MAX_COLLECTIONS_PER_CLIP) {
+                warnings.push(`${meta.id}: 已达到合集数量上限`)
+              } else {
+                meta.collectionIds = [...current, collection.id]
+                changed = true
+              }
+            }
+          } else if (current.includes(collection.id)) {
+            meta.collectionIds = current.filter(value => value !== collection.id)
+            changed = true
+          }
+        }
+        if (!changed) continue
+        meta.updatedAt = now
+        await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+        const body = await this.readBody(meta.id).catch(() => '')
+        try {
+          this._search.discard(meta.id)
+        } catch {
+          // A missing index document is fine.
+        }
+        this._search.add(toSearchDoc(meta, body))
+        updated += 1
+      }
+      if (updated > 0) await this.persist()
+      return { requested: unique.length, updated, missing, warnings }
     })
   }
 

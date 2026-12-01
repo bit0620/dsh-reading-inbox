@@ -17,6 +17,8 @@ const state = {
   aiEnabled: false,
   trash: false,
   trashItems: [],
+  bulk: false,
+  bulkSelected: new Set(),
 }
 
 const ANNOTATION_COLORS = ['yellow', 'green', 'blue', 'red']
@@ -68,6 +70,15 @@ const els = {
   trashCount: $('#trash-count'),
   trashEmpty: $('#trash-empty'),
   trashClose: $('#trash-close'),
+  bulkToggle: $('#bulk-toggle'),
+  bulkBar: $('#bulk-bar'),
+  bulkCount: $('#bulk-count'),
+  bulkStatus: $('#bulk-status'),
+  bulkTags: $('#bulk-tags'),
+  bulkCollection: $('#bulk-collection'),
+  bulkApply: $('#bulk-apply'),
+  bulkDelete: $('#bulk-delete'),
+  bulkCancel: $('#bulk-cancel'),
   toast: $('#toast'),
 }
 
@@ -385,6 +396,7 @@ async function loadCollections() {
       els.collectionFilter.hidden = true
     }
     renderCollections()
+    renderBulkCollections()
     if (state.items.length > 0) renderList()
   } catch (error) {
     toast(error.message, true)
@@ -478,14 +490,16 @@ function renderList() {
   const fragment = document.createDocumentFragment()
   for (const item of state.items) {
     const article = document.createElement('article')
-    article.className = 'item'
+    article.className = `item${state.bulk ? ' bulk-mode' : ''}`
     if (state.selected?.id === item.id) article.classList.add('selected')
+    if (state.bulkSelected.has(item.id)) article.classList.add('bulk-checked')
     article.dataset.id = item.id
     article.tabIndex = 0
     article.setAttribute('role', 'button')
     const percent = Math.max(0, Math.min(100, Math.round(Number(item.progress?.percent) || 0)))
     const collectionNames = itemCollectionNames(item)
     article.innerHTML = `
+      ${state.bulk ? `<label class="item-check" title="选择文章"><input type="checkbox" data-bulk-select="${escapeAttr(item.id)}"${state.bulkSelected.has(item.id) ? ' checked' : ''}></label>` : ''}
       <div class="item-top">
         <span class="site">${escapeHtml(item.site || item.url)}</span>
         <time>${fmtDate(item.clippedAt)}</time>
@@ -511,6 +525,7 @@ function renderList() {
     fragment.append(article)
   }
   els.list.replaceChildren(fragment)
+  if (state.bulk) updateBulkBar()
 }
 
 async function loadList() {
@@ -526,6 +541,8 @@ async function loadList() {
     if (token !== state.listToken) return
     state.items = data.items
     state.total = data.total
+    const visible = new Set(data.items.map(item => item.id))
+    state.bulkSelected = new Set([...state.bulkSelected].filter(id => visible.has(id)))
     renderList()
   } catch (error) {
     if (token !== state.listToken) return
@@ -593,6 +610,7 @@ async function loadTrash() {
 
 async function enterTrash() {
   await flushProgress()
+  if (state.bulk) setBulkMode(false)
   state.trash = true
   state.selected = null
   els.layout.classList.remove('detail-open')
@@ -649,6 +667,120 @@ async function emptyTrash() {
 function updateSelectedInList() {
   for (const element of els.list.querySelectorAll('.item')) {
     element.classList.toggle('selected', element.dataset.id === state.selected?.id)
+  }
+}
+
+function renderBulkCollections() {
+  if (!els.bulkCollection) return
+  const current = els.bulkCollection.value
+  els.bulkCollection.innerHTML = [
+    '<option value="">加入合集…</option>',
+    ...state.collections.map(collection =>
+      `<option value="${escapeAttr(collection.id)}">${escapeHtml(collection.name)}</option>`),
+  ].join('')
+  if ([...els.bulkCollection.options].some(option => option.value === current)) {
+    els.bulkCollection.value = current
+  }
+}
+
+function updateBulkBar() {
+  if (!els.bulkBar) return
+  els.bulkBar.hidden = !state.bulk
+  if (!state.bulk) return
+  const count = state.bulkSelected.size
+  els.bulkCount.textContent = `${count} 篇已选`
+  els.bulkApply.disabled = count === 0
+  els.bulkDelete.disabled = count === 0
+}
+
+function setBulkMode(enabled) {
+  state.bulk = enabled
+  if (!enabled) state.bulkSelected.clear()
+  if (els.bulkToggle) {
+    els.bulkToggle.classList.toggle('active', enabled)
+    els.bulkToggle.textContent = enabled ? '退出批量' : '批量'
+  }
+  if (els.bulkBar) els.bulkBar.hidden = !enabled
+  if (enabled) renderBulkCollections()
+  renderList()
+  updateBulkBar()
+}
+
+function toggleBulkItem(id, selected) {
+  if (selected) state.bulkSelected.add(id)
+  else state.bulkSelected.delete(id)
+  const row = els.list.querySelector(`[data-id="${CSS.escape(id)}"]`)
+  if (row !== null) {
+    row.classList.toggle('bulk-checked', selected)
+    const input = row.querySelector('[data-bulk-select]')
+    if (input !== null) input.checked = selected
+  }
+  updateBulkBar()
+}
+
+async function bulkApply() {
+  const ids = [...state.bulkSelected]
+  if (ids.length === 0) {
+    toast('先选择文章', true)
+    return
+  }
+  const status = els.bulkStatus.value
+  const tags = els.bulkTags.value.split(/[,，]/).map(value => value.trim()).filter(Boolean)
+  const collectionId = els.bulkCollection.value
+  if (status === '' && tags.length === 0 && collectionId === '') {
+    toast('选择状态、标签或合集后再应用', true)
+    return
+  }
+  try {
+    const data = await api('/items', {
+      method: 'PATCH',
+      body: JSON.stringify({
+        ids,
+        status: status === '' ? undefined : status,
+        addTags: tags.length > 0 ? tags : undefined,
+        collectionId: collectionId === '' ? undefined : collectionId,
+      }),
+    })
+    const parts = [`已更新 ${data.updated} 篇`]
+    if (data.missing?.length) parts.push(`找不到 ${data.missing.length} 篇`)
+    if (data.warnings?.length) parts.push(data.warnings[0])
+    toast(parts.join('；'))
+    els.bulkStatus.value = ''
+    els.bulkTags.value = ''
+    els.bulkCollection.value = ''
+    state.bulkSelected.clear()
+    await loadStats()
+    await loadCollections()
+    await loadList()
+    if (state.selected !== null && ids.includes(state.selected.id)) await select(state.selected.id)
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function bulkDelete() {
+  const ids = [...state.bulkSelected]
+  if (ids.length === 0) {
+    toast('先选择文章', true)
+    return
+  }
+  if (!window.confirm(`将选中的 ${ids.length} 篇移入回收站？可以稍后恢复。`)) return
+  try {
+    const data = await api('/items/bulk-trash', {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    })
+    toast(`已移入回收站：${data.trashed?.length ?? 0} 篇`)
+    if (state.selected !== null && ids.includes(state.selected.id)) {
+      state.selected = null
+      els.layout.classList.remove('detail-open')
+      renderDetail()
+    }
+    state.bulkSelected.clear()
+    await loadStats()
+    await loadList()
+  } catch (error) {
+    toast(error.message, true)
   }
 }
 
@@ -1334,6 +1466,10 @@ async function exportAll() {
 }
 
 if (els.exportAll) els.exportAll.addEventListener('click', exportAll)
+if (els.bulkToggle) els.bulkToggle.addEventListener('click', () => { setBulkMode(!state.bulk) })
+if (els.bulkCancel) els.bulkCancel.addEventListener('click', () => { setBulkMode(false) })
+if (els.bulkApply) els.bulkApply.addEventListener('click', () => { void bulkApply() })
+if (els.bulkDelete) els.bulkDelete.addEventListener('click', () => { void bulkDelete() })
 if (els.trashToggle) {
   els.trashToggle.addEventListener('click', () => {
     if (state.trash) void exitTrash()
@@ -1450,6 +1586,17 @@ els.list.addEventListener('click', event => {
     return
   }
   if (state.trash) return
+  const bulkCheck = event.target.closest('[data-bulk-select]')
+  if (bulkCheck !== null) {
+    event.stopPropagation()
+    toggleBulkItem(bulkCheck.dataset.bulkSelect, bulkCheck.checked)
+    return
+  }
+  if (state.bulk) {
+    const row = event.target.closest('.item')
+    if (row !== null) toggleBulkItem(row.dataset.id, !state.bulkSelected.has(row.dataset.id))
+    return
+  }
   const tag = event.target.closest('[data-tag]')
   if (tag !== null) {
     event.stopPropagation()
@@ -1715,6 +1862,10 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     hideSelectionToolbar()
     hideViewForm()
+    if (state.bulk) {
+      setBulkMode(false)
+      return
+    }
     if (document.activeElement === els.search) {
       els.search.value = ''
       state.q = ''

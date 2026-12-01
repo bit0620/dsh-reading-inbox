@@ -805,6 +805,100 @@ export function registerTools(ctx, { inbox }) {
   })
 
   ctx.tools.register({
+    name: 'reading_bulk',
+    description:
+      'Update or trash multiple clips at once. action update applies status, addTags, removeTags, ' +
+      'and/or collectionId to every id; action trash moves all ids to the trash (recoverable with reading_trash). ' +
+      'Use this when the user asks to mark, tag, group, or delete several saved articles in one request.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['update', 'trash'] },
+        ids: { type: 'array', items: { type: 'string' }, description: 'Clip ids, up to 200.' },
+        status: { type: 'string', enum: ['unread', 'reading', 'read', 'archived'] },
+        addTags: { type: 'array', items: { type: 'string' } },
+        removeTags: { type: 'array', items: { type: 'string' } },
+        collectionId: { type: 'string' },
+        collectionAction: { type: 'string', enum: ['add', 'remove'] },
+      },
+      required: ['action', 'ids'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          requested: { type: 'integer' },
+          updated: { type: 'integer' },
+          count: { type: 'integer' },
+          missing: { type: 'array', items: { type: 'string' } },
+          warnings: { type: 'array', items: { type: 'string' } },
+          trashed: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                id: { type: 'string' },
+                title: { type: 'string' },
+                deletedAt: { type: 'string' },
+              },
+              required: ['id', 'title', 'deletedAt'],
+            },
+          },
+          failed: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                id: { type: 'string' },
+                message: { type: 'string' },
+              },
+              required: ['id', 'message'],
+            },
+          },
+        },
+        required: ['ok'],
+      },
+      render: (args, value) => {
+        const lines = []
+        if (args?.action === 'trash') {
+          lines.push(`批量移入回收站：${value.trashed?.length ?? 0} / ${value.requested ?? 0} 篇`)
+          if (value.missing?.length) lines.push(`找不到：${value.missing.join(', ')}`)
+          if (value.failed?.length) lines.push(`失败：${value.failed.map(item => item.id).join(', ')}`)
+          lines.push(`回收站共 ${value.count ?? 0} 篇`)
+          return text(lines.join('\n'))
+        }
+        lines.push(`批量更新：${value.updated ?? 0} / ${value.requested ?? 0} 篇`)
+        if (value.missing?.length) lines.push(`找不到：${value.missing.join(', ')}`)
+        if (value.warnings?.length) lines.push(`警告：${value.warnings.slice(0, 3).join('；')}`)
+        return text(lines.join('\n'))
+      },
+    },
+    timeoutMs: 30_000,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      if (!Array.isArray(args?.ids) || args.ids.length === 0) throw new Error('reading_bulk requires non-empty `ids`')
+      if (args.action === 'trash') {
+        return { ok: true, ...await inbox.bulkTrash(args.ids) }
+      }
+      if (args.action === 'update') {
+        const patch = {}
+        if (args.status !== undefined) patch.status = args.status
+        if (args.addTags !== undefined) patch.addTags = args.addTags
+        if (args.removeTags !== undefined) patch.removeTags = args.removeTags
+        if (args.collectionId !== undefined) patch.collectionId = args.collectionId
+        if (args.collectionAction !== undefined) patch.collectionAction = args.collectionAction
+        return { ok: true, ...await inbox.bulkUpdate(args.ids, patch) }
+      }
+      throw new Error(`未知 action：${args.action}`)
+    },
+  })
+
+  ctx.tools.register({
     name: 'reading_enrich',
     description:
       'Generate a concise Chinese summary and auto tags for a saved clip using the DSH default model. ' +

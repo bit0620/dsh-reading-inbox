@@ -400,3 +400,45 @@ test('trash API lists, restores, purges and empties', async () => {
   assert.equal(JSON.parse(emptied.body).count, 2)
   assert.deepEqual(calls.at(-1), ['empty'])
 })
+
+test('bulk item API updates and trashes selected clips', async () => {
+  const calls = []
+  const inbox = {
+    async bulkUpdate(ids, patch) {
+      calls.push(['bulkUpdate', ids, patch])
+      return { requested: ids.length, updated: ids.length, missing: [], warnings: [] }
+    },
+    async bulkTrash(ids) {
+      calls.push(['bulkTrash', ids])
+      return {
+        requested: ids.length,
+        trashed: ids.map(id => ({ id, title: id, deletedAt: '2026-12-01T00:00:00.000Z' })),
+        missing: [],
+        failed: [],
+        count: ids.length,
+      }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+
+  const updated = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/items', 'PATCH', {
+    ids: ['clip-1', 'clip-2'],
+    status: 'read',
+    addTags: ['批量'],
+    collectionId: 'col-1',
+  }))
+  assert.equal(updated.status, 200)
+  assert.equal(JSON.parse(updated.body).updated, 2)
+  assert.deepEqual(calls.at(-1), [
+    'bulkUpdate',
+    ['clip-1', 'clip-2'],
+    { status: 'read', addTags: ['批量'], collectionId: 'col-1' },
+  ])
+
+  const trashed = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/items/bulk-trash', 'POST', {
+    ids: ['clip-1', 'clip-2'],
+  }))
+  assert.equal(trashed.status, 200)
+  assert.equal(JSON.parse(trashed.body).trashed.length, 2)
+  assert.deepEqual(calls.at(-1), ['bulkTrash', ['clip-1', 'clip-2']])
+})
