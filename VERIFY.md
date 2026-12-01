@@ -278,6 +278,12 @@ dsh --profile inbox-web --no-open --port 4191
 2. 期望提示导入篇数，列表出现对应文章，标题取文件名（去掉扩展名），正文保留 Markdown。
 3. 空文件应跳过；解析失败的文件数应在提示中报告，不影响其他文件导入。
 
+### 3.33 备份包含 RSS 订阅
+
+1. 导入一个 RSS 订阅后执行 `reading_export` 或本地备份。
+2. 在空数据目录执行 `reading_import` 恢复该 JSON，`feeds.json` 应包含原订阅源。
+3. 恢复后的订阅可继续用 `reading_feeds` 刷新。
+
 ## 4. Agent 工具
 
 在对话里说：

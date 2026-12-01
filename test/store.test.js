@@ -958,3 +958,20 @@ test('autoBackupIfDue writes one snapshot per day and can be disabled', async (t
   const disabled = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
   assert.equal((await disabled.autoBackupIfDue()).reason, 'disabled')
 })
+
+test('export and import bundles include feed subscriptions', async (t) => {
+  const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-feeds-a-'))
+  const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-feeds-b-'))
+  t.after(async () => {
+    await rm(dirA, { recursive: true, force: true })
+    await rm(dirB, { recursive: true, force: true })
+  })
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirA }))
+  await inbox.importOpml('<opml><body><outline text="A" xmlUrl="https://example.com/a.xml"/></body></opml>')
+  const bundle = await inbox.exportBundle()
+  assert.equal(bundle.feeds.length, 1)
+  const target = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
+  const result = await target.importBundle(bundle)
+  assert.equal(result.feedsImported, 1)
+  assert.equal((await target.listFeeds())[0].url, 'https://example.com/a.xml')
+})

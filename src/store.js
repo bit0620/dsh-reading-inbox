@@ -285,6 +285,7 @@ function publicTrashItem(item) {
 function exportMeta(meta) {
   const exported = publicMeta(meta)
   exported.tagSources = publicTagSources(meta)
+  if (typeof meta.feedId === 'string' && meta.feedId !== '') exported.feedId = meta.feedId
   if (meta.ai === null || typeof meta.ai !== 'object') return exported
   exported.ai = {
     summary: String(meta.ai.summary ?? '').slice(0, 1_000),
@@ -2398,6 +2399,7 @@ export class ReadingInbox {
       clips,
       views: await this.readViews(),
       collections: this._collections.map(collection => ({ ...collection })),
+      feeds: this._feeds.map(feed => ({ ...feed })),
     }
   }
 
@@ -2461,6 +2463,23 @@ export class ReadingInbox {
           if (this._collections.length >= MAX_COLLECTIONS) break
         }
         if (collectionsImported > 0) await this.writeCollections()
+      }
+      const feedIdMap = new Map()
+      let feedsImported = 0
+      if (Array.isArray(bundle.feeds) && bundle.feeds.length > 0) {
+        for (const raw of bundle.feeds) {
+          if (raw === null || typeof raw !== 'object' || typeof raw.url !== 'string') continue
+          let feedUrl = ''
+          try { feedUrl = normalizeUrl(raw.url) } catch { continue }
+          const existing = this._feeds.find(feed => feed.url === feedUrl)
+          if (existing !== undefined) {
+            if (typeof raw.id === 'string' && raw.id !== '') feedIdMap.set(raw.id, existing.id)
+            continue
+          }
+          const feed = await this.upsertFeed(feedUrl, raw.title || feedUrl, raw.site || '', raw.tags)
+          if (typeof raw.id === 'string' && raw.id !== '') feedIdMap.set(raw.id, feed.id)
+          feedsImported += 1
+        }
       }
       for (let index = 0; index < bundle.clips.length; index += 1) {
         const raw = bundle.clips[index]
@@ -2574,6 +2593,9 @@ export class ReadingInbox {
             }
           }
           if (progress !== undefined) meta.progress = progress
+          if (typeof metaIn.feedId === 'string' && feedIdMap.has(metaIn.feedId)) {
+            meta.feedId = feedIdMap.get(metaIn.feedId)
+          }
           const originalHtml = typeof raw.originalHtml === 'string' && raw.originalHtml !== ''
             ? raw.originalHtml
             : renderMarkdown(article)
@@ -2629,7 +2651,7 @@ export class ReadingInbox {
       }
 
       if (imported > 0) await this.persist()
-      return { imported, skipped, viewsImported, collectionsImported, errors }
+      return { imported, skipped, viewsImported, collectionsImported, feedsImported, errors }
     })
   }
 
