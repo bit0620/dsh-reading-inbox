@@ -343,6 +343,7 @@ async function handleApi(req, res, url, inbox) {
           status: url.searchParams.get('status') ?? 'all',
           tag: url.searchParams.get('tag') ?? '',
           collection: url.searchParams.get('collection') ?? '',
+          sort: url.searchParams.get('sort') ?? undefined,
           limit: url.searchParams.get('limit') ?? undefined,
           offset: url.searchParams.get('offset') ?? undefined,
           includeTagSources: true,

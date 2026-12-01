@@ -291,6 +291,7 @@ export function registerTools(ctx, { inbox }) {
         },
         tag: { type: 'string', description: 'Filter by one tag (case-insensitive).' },
         collection: { type: 'string', description: 'Filter by one collection name or id.' },
+        sort: { type: 'string', enum: ['recent', 'oldest', 'title', 'words', 'progress'], description: 'Sort order; default recent.' },
         limit: { type: 'integer', description: '1-200, default 20.' },
         offset: { type: 'integer', description: 'Pagination offset, default 0.' },
       },
@@ -318,6 +319,7 @@ export function registerTools(ctx, { inbox }) {
         status: args?.status ?? 'all',
         tag: args?.tag ?? '',
         collection: args?.collection ?? '',
+        sort: args?.sort,
         limit: args?.limit ?? 20,
         offset: args?.offset ?? 0,
       })
@@ -340,6 +342,7 @@ export function registerTools(ctx, { inbox }) {
         },
         tag: { type: 'string' },
         collection: { type: 'string', description: 'Filter by one collection name or id.' },
+        sort: { type: 'string', enum: ['recent', 'oldest', 'title', 'words', 'progress'], description: 'Sort order; default recent.' },
         limit: { type: 'integer', description: '1-200, default 50.' },
         offset: { type: 'integer', description: 'Pagination offset, default 0.' },
       },
@@ -363,6 +366,7 @@ export function registerTools(ctx, { inbox }) {
         status: args?.status ?? 'all',
         tag: args?.tag ?? '',
         collection: args?.collection ?? '',
+        sort: args?.sort,
         limit: args?.limit ?? 50,
         offset: args?.offset ?? 0,
       })

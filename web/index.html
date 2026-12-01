@@ -54,6 +54,16 @@
       <aside class="list-pane">
         <div class="list-head">
           <input id="search" type="search" placeholder="搜索标题、正文、标签… 支持 tag: is: site: after: has:highlight" autocomplete="off">
+          <div class="list-sort">
+            <label for="sort">排序</label>
+            <select id="sort" aria-label="排序方式">
+              <option value="recent">最新收藏</option>
+              <option value="oldest">最早收藏</option>
+              <option value="title">标题</option>
+              <option value="words">字数最多</option>
+              <option value="progress">阅读进度</option>
+            </select>
+          </div>
           <div id="bulk-bar" class="bulk-bar" hidden>
             <span id="bulk-count" class="bulk-count">0 篇已选</span>
             <select id="bulk-status" aria-label="批量修改状态">

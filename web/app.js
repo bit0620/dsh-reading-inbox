@@ -5,6 +5,7 @@ const state = {
   status: 'all',
   tag: '',
   collection: '',
+  sort: 'recent',
   items: [],
   total: 0,
   selected: null,
@@ -29,6 +30,7 @@ const els = {
   list: $('#list'),
   detail: $('#detail'),
   search: $('#search'),
+  sort: $('#sort'),
   tabs: $('#tabs'),
   stats: $('#stats'),
   clipForm: $('#clip-form'),
@@ -602,7 +604,7 @@ function renderList() {
 async function loadList() {
   const token = ++state.listToken
   renderListLoading()
-  const params = new URLSearchParams({ status: state.status, limit: '100' })
+  const params = new URLSearchParams({ status: state.status, limit: '100', sort: state.sort })
   if (state.q !== '') params.set('q', state.q)
   if (state.tag !== '') params.set('tag', state.tag)
   if (state.collection !== '') params.set('collection', state.collection)
@@ -1638,6 +1640,13 @@ if (els.importToggle && els.importFile) {
     } finally {
       els.importFile.value = ''
     }
+  })
+}
+
+if (els.sort) {
+  els.sort.addEventListener('change', () => {
+    state.sort = els.sort.value
+    loadList()
   })
 }
 

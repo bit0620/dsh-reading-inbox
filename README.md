@@ -41,7 +41,8 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **RSS/Atom 订阅导入**：点“RSS”粘贴订阅地址，即可把最新条目导入收件箱；条目先保存标题、摘要、作者、日期和来源，详情页再按需抓取完整正文，重复 URL 自动跳过。
 - **RSS 订阅管理**：导入的订阅保存在 `feeds.json`，左侧显示订阅源，可一键刷新全部或单个订阅；退订只删除订阅，已导入文章保留。Agent 可用 `reading_feeds` 查看、刷新和退订。
 - **标签管理**：标签筛选中可直接重命名或删除标签，重命名会合并到已有标签并同步所有文章、检索索引和来源记录；Agent 可用 `reading_tags` 查看/重命名/删除标签。
-- **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、回收站、RSS 导入、详情阅读、复制链接、导出 Markdown。
+- **列表排序**：支持按最新收藏、最早收藏、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
+- **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、排序、回收站、RSS 导入、详情阅读、复制链接、导出 Markdown。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题、标签和批注权重更高，正文和批注引文/笔记都能搜到；搜索结果里的命中词会高亮。纯本地，不调用模型。
 - **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`collection:阅读清单`、`site:example.com`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`、`has:note`；结果带命中 snippet；常用查询可存成视图，Agent 可先调用 `reading_views` 查看名称，再把 `view` 传给 `reading_search` / `reading_list` 复用。
@@ -62,7 +63,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.21.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.22.0`。
 
 直接从 GitHub 安装：
 
@@ -87,7 +88,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 1. 把网页链接粘贴到顶部的输入框，回车；没有链接的内容用“粘贴文本”保存。
 2. 顶部“导出”下载全部 JSON；“导入”可以恢复之前导出的 JSON，也可以直接选择浏览器导出的 HTML 书签文件。左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、编辑标签。
 3. 选中正文文字，会浮出高亮工具栏：选颜色、写批注（可选），点“保存高亮”。
-4. 搜索框支持标题、正文、标签、来源、合集、批注引文和笔记；输入即搜。也可以用 `tag:`、`is:`、`collection:`、`site:`、`after:`、`has:highlight`、`has:note` 组合查询。
+4. 搜索框支持标题、正文、标签、来源、合集、批注引文和笔记；输入即搜。也可以用 `tag:`、`is:`、`collection:`、`site:`、`after:`、`has:highlight`、`has:note` 组合查询；搜索框下方可切换排序方式。
 5. 搜索框下方可以把当前查询存成“视图”，下次点一下就能回到同一组筛选。
 6. 左侧“＋ 合集”新建清单；打开文章后，在详情页底部把文章加入合集，点合集名即可只看该合集，× 只会删除合集不会删除文章。
 7. 点标签可以按标签筛选；筛选栏右侧可重命名或删除该标签，重命名会合并到已有标签；点正文里的高亮或批注列表里的“定位”可以回到原文。
@@ -127,8 +128,8 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | 工具 | 作用 |
 | --- | --- |
 | `reading_clip` | 抓取 URL，提取正文，保存 Markdown + 原文 HTML，写入索引。重复 URL 默认返回已有条目；`force: true` 重新抓取；`assets: 'local'` 下载正文图片。 |
-| `reading_search` | 全文搜索，支持 `tag:` / `is:` / `collection:` / `site:` / `after:` / `before:` / `has:highlight` / `has:note` 查询语法、状态/标签/合集过滤和分页；也会搜索批注引文和笔记。可传 `view` 复用保存视图，返回元数据 + 命中 snippet，不返回全文。 |
-| `reading_list` | 按时间列出，支持状态/标签/合集过滤和 `view` 保存视图。 |
+| `reading_search` | 全文搜索，支持 `tag:` / `is:` / `collection:` / `site:` / `after:` / `before:` / `has:highlight` / `has:note` 查询语法、状态/标签/合集过滤、`sort` 排序和分页；也会搜索批注引文和笔记。可传 `view` 复用保存视图，返回元数据 + 命中 snippet，不返回全文。 |
+| `reading_list` | 按时间列出，支持状态/标签/合集过滤、`sort` 排序（recent/oldest/title/words/progress）和 `view` 保存视图。 |
 | `reading_views` | 列出保存的检索视图（名称、查询、id），供 Agent 选择后再传给 `reading_search` / `reading_list`。 |
 | `reading_tags` | 管理标签：`list` 查看计数，`rename` 传 `from`/`to` 全局重命名（自动合并已有标签），`delete` 传 `tag` 从所有文章移除。 |
 | `reading_collections` | 管理合集（自定义清单）：`list` / `create` / `update` / `delete` / `add` / `remove`；`add`、`remove` 传合集 id 和 clip id。删除合集只移除归属，不删除文章。 |
@@ -161,7 +162,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | 单篇最多本地化图片数 |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | AI 摘要最多送入模型的正文字符数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.21 ...` | 抓取时的 User-Agent |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.22 ...` | 抓取时的 User-Agent |
 | `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | 设为 `1` 时拒绝 Clash/Mihomo TUN 的 `198.18.0.0/15` fake-IP；更严格，但会让 fake-IP 环境无法剪藏 |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | 空 | 默认标签，逗号分隔；用户没给标签时生效 |
@@ -228,7 +229,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 93 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、阅读工具批注返回、客户端 bundle
+npm test               # 94 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -245,7 +246,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.21.0，刻意不做大而全：
+当前版本是 0.22.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -266,6 +267,7 @@ npm run verify         # 端到端自检
 - [x] RSS/Atom 订阅导入与订阅管理（最新条目导入为占位文章、刷新全部/单个、退订保留文章）。
 - [x] 批注内容进入全文检索（引文和笔记可搜索，支持 `has:note` 过滤）。
 - [x] 标签管理（全局重命名/合并、删除，`reading_tags` 工具与筛选栏入口）。
+- [x] 列表排序（最新/最早/标题/字数/阅读进度，Agent `sort` 参数）。
 
 ## 许可
 

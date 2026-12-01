@@ -845,6 +845,24 @@ test('renames, merges and deletes tags across clips', async (t) => {
   assert.equal((await inbox.listTags()).length, 0)
 })
 
+test('sorts clips by title, word count and reading progress', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const first = await inbox.saveText({ title: 'A 短文', text: '短' })
+  const second = await inbox.saveText({ title: 'B 中等', text: '中'.repeat(30) })
+  const third = await inbox.saveText({ title: 'C 长文', text: '长'.repeat(80) })
+
+  assert.deepEqual((await inbox.list({ sort: 'title' })).items.map(item => item.title), ['A 短文', 'B 中等', 'C 长文'])
+  assert.deepEqual((await inbox.list({ sort: 'words' })).items.map(item => item.id), [third.id, second.id, first.id])
+
+  await inbox.saveProgress(first.id, { percent: 90, offset: 0, anchor: '' })
+  await inbox.saveProgress(second.id, { percent: 10, offset: 0, anchor: '' })
+  await inbox.saveProgress(third.id, { percent: 50, offset: 0, anchor: '' })
+  assert.deepEqual((await inbox.list({ sort: 'progress' })).items.map(item => item.id), [first.id, third.id, second.id])
+  await assert.rejects(() => inbox.list({ sort: 'bogus' }), /无效排序/)
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

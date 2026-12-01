@@ -41,7 +41,8 @@ This plugin is the small implementation of those three things. Everything stays 
 - **RSS/Atom import** — click “RSS” and paste a feed URL to import its latest entries as placeholders with title, summary, author, date and source; fetch the full article from the detail view later. Duplicate URLs are skipped.
 - **RSS subscription management** — imported subscriptions are saved in `feeds.json`; the left panel shows feed chips, with one-click refresh for one feed or all feeds, and unsubscribe without deleting already imported clips. The agent can use `reading_feeds`.
 - **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. The agent can manage tags with `reading_tags`.
-- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, trash, RSS import, reading view, copy link, export Markdown.
+- **List sorting** — sort by newest, oldest, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
+- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, trash, RSS import, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title, tags and annotations are boosted, annotation quotes and notes are searchable, and matched terms are highlighted in results. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `collection:reading-list`, `site:example.com`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note`; results include a matched snippet; save frequent queries as views. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
@@ -62,7 +63,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.21.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.22.0`.
 
 From GitHub:
 
@@ -87,7 +88,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 1. Paste a URL into the top bar and press Enter; use “Paste text” for content without a URL.
 2. “Export” downloads all clips as JSON; “Import” restores a previous JSON export or accepts a browser bookmark HTML file. Click an item to read it; mark read, archive, copy the link, export Markdown, or edit tags on the right.
 3. Select text in the article: a highlight toolbar appears. Pick a color, add an optional note, and save.
-4. The search box searches title, body, tags, source, collections, annotation quotes and notes as you type. Combine `tag:`, `is:`, `collection:`, `site:`, `after:`, `has:highlight` and `has:note` filters when needed.
+4. The search box searches title, body, tags, source, collections, annotation quotes and notes as you type. Combine `tag:`, `is:`, `collection:`, `site:`, `after:`, `has:highlight` and `has:note` filters when needed; use the sort control below the search box.
 5. Save the current query as a view below the search box; one click restores the same filters.
 6. Use “＋ 合集” on the left to create a collection; add the open article to a collection at the bottom of its detail view. Click a collection name to see only its clips; × deletes the collection without deleting any clip.
 7. Click any tag to filter by it; the filter bar can rename or delete that tag (renames merge into an existing tag); click a highlight or “Locate” in the annotation list to jump back to the source sentence.
@@ -127,8 +128,8 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | Tool | What it does |
 | --- | --- |
 | `reading_clip` | Fetch a URL, extract the article, save Markdown + original HTML, update the index. Duplicate URLs return the existing clip; `force: true` re-fetches; `assets: 'local'` downloads article images. |
-| `reading_search` | Full-text search with `tag:` / `is:` / `collection:` / `site:` / `after:` / `before:` / `has:highlight` / `has:note` grammar, status/tag/collection filters and pagination; annotation quotes and notes are searchable; pass `view` to reuse a saved view; returns metadata plus a matched snippet, not the body. |
-| `reading_list` | List by date, filtered by status/tag/collection or a saved `view`. |
+| `reading_search` | Full-text search with `tag:` / `is:` / `collection:` / `site:` / `after:` / `before:` / `has:highlight` / `has:note` grammar, status/tag/collection filters, `sort` and pagination; annotation quotes and notes are searchable; pass `view` to reuse a saved view; returns metadata plus a matched snippet, not the body. |
+| `reading_list` | List by date, filtered by status/tag/collection or a saved `view`, with `sort` (recent/oldest/title/words/progress). |
 | `reading_views` | List saved views (name, query, id) so the agent can choose one for `reading_search` / `reading_list`. |
 | `reading_tags` | Manage tags: `list` with counts, `rename` with `from`/`to` (merges into an existing tag), `delete` with `tag` to remove it everywhere. |
 | `reading_collections` | Manage collections (custom lists): `list` / `create` / `update` / `delete` / `add` / `remove`; `add` and `remove` take a collection id and a clip id. Deleting a collection removes membership only, never the clips. |
@@ -161,7 +162,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.21 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.22 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
@@ -228,7 +229,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 93 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress, tag sources and tag management, bookmark import, RSS/Atom import and subscription management, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, reading annotations in read tool, client bundle
+npm test               # 94 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import and subscription management, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -245,7 +246,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.21.0 is deliberately small:
+0.22.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -264,6 +265,7 @@ Layout:
 - [x] Trash (soft delete + restore + permanent delete/empty, UI and `reading_trash` tool).
 - [x] Bulk actions (multi-select status/tags/collection/trash with `reading_bulk` tool).
 - [x] RSS/Atom import and subscription management (placeholders, refresh one/all, unsubscribe keeps clips).
+- [x] List sorting (newest/oldest/title/words/progress, `sort` argument for agents).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
 
