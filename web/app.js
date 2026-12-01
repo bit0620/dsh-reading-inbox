@@ -2471,6 +2471,7 @@ async function backupNow() {
       body: JSON.stringify({ includeOriginal: false }),
     })
     toast(`已备份 ${data.clips} 篇到 ${data.relativePath}`)
+    if (state.backupOpen) await loadBackups()
   } catch (error) {
     toast(error.message, true)
   }
