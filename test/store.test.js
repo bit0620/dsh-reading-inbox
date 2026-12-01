@@ -937,3 +937,24 @@ test('backupNow writes an export file to the data directory', async (t) => {
   const parsed = JSON.parse(await readFile(backup.path, 'utf8'))
   assert.equal(parsed.clips.length, 1)
 })
+
+test('autoBackupIfDue writes one snapshot per day and can be disabled', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_AUTO_BACKUP_DAYS: '1',
+    DSH_READING_INBOX_AUTO_BACKUP_KEEP: '3',
+  }))
+  await inbox.saveText({ title: '自动备份文章', text: '自动备份正文' })
+  const first = await inbox.autoBackupIfDue()
+  assert.equal(first.backedUp, true)
+  assert.match(first.relativePath, /^exports\/auto-backup-\d{4}-\d{2}-\d{2}\.json$/)
+  const second = await inbox.autoBackupIfDue()
+  assert.equal(second.backedUp, false)
+  assert.equal(second.reason, 'already-exists')
+  const parsed = JSON.parse(await readFile(first.path, 'utf8'))
+  assert.equal(parsed.clips.length, 1)
+  const disabled = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  assert.equal((await disabled.autoBackupIfDue()).reason, 'disabled')
+})

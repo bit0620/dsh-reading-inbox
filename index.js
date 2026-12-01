@@ -22,9 +22,11 @@ export function apply(ctx) {
   const config = loadConfig()
   const inbox = new ReadingInbox(config, { complete: createCompletion(ctx) })
 
-  void inbox.ready().catch(error => {
-    console.error(`[dsh-reading-inbox] 初始化失败：${error instanceof Error ? error.message : String(error)}`)
-  })
+  void inbox.ready()
+    .then(() => inbox.autoBackupIfDue())
+    .catch(error => {
+      console.error(`[dsh-reading-inbox] 初始化失败：${error instanceof Error ? error.message : String(error)}`)
+    })
 
   registerTools(ctx, { inbox })
 

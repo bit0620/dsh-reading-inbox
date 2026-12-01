@@ -2332,6 +2332,34 @@ export class ReadingInbox {
     return { meta: exportMeta(meta), markdown: exportMarkdown(meta, body, annotations) }
   }
 
+  async autoBackupIfDue() {
+    await this.ready()
+    const days = Number(this.config.autoBackupDays) || 0
+    if (days <= 0) return { backedUp: false, reason: 'disabled' }
+    const exportsDir = join(this.dir, 'exports')
+    const stamp = new Date().toISOString().slice(0, 10)
+    const path = join(exportsDir, `auto-backup-${stamp}.json`)
+    if (await pathExists(path)) return { backedUp: false, reason: 'already-exists', path }
+    const bundle = await this.exportBundle({ includeOriginal: false })
+    await mkdir(exportsDir, { recursive: true })
+    const text = `${JSON.stringify(bundle, null, 2)}\n`
+    await writeJsonAtomic(path, bundle)
+    const keep = Math.max(1, Number(this.config.autoBackupKeep) || 7)
+    const files = (await readdir(exportsDir).catch(() => []))
+      .filter(name => /^auto-backup-\d{4}-\d{2}-\d{2}\.json$/.test(name))
+      .sort()
+      .reverse()
+    for (const name of files.slice(keep)) await rm(join(exportsDir, name), { force: true })
+    return {
+      backedUp: true,
+      path,
+      relativePath: `exports/auto-backup-${stamp}.json`,
+      bytes: Buffer.byteLength(text, 'utf8'),
+      sha256: createHash('sha256').update(text).digest('hex'),
+      clips: bundle.clips.length,
+    }
+  }
+
   async backupNow(options = {}) {
     await this.ready()
     const bundle = await this.exportBundle({ includeOriginal: options.includeOriginal === true })

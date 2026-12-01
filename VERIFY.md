@@ -242,6 +242,12 @@ dsh --profile inbox-web --no-open --port 4191
 2. 打开该文件，应包含 clips、views、collections，JSON 可被 `reading_import` 恢复。
 3. 备份不包含原文 HTML（默认 `includeOriginal: false`）；需要原文时用 `reading_export` 的 `includeOriginal`。
 
+### 3.27 自动每日备份
+
+1. 设置 `DSH_READING_INBOX_AUTO_BACKUP_DAYS=1` 后重启 DSH，首次启动应在 `exports/` 生成 `auto-backup-<日期>.json`。
+2. 同一天再次重启不应重复生成；次日启动应生成新日期文件。
+3. 设置 `DSH_READING_INBOX_AUTO_BACKUP_KEEP=3` 后保留最近 3 份自动备份，旧文件应被清理。
+
 ## 4. Agent 工具
 
 在对话里说：

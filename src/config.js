@@ -27,12 +27,14 @@ export function loadConfig(env = process.env) {
     assetMaxBytes: positiveInt(env.DSH_READING_INBOX_ASSET_MAX_BYTES, 5 * 1024 * 1024),
     assetMaxCount: positiveInt(env.DSH_READING_INBOX_ASSET_MAX_COUNT, 50),
     aiMaxChars: positiveInt(env.DSH_READING_INBOX_AI_MAX_CHARS, 12_000),
+    autoBackupDays: positiveInt(env.DSH_READING_INBOX_AUTO_BACKUP_DAYS, 0),
+    autoBackupKeep: positiveInt(env.DSH_READING_INBOX_AUTO_BACKUP_KEEP, 7),
     allowPrivate: env.DSH_READING_INBOX_ALLOW_PRIVATE === '1' || env.DSH_READING_INBOX_ALLOW_PRIVATE === 'true',
     blockFakeIp:
       env.DSH_READING_INBOX_BLOCK_FAKE_IP === '1' || env.DSH_READING_INBOX_BLOCK_FAKE_IP === 'true',
     userAgent:
       env.DSH_READING_INBOX_USER_AGENT ||
-      'dsh-reading-inbox/0.33 (+https://github.com/Bit0620/dsh-reading-inbox)',
+      'dsh-reading-inbox/0.34 (+https://github.com/Bit0620/dsh-reading-inbox)',
     proxy:
       env.DSH_READING_INBOX_PROXY ||
       env.HTTPS_PROXY ||
