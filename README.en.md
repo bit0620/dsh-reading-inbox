@@ -52,7 +52,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Print article** — the “Print” action uses a clean reading layout and hides navigation, tags, annotations and the sidebar.
 - **Original HTML download** — download the `original.html` archive from the detail view as an attachment; it is never rendered in the page.
 - **Data audit** — `reading_audit` checks missing article/original files, original hash mismatches, annotation-count mismatches, orphan clip directories and missing trash directories.
-- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, trash, RSS import, bookmarklet, reader settings, article outline, reading view, copy link, export Markdown.
+- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, trash, RSS import, bookmarklet, reader settings, article outline, reading view, copy link, export Markdown; list and detail show word count and estimated reading time.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Global highlight library** — “Highlights” in the top bar collects annotations from every clip, supports quote/note search and color filters, opens the matching article at the highlighted passage, and exports the current result as Markdown.
 - **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, plus top tags and source sites that filter the list when clicked.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.52.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.53.0`.
 
 From GitHub:
 
@@ -270,7 +270,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.52.0 is deliberately small:
+0.53.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -313,6 +313,7 @@ Layout:
 - [x] Bulk placeholder fetch (fills bookmark/RSS placeholder bodies, up to 50 at a time).
 - [x] Automatic trash retention (purges entries past the configured retention window at startup).
 - [x] Feed unread counts (each feed chip shows unread/total).
+- [x] Reading-time estimate (word count at 350 per minute in list and detail).
 - [x] Bulk export selected clips (“Export” in the bulk bar, in JSON, Markdown or EPUB).
 - [x] Bulk tag removal (“Remove tags” in the bulk bar removes tags from many clips at once).
 - [x] Global highlight library (“Highlights” in the top bar lists annotations across clips, with search, color filters, click-to-locate and Markdown export).

@@ -208,6 +208,10 @@ function fmtWords(value) {
   return number >= 10_000 ? `${(number / 10_000).toFixed(1)} 万字` : `${number} 字`
 }
 
+function readingMinutes(value) {
+  return Math.max(1, Math.round((Number(value) || 0) / 350))
+}
+
 function statusLabel(status) {
   return { unread: '未读', reading: '在读', read: '已读', archived: '归档' }[status] ?? status
 }
@@ -712,6 +716,8 @@ function renderList() {
         <span>${statusLabel(item.status)}</span>
         <span>·</span>
         <span>${fmtWords(item.wordCount)}</span>
+        <span>·</span>
+        <span>约 ${readingMinutes(item.wordCount)} 分钟</span>
         ${item.annotationCount > 0 ? `<span>·</span><span>${item.annotationCount} 批注</span>` : ''}
         ${percent > 0 ? `<span>·</span><span class="item-progress-label">${percent}%</span>` : ''}
         ${item.bookmark ? '<span class="bookmark-chip">书签</span>' : ''}
@@ -1520,6 +1526,7 @@ function renderDetail() {
         <span>${escapeHtml(item.site || '未命名来源')}</span><span>·</span>
         <span>${fmtDate(item.clippedAt)}</span><span>·</span>
         <span>${fmtWords(item.wordCount)}</span><span>·</span>
+        <span>约 ${readingMinutes(item.wordCount)} 分钟</span><span>·</span>
         <span>${statusLabel(item.status)}</span>${annotationMeta}
       </div>
       <h2>${escapeHtml(item.title)}</h2>
