@@ -1161,6 +1161,8 @@ function renderDetail() {
         <button type="button" class="button small" data-action="font-reset" aria-label="重置字号">A</button>
         <button type="button" class="button small" data-action="font-increase" aria-label="放大字号">A+</button>
         <button type="button" class="button small" data-action="line-height">行距</button>
+        <input id="article-find" type="search" placeholder="文内查找…" aria-label="文内查找">
+        <span id="article-find-count" class="find-count"></span>
       </div>
       <div class="detail-tags">
         ${tags}
@@ -1189,6 +1191,58 @@ function renderDetail() {
   applyHighlights(els.detail.querySelector('.article'), annotations)
   renderArticleToc()
   applyReaderSettings()
+  const findInput = els.detail.querySelector('#article-find')
+  if (findInput !== null) findInput.addEventListener('input', () => applyArticleFind(findInput.value))
+}
+
+function clearArticleFind() {
+  for (const mark of Array.from(els.detail.querySelectorAll('mark.find-match'))) {
+    const parent = mark.parentNode
+    while (mark.firstChild !== null) parent.insertBefore(mark.firstChild, mark)
+    mark.remove()
+  }
+}
+
+function applyArticleFind(value) {
+  clearArticleFind()
+  const article = els.detail.querySelector('.article')
+  const counter = els.detail.querySelector('#article-find-count')
+  if (article === null || counter === null) return
+  const needle = String(value ?? '').trim()
+  if (needle === '') {
+    counter.textContent = ''
+    return
+  }
+  const needleLower = needle.toLowerCase()
+  const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT)
+  const nodes = []
+  let node
+  while ((node = walker.nextNode()) !== null) nodes.push(node)
+  let total = 0
+  for (const textNode of nodes.reverse()) {
+    const text = textNode.data
+    const haystack = text.toLowerCase()
+    const ranges = []
+    let offset = 0
+    while (offset < haystack.length) {
+      const found = haystack.indexOf(needleLower, offset)
+      if (found === -1) break
+      ranges.push([found, found + needle.length])
+      offset = found + needle.length
+    }
+    for (const [start, end] of ranges.reverse()) {
+      let target = textNode
+      if (end < target.data.length) target.splitText(end)
+      if (start > 0) target = target.splitText(start)
+      const mark = document.createElement('mark')
+      mark.className = 'find-match'
+      target.parentNode.insertBefore(mark, target)
+      mark.append(target)
+      total += 1
+    }
+  }
+  counter.textContent = total > 0 ? `${total} 处` : '无结果'
+  article.querySelector('mark.find-match')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
 function renderArticleToc() {

@@ -1194,3 +1194,27 @@ mark.hl.pulse {
 .toc-link:hover { color: var(--accent-text); }
 .toc-level-2 { padding-left: 10px; }
 .toc-level-3 { padding-left: 20px; }
+
+.reader-controls input[type="search"] {
+  width: 130px;
+  height: 26px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.find-count {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+mark.find-match {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: #fde68a;
+  color: #17191c;
+}
