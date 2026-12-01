@@ -2770,6 +2770,31 @@ export class ReadingInbox {
     return parts.join('\n\n---\n\n')
   }
 
+  async exportCsv(options = {}) {
+    await this.ready()
+    const ids = Array.isArray(options.ids) && options.ids.length > 0
+      ? new Set(options.ids.map(value => String(value)))
+      : null
+    const columns = ['title', 'url', 'site', 'tags', 'status', 'wordCount', 'annotationCount', 'progress', 'clippedAt']
+    const escape = value => `"${String(value ?? '').replaceAll('"', '""')}"`
+    const rows = [columns.join(',')]
+    for (const meta of this._clips) {
+      if (ids !== null && !ids.has(meta.id)) continue
+      rows.push([
+        meta.title,
+        meta.url,
+        meta.site,
+        normalizeTags(meta.tags).join(', '),
+        meta.status,
+        meta.wordCount,
+        meta.annotationCount,
+        `${Math.round(Number(meta.progress?.percent) || 0)}%`,
+        meta.clippedAt,
+      ].map(escape).join(','))
+    }
+    return `﻿${rows.join('\n')}\n`
+  }
+
   async importBundle(bundle) {
     await this.ready()
     if (bundle === null || typeof bundle !== 'object' || !Array.isArray(bundle.clips)) {

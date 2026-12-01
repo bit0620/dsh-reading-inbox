@@ -237,6 +237,15 @@ async function handleApi(req, res, url, inbox) {
       res.end(markdown)
       return
     }
+    if (format === 'csv') {
+      const csv = await inbox.exportCsv({ ids })
+      res.writeHead(200, {
+        ...commonHeaders('text/csv; charset=utf-8'),
+        'content-disposition': 'attachment; filename="dsh-reading-inbox.csv"',
+      })
+      res.end(csv)
+      return
+    }
     if (format === 'epub') {
       const buffer = await inbox.exportEpub({ ids })
       res.writeHead(200, {
@@ -246,7 +255,7 @@ async function handleApi(req, res, url, inbox) {
       res.end(buffer)
       return
     }
-    if (format !== 'json') return writeError(res, 400, 'format 只支持 json、markdown、epub 或 zip')
+    if (format !== 'json') return writeError(res, 400, 'format 只支持 json、markdown、csv、epub 或 zip')
     const bundle = await inbox.exportBundle({
       includeOriginal: url.searchParams.get('originals') === '1',
       ids,

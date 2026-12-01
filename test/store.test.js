@@ -340,6 +340,10 @@ test('export bundle can limit clips to selected ids', async (t) => {
   const selectedMarkdown = await inbox.exportAllMarkdown({ ids: [first.id] })
   assert.match(selectedMarkdown, /第一/)
   assert.doesNotMatch(selectedMarkdown, /第二/)
+  const selectedCsv = await inbox.exportCsv({ ids: [first.id] })
+  assert.match(selectedCsv, /第一/)
+  assert.doesNotMatch(selectedCsv, /第二/)
+  assert.match(selectedCsv, /title,url,site/)
 
   const all = await inbox.exportBundle()
   assert.equal(all.clips.length, 3)

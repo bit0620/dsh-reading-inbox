@@ -27,7 +27,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 
 - **一键剪藏**：粘贴 URL → Readability 提取正文 → Markdown + 原文 HTML + 标题/作者/日期/来源/摘要。
 - **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一收件箱条目。
-- **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown 或 EPUB（本地图片一并打包）；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入。
+- **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown、CSV 或 EPUB（本地图片一并打包）；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入。
 - **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
 - **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；批量模式可对选中文章批量生成（单次最多 20 篇，会先确认）；摘要与标签都会进入检索，Agent 可调用 `reading_enrich`。没有配置默认模型时按钮隐藏/禁用，其余功能不受影响。
@@ -75,7 +75,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.71.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.72.0`。
 
 直接从 GitHub 安装：
 
@@ -270,7 +270,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.71.0，刻意不做大而全：
+当前版本是 0.72.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -288,6 +288,7 @@ npm run verify         # 端到端自检
 - [x] `date:` 精确日期检索（统计活动图点击柱子直接筛选当天收藏）。
 - [x] 完整备份 ZIP（bundle.json + 原文 HTML + 本地图片，可跨目录导入）。
 - [x] 图片灯箱（点击正文图片放大，Esc/点击背景关闭）。
+- [x] CSV 导出（批量选中文章导出标题/URL/标签/状态/字数/进度）。
 - [x] 阅读进度与续读（百分比 + 字符偏移 + 引文锚点，列表进度条）。
 - [x] 标签来源（手动 / 默认 / 自动提取 / AI），AI 标签单独标记并可安全重生成。
 - [x] 保存视图可供 Agent 复用（`reading_views` + `view` 参数）。
@@ -332,7 +333,7 @@ npm run verify         # 端到端自检
 - [x] 按订阅源筛选列表（列表上方“订阅”下拉，`feed:` 检索语法可保存为视图）。
 - [x] RSS 自动发现（粘贴博客页面时从 `<link rel="alternate">` 找到订阅源）。
 - [x] 备份管理面板（列出 `exports/*.json`，支持一键恢复、下载和删除）。
-- [x] 批量导出选中文章（批量栏“导出”，支持 JSON / Markdown / EPUB）。
+- [x] 批量导出选中文章（批量栏“导出”，支持 JSON / Markdown / CSV / EPUB）。
 - [x] 批量移除标签（批量栏“去标签”，一次从多篇移除指定标签）。
 - [x] 全局高亮库（顶栏“高亮”跨文章浏览批注，支持搜索、按颜色筛选、点击定位和导出 Markdown）。
 - [x] 阅读统计面板（顶栏“统计”展示状态/字数/批注/合集/回收站、常用标签和来源站点，可点击筛选）。

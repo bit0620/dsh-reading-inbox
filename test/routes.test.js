@@ -726,6 +726,12 @@ test('markdown and EPUB export routes pass selected ids', async () => {
       received.push(['epub', options])
       return Buffer.from('PK-epub')
     },
+    async exportCsv(options) {
+      received.push(['csv', options])
+      return `title,url
+测试,https://example.com
+`
+    },
   }
   const [route] = createRoutes({ inbox, webDir: 'unused' })
 
@@ -738,6 +744,12 @@ test('markdown and EPUB export routes pass selected ids', async () => {
   assert.equal(epub.status, 200)
   assert.equal(epub.headers['content-type'], 'application/epub+zip')
   assert.deepEqual(received[1], ['epub', { ids: ['clip-1', 'clip-2'] }])
+
+  const csv = await call(route.handler, request('/dsh-reading-inbox/api/export?format=csv&ids=clip-1'))
+  assert.equal(csv.status, 200)
+  assert.match(csv.headers['content-type'], /text\/csv/)
+  assert.match(csv.body, /title,url/)
+  assert.deepEqual(received[2], ['csv', { ids: ['clip-1'] }])
 })
 
 test('backups API lists and restores backups', async () => {
