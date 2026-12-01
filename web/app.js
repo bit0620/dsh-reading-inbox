@@ -39,6 +39,10 @@ const els = {
   clipAssets: $('#clip-assets'),
   clipSubmit: $('#clip-submit'),
   saveTextToggle: $('#save-text-toggle'),
+  bookmarkletToggle: $('#bookmarklet-toggle'),
+  bookmarkletPanel: $('#bookmarklet-panel'),
+  bookmarkletLink: $('#bookmarklet-link'),
+  bookmarkletClose: $('#bookmarklet-close'),
   textPanel: $('#text-panel'),
   textForm: $('#text-form'),
   textTitle: $('#text-title'),
@@ -1524,6 +1528,8 @@ function hideTextPanel() {
 
 if (els.saveTextToggle) els.saveTextToggle.addEventListener('click', showTextPanel)
 if (els.textCancel) els.textCancel.addEventListener('click', hideTextPanel)
+if (els.bookmarkletToggle) els.bookmarkletToggle.addEventListener('click', showBookmarkletPanel)
+if (els.bookmarkletClose) els.bookmarkletClose.addEventListener('click', hideBookmarkletPanel)
 if (els.textForm) {
   els.textForm.addEventListener('submit', async event => {
     event.preventDefault()
@@ -1556,6 +1562,30 @@ if (els.textForm) {
       if (submit) submit.disabled = false
     }
   })
+}
+
+function bookmarkletHref() {
+  const pluginUrl = new URL('./', location.href).toString()
+  return `javascript:(()=>{const u=encodeURIComponent(location.href);const w=window.open('${pluginUrl}?clip='+u,'dsh-reading-inbox');if(!w)alert('请允许本站弹窗后重试');})()`
+}
+
+function showBookmarkletPanel() {
+  if (!els.bookmarkletPanel) return
+  els.bookmarkletLink.href = bookmarkletHref()
+  els.bookmarkletPanel.hidden = false
+}
+
+function hideBookmarkletPanel() {
+  if (els.bookmarkletPanel) els.bookmarkletPanel.hidden = true
+}
+
+function consumeClipParam() {
+  const params = new URLSearchParams(location.search)
+  const clip = params.get('clip')
+  if (clip === null || clip.trim() === '') return
+  history.replaceState({}, '', location.pathname)
+  els.clipUrl.value = clip
+  els.clipForm.requestSubmit()
 }
 
 async function importFeed() {
@@ -2075,3 +2105,4 @@ loadViews()
 loadCollections()
 loadFeeds()
 loadList()
+setTimeout(consumeClipParam, 0)

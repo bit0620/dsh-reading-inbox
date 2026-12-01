@@ -29,11 +29,25 @@
       <button type="button" id="save-text-toggle" class="button">粘贴文本</button>
       <button type="button" id="export-all" class="button">导出</button>
       <button type="button" id="import-toggle" class="button">导入</button>
+      <button type="button" id="bookmarklet-toggle" class="button">书签</button>
       <button type="button" id="feed-toggle" class="button">RSS</button>
       <button type="button" id="bulk-toggle" class="button">批量</button>
       <button type="button" id="trash-toggle" class="button">回收站</button>
       <input id="import-file" type="file" accept="application/json,.json,.html,.htm,.opml,text/html,text/x-opml,application/xml,text/xml" hidden>
     </header>
+
+    <section id="bookmarklet-panel" class="text-panel" hidden>
+      <div class="bookmarklet-card">
+        <div>
+          <h3>浏览器书签工具</h3>
+          <p>把下面的按钮拖到浏览器书签栏；在任意网页点击它，就会打开收件箱并自动保存当前链接。</p>
+        </div>
+        <div class="text-form-actions">
+          <a id="bookmarklet-link" class="button primary" href="javascript:void(0)">剪藏到阅读收件箱</a>
+          <button type="button" id="bookmarklet-close" class="button ghost">关闭</button>
+        </div>
+      </div>
+    </section>
 
     <section id="text-panel" class="text-panel" hidden>
       <form id="text-form" class="text-form">

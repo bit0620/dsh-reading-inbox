@@ -1122,3 +1122,29 @@ mark.hl.pulse {
   color: var(--text);
   font-size: 12px;
 }
+
+.bookmarklet-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.bookmarklet-card h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.bookmarklet-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 620px) {
+  .bookmarklet-card { align-items: flex-start; flex-direction: column; }
+}

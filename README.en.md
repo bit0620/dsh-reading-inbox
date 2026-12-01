@@ -43,7 +43,8 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. The agent can manage tags with `reading_tags`.
 - **List sorting** — sort by newest, oldest, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
 - **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
-- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, trash, RSS import, reading view, copy link, export Markdown.
+- **Browser bookmarklet** — the “Bookmark” panel provides a drag-to-bookmarks-bar button that opens the inbox and clips the current page automatically, without a browser extension.
+- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, trash, RSS import, bookmarklet, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title, tags and annotations are boosted, annotation quotes and notes are searchable, and matched terms are highlighted in results. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `collection:reading-list`, `site:example.com`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note`; results include a matched snippet; save frequent queries as views. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
@@ -64,7 +65,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.24.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.25.0`.
 
 From GitHub:
 
@@ -99,6 +100,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 11. “Delete” in the detail view moves a clip to the trash; the “Trash” button in the top bar lets you restore it, delete it permanently, or empty the trash. Original snapshots and annotations come back after restore.
 12. “Bulk” in the top bar switches the list to multi-select: check several clips to change status, add tags, add them to a collection, or move them to the trash together. Press Esc to leave bulk mode.
 13. “RSS” in the top bar accepts an RSS/Atom feed URL, imports its latest entries and saves the subscription; the left panel shows feed chips, each can be refreshed individually, “Refresh feeds” refreshes all, × unsubscribes while keeping imported clips, “Import” also accepts `.opml`, and “OPML” exports the subscription list.
+14. “Bookmark” opens the bookmarklet tool; drag its button to your bookmarks bar and click it on any page to open the inbox and clip the current URL.
 
 ### Ask the agent
 
@@ -164,7 +166,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.24 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.25 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
@@ -248,13 +250,14 @@ Layout:
 
 ## Limits and roadmap
 
-0.24.0 is deliberately small:
+0.25.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
 - [ ] No PDF support; use `dsh-pdf-mineru` or a document reader for PDFs.
 - [x] Browser bookmark HTML import (placeholders with fetch-on-demand).
-- [ ] No browser extension yet; URL, paste-text, JSON/bookmark/RSS import and agent tools are covered.
+- [x] Browser bookmarklet (one-click clipping from the bookmarks bar).
+- [ ] No browser extension yet; URL, paste-text, JSON/bookmark/RSS import, bookmarklet and agent tools are covered.
 - [ ] No sync/backup yet; the directory is portable.
 - [x] AI summary and auto tags (optional, uses the DSH default model).
 - [x] Reading progress and resume (percentage, character offset, anchor text, list progress bar).
@@ -270,6 +273,7 @@ Layout:
 - [x] List sorting (newest/oldest/title/words/progress, `sort` argument for agents).
 - [x] Reading overview (top-bar word/annotation stats and the `reading_stats` tool).
 - [x] OPML subscription import/export (migrate RSS subscription lists).
+- [x] Browser bookmarklet (one-click clipping from the bookmarks bar).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
 

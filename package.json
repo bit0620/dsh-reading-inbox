@@ -1,7 +1,7 @@
 {
   "name": "dsh-reading-inbox",
-  "version": "0.24.0",
-  "description": "DeepSeek Harness 的阅读收件箱：网页剪藏、不可变原文归档、Markdown 存档、划线批注、标签与标签管理、合集、回收站、批量操作、RSS/Atom 订阅导入与订阅管理（含 OPML）、列表排序与阅读统计、全文检索（含批注，命中高亮）、Agent 备份/修复与批注读取工具。",
+  "version": "0.25.0",
+  "description": "DeepSeek Harness 的阅读收件箱：网页剪藏、浏览器书签工具、不可变原文归档、Markdown 存档、划线批注、标签与标签管理、合集、回收站、批量操作、RSS/Atom 订阅导入与订阅管理（含 OPML）、列表排序与阅读统计、全文检索（含批注，命中高亮）、Agent 备份/修复与批注读取工具。",
   "type": "module",
   "main": "./index.js",
   "exports": {
