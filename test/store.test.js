@@ -748,6 +748,59 @@ test('bulk update and trash multiple clips', async (t) => {
   assert.deepEqual(restored.tags, ['原标签', '批量'])
 })
 
+test('imports RSS entries as fetch-on-demand placeholder clips', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
+  const feedXml = `<?xml version="1.0"?>
+    <rss version="2.0"><channel>
+      <title>测试订阅</title>
+      <link>https://example.com</link>
+      <item><title>订阅文章一</title><link>https://example.com/feed-one</link>
+        <description><![CDATA[<p>第一篇摘要</p>]]></description>
+        <pubDate>2026-12-01T08:00:00Z</pubDate><author>Alice</author><category>技术</category></item>
+      <item><title>订阅文章二</title><link>https://example.com/feed-two</link>
+        <description>第二篇摘要</description></item>
+    </channel></rss>`
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+    res.end(feedXml)
+  })
+  const port = await listen(server)
+
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  })
+  const inbox = new ReadingInbox(config)
+  const result = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, {
+    limit: 10,
+    tags: ['订阅'],
+  })
+  assert.equal(result.feed.title, '测试订阅')
+  assert.equal(result.feed.entries, 2)
+  assert.equal(result.imported, 2)
+  assert.equal(result.skipped, 0)
+  const list = await inbox.list({})
+  assert.equal(list.total, 2)
+  const first = await inbox.get(list.items.find(item => item.title === '订阅文章一').id)
+  assert.equal(first.bookmark, true)
+  assert.equal(first.site, '测试订阅')
+  assert.equal(first.author, 'Alice')
+  assert.equal(first.published, '2026-12-01')
+  assert.ok(first.tags.includes('订阅'))
+  assert.ok(first.tags.includes('技术'))
+  assert.match(first.content, /第一篇摘要/)
+
+  const again = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10 })
+  assert.equal(again.imported, 0)
+  assert.equal(again.skipped, 2)
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

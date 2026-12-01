@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { parseFeed } from '../src/feed.js'
+
+test('parseFeed reads RSS titles, CDATA summaries, dates and tags', () => {
+  const xml = `<?xml version="1.0"?>
+    <rss version="2.0">
+      <channel>
+        <title>技术周刊</title>
+        <link>https://example.com</link>
+        <item>
+          <title><![CDATA[RSS 文章]]></title>
+          <link>https://example.com/rss-one</link>
+          <description><![CDATA[<p>摘要 <b>内容</b> &amp; more</p>]]></description>
+          <pubDate>Mon, 01 Dec 2025 10:00:00 GMT</pubDate>
+          <author>张三</author>
+          <category>技术</category>
+        </item>
+        <item>
+          <title>Second</title>
+          <link>https://example.com/rss-two</link>
+          <description>Second summary</description>
+        </item>
+      </channel>
+    </rss>`
+  const feed = parseFeed(xml, 'https://example.com/feed.xml')
+  assert.equal(feed.title, '技术周刊')
+  assert.equal(feed.site, 'https://example.com')
+  assert.equal(feed.entries.length, 2)
+  assert.equal(feed.entries[0].title, 'RSS 文章')
+  assert.equal(feed.entries[0].url, 'https://example.com/rss-one')
+  assert.match(feed.entries[0].summary, /摘要 内容 & more/)
+  assert.equal(feed.entries[0].published, '2025-12-01')
+  assert.equal(feed.entries[0].author, '张三')
+  assert.deepEqual(feed.entries[0].tags, ['技术'])
+})
+
+test('parseFeed reads Atom alternate links and relative URLs', () => {
+  const xml = `<?xml version="1.0"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <title>Atom Feed</title>
+      <entry>
+        <title>Entry One</title>
+        <link rel="self" href="/feed.xml"/>
+        <link rel="alternate" href="/one"/>
+        <summary>Summary &amp; more</summary>
+        <updated>2025-12-02T08:00:00Z</updated>
+        <author><name>Bob</name></author>
+        <category term="news"/>
+      </entry>
+    </feed>`
+  const feed = parseFeed(xml, 'https://example.com/feed.xml')
+  assert.equal(feed.title, 'Atom Feed')
+  assert.equal(feed.site, 'https://example.com/feed.xml')
+  assert.equal(feed.entries.length, 1)
+  assert.equal(feed.entries[0].url, 'https://example.com/one')
+  assert.equal(feed.entries[0].summary, 'Summary & more')
+  assert.equal(feed.entries[0].published, '2025-12-02')
+  assert.equal(feed.entries[0].author, 'Bob')
+  assert.deepEqual(feed.entries[0].tags, ['news'])
+})

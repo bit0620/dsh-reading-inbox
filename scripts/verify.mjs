@@ -7,8 +7,16 @@ import { ReadingInbox } from '../src/store.js'
 import { exportInbox } from '../src/transfer.js'
 
 const fixture = await readFile(new URL('../test/fixtures/article.html', import.meta.url), 'utf8')
+const feedXml = `<?xml version="1.0"?><rss version="2.0"><channel><title>验证订阅</title>
+  <item><title>订阅条目</title><link>https://example.com/feed-entry</link><description>订阅摘要</description></item>
+</channel></rss>`
 const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-verify-'))
-const server = createServer((_req, res) => {
+const server = createServer((req, res) => {
+  if ((req.url ?? '').startsWith('/feed.xml')) {
+    res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+    res.end(feedXml)
+    return
+  }
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
   res.end(fixture)
 })
@@ -50,6 +58,8 @@ try {
   const bulkList = await inbox.list({ tag: 'bulk' })
   const bulkTrashed = await inbox.bulkTrash([second.id])
   const trashAfterBulk = await inbox.listTrash()
+  const feed = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10, tags: ['feed'] })
+  const feedList = await inbox.list({ tag: 'feed' })
   const checks = {
     clip: clip.duplicate === false && clip.title.length > 0,
     search: list.total === 1 && list.items[0].id === clip.id,
@@ -67,6 +77,7 @@ try {
       && bulkList.total === 2
       && bulkTrashed.trashed.length === 1
       && trashAfterBulk.length === 1,
+    feed: feed.imported === 1 && feed.feed.title === '验证订阅' && feedList.total === 1,
   }
   const result = {
     ok: Object.values(checks).every(Boolean),
@@ -87,8 +98,9 @@ try {
   console.error(error instanceof Error ? error.stack ?? error.message : String(error))
   failed = true
 } finally {
+  server.closeAllConnections?.()
   await new Promise(resolve => server.close(resolve))
   await rm(dir, { recursive: true, force: true })
 }
 
-process.exit(failed ? 1 : 0)
+process.exitCode = failed ? 1 : 0

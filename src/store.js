@@ -11,6 +11,7 @@ import {
 } from './annotations.js'
 import { parseAiResult } from './ai.js'
 import { parseBookmarksHtml } from './bookmarks.js'
+import { parseFeed } from './feed.js'
 import { fetchBinary, fetchHtml } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, renderMarkdown, renderedText } from './markdown.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
@@ -1266,9 +1267,11 @@ export class ReadingInbox {
             ...defaultTags.filter(tag => !userTags.includes(tag)).map(tag => [tag, 'default']),
           ])
         : tagSourcesFor(pageTags, 'page')
-      const site = url === ''
-        ? '手动保存'
-        : (() => { try { return new URL(url).hostname } catch { return '手动保存' } })()
+      const site = typeof input.site === 'string' && input.site.trim() !== ''
+        ? input.site.trim().slice(0, 200)
+        : url === ''
+          ? '手动保存'
+          : (() => { try { return new URL(url).hostname } catch { return '手动保存' } })()
       const originalHtml = rawHtml || renderMarkdown(markdown)
       const meta = {
         id,
@@ -1276,8 +1279,8 @@ export class ReadingInbox {
         canonicalUrl: url,
         title,
         site,
-        author: '',
-        published: '',
+        author: String(input.author ?? '').slice(0, 200),
+        published: String(input.published ?? '').slice(0, 64),
         clippedAt: nowIso(),
         tags,
         tagSources,
@@ -1291,13 +1294,13 @@ export class ReadingInbox {
         annotationCount: 0,
         assets: [],
         provenance: {
-          source: input.bookmark === true ? 'bookmark' : 'manual',
+          source: input.feed === true ? 'feed' : (input.bookmark === true ? 'bookmark' : 'manual'),
           requestedUrl: url,
           fetchedAt: nowIso(),
           originalBytes: Buffer.byteLength(originalHtml, 'utf8'),
           httpStatus: 0,
           contentType: 'text/html',
-          extractor: input.bookmark === true ? 'bookmark' : 'manual',
+          extractor: input.feed === true ? 'feed' : (input.bookmark === true ? 'bookmark' : 'manual'),
         },
         contentHash: digest(markdown, 16),
         manual: true,
@@ -1325,6 +1328,60 @@ export class ReadingInbox {
 
       return { ...publicMeta(meta), duplicate: false, preview: markdown.slice(0, 1_500) }
     })
+  }
+
+  async importFeed(rawUrl, options = {}) {
+    await this.ready()
+    const url = normalizeUrl(rawUrl)
+    const fetched = await fetchHtml(url, this.config, {
+      fetchImpl: this.fetchImpl,
+      signal: options.signal,
+    })
+    const parsed = parseFeed(fetched.html, fetched.finalUrl)
+    if (parsed.entries.length === 0) throw new Error('订阅源里没有找到文章')
+    const limit = Math.max(1, Math.min(100, Number(options.limit) || 20))
+    const userTags = normalizeTags(options.tags)
+    let imported = 0
+    let skipped = 0
+    const errors = []
+    for (let index = 0; index < parsed.entries.length && index < limit; index += 1) {
+      const entry = parsed.entries[index]
+      try {
+        const summary = entry.summary || '订阅导入，尚未抓取正文。'
+        const result = await this.saveText({
+          title: entry.title || entry.url,
+          url: entry.url,
+          text: `${summary}\n\n${entry.url}`,
+          tags: normalizeTags([...userTags, ...entry.tags.slice(0, 3)]),
+          author: entry.author,
+          published: entry.published,
+          site: parsed.title,
+          bookmark: true,
+          feed: true,
+        }, { persist: false })
+        if (result.duplicate) skipped += 1
+        else imported += 1
+      } catch (error) {
+        errors.push({
+          index,
+          url: entry.url,
+          message: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
+    if (imported > 0) await this.persist()
+    return {
+      feed: {
+        title: parsed.title,
+        site: parsed.site,
+        url: fetched.finalUrl,
+        entries: parsed.entries.length,
+      },
+      imported,
+      skipped,
+      limit,
+      errors,
+    }
   }
 
   async importBookmarks(html) {

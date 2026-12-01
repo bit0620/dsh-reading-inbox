@@ -46,6 +46,7 @@ const els = {
   exportAll: $('#export-all'),
   importToggle: $('#import-toggle'),
   importFile: $('#import-file'),
+  feedToggle: $('#feed-toggle'),
   tagFilter: $('#tag-filter'),
   tagFilterName: $('#tag-filter-name'),
   tagClear: $('#tag-clear'),
@@ -1446,6 +1447,25 @@ if (els.textForm) {
   })
 }
 
+async function importFeed() {
+  const input = window.prompt('输入 RSS / Atom 订阅地址')
+  if (input === null) return
+  const url = input.trim()
+  if (url === '') return
+  try {
+    const data = await api('/feeds/import', {
+      method: 'POST',
+      body: JSON.stringify({ url, limit: 20 }),
+    })
+    const suffix = data.skipped > 0 ? `，跳过 ${data.skipped} 条` : ''
+    toast(`已从「${data.feed.title}」导入 ${data.imported} 条${suffix}`)
+    await loadStats()
+    await loadList()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
 async function exportAll() {
   try {
     const response = await fetch('./api/export?format=json')
@@ -1466,6 +1486,7 @@ async function exportAll() {
 }
 
 if (els.exportAll) els.exportAll.addEventListener('click', exportAll)
+if (els.feedToggle) els.feedToggle.addEventListener('click', () => { void importFeed() })
 if (els.bulkToggle) els.bulkToggle.addEventListener('click', () => { setBulkMode(!state.bulk) })
 if (els.bulkCancel) els.bulkCancel.addEventListener('click', () => { setBulkMode(false) })
 if (els.bulkApply) els.bulkApply.addEventListener('click', () => { void bulkApply() })

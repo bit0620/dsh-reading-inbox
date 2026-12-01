@@ -157,6 +157,14 @@ dsh --profile inbox-web --no-open --port 4191
 4. 不选任何文章时，“应用/删除”按钮应禁用；按 Esc 或“取消”退出批量模式并清空选择。
 5. 对 Agent 说“把这几篇都标记为已读，并加上标签 批量”，期望模型调用 `reading_bulk`（`action: update`，`ids` + `status` + `addTags`）；说“把这几篇都删掉”，期望调用 `reading_bulk`（`action: trash`）并返回移入回收站的数量。
 
+### 3.14 RSS/Atom 订阅导入
+
+1. 点顶栏“RSS”，输入一个可访问的 RSS/Atom 订阅地址（例如博客的 `feed.xml`）；期望提示已导入 N 条、跳过 M 条。
+2. 返回列表应出现对应占位文章，标题、来源、作者和日期来自订阅条目；打开详情能看到摘要和“抓取正文”按钮。
+3. 点“抓取正文”，占位条目应替换为完整文章，标签、批注和阅读状态保持不变。
+4. 再次导入同一订阅，应提示跳过重复条目，不会新增文章。
+5. 对 Agent 说“导入这个 RSS：<订阅地址>”，期望调用 `reading_import_feed`，返回订阅标题、导入/跳过数量和错误列表。
+
 ## 4. Agent 工具
 
 在对话里说：
@@ -222,6 +230,14 @@ dsh --profile inbox-web --no-open --port 4191
 ```
 
 期望：模型调用 `reading_bulk`（`action: update`），传入多个 `ids`、`status: read` 和 `addTags`，返回更新数量。
+
+再问：
+
+```text
+导入这个 RSS 订阅：https://example.com/feed.xml
+```
+
+期望：模型调用 `reading_import_feed`（`url`，可带 `limit`/`tags`），返回订阅标题、导入和跳过数量。
 
 再问：
 

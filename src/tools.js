@@ -633,6 +633,83 @@ export function registerTools(ctx, { inbox }) {
   })
 
   ctx.tools.register({
+    name: 'reading_import_feed',
+    description:
+      'Import the latest entries from an RSS or Atom feed into the reading inbox. Each entry is saved as a ' +
+      'placeholder clip with its feed summary, title, author and date; the full article can be fetched later ' +
+      'from the detail view. Duplicate URLs are skipped. Use this when the user gives a blog or news feed URL.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        url: { type: 'string', description: 'RSS/Atom feed URL (http or https).' },
+        limit: { type: 'integer', description: 'Maximum entries to import, default 20, max 100.' },
+        tags: { type: 'array', items: { type: 'string' }, description: 'Optional tags applied to every imported entry.' },
+      },
+      required: ['url'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          feed: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              title: { type: 'string' },
+              site: { type: 'string' },
+              url: { type: 'string' },
+              entries: { type: 'integer' },
+            },
+            required: ['title', 'site', 'url', 'entries'],
+          },
+          imported: { type: 'integer' },
+          skipped: { type: 'integer' },
+          limit: { type: 'integer' },
+          errors: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                index: { type: 'integer' },
+                url: { type: 'string' },
+                message: { type: 'string' },
+              },
+              required: ['index', 'url', 'message'],
+            },
+          },
+        },
+        required: ['ok', 'feed', 'imported', 'skipped', 'limit', 'errors'],
+      },
+      render: (_args, value) => {
+        const lines = [
+          `订阅：${value.feed.title}`,
+          `共 ${value.feed.entries} 条，导入 ${value.imported} 条，跳过 ${value.skipped} 条`,
+        ]
+        if (value.errors.length > 0) lines.push(`错误 ${value.errors.length} 条：${value.errors[0].message}`)
+        lines.push('完整正文可在收件箱详情页点“抓取正文”获取。')
+        return text(lines.join('\n'))
+      },
+    },
+    timeoutMs: 60_000,
+    isConcurrencySafe: () => false,
+    async execute(args, exec) {
+      if (typeof args?.url !== 'string' || args.url.trim() === '') {
+        throw new Error('reading_import_feed requires `url`')
+      }
+      const result = await inbox.importFeed(args.url, {
+        limit: args.limit,
+        tags: Array.isArray(args.tags) ? args.tags : [],
+        signal: exec.signal,
+      })
+      return { ok: true, ...result }
+    },
+  })
+
+  ctx.tools.register({
     name: 'reading_read',
     description:
       'Read a clipped article by id. Returns a bounded Markdown slice; use offset/nextOffset to page ' +

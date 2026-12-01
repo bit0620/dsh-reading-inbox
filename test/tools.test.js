@@ -85,6 +85,15 @@ function collectTools() {
           count: ids.length,
         }
       },
+      async importFeed(url, options) {
+        return {
+          feed: { title: '测试订阅', site: 'https://example.com', url, entries: 2 },
+          imported: 2,
+          skipped: 0,
+          limit: options.limit ?? 20,
+          errors: [],
+        }
+      },
       async read(id) {
         return { id, content: '正文', offset: 0, totalChars: 2, nextOffset: 2, hasMore: false, annotations: [annotation] }
       },
@@ -354,4 +363,14 @@ test('reading_bulk updates and trashes multiple ids', async () => {
   assert.match(tool.output.render({ action: 'trash' }, trashed)[0].text, /批量移入回收站：2/)
 
   await assert.rejects(() => tool.execute({ action: 'trash', ids: [] }, {}), /non-empty `ids`/)
+})
+
+test('reading_import_feed imports a feed and reports counts', async () => {
+  const tool = collectTools().get('reading_import_feed')
+  assert.ok(tool)
+  const result = await tool.execute({ url: 'https://example.com/feed.xml', limit: 5, tags: ['订阅'] }, {})
+  assert.equal(result.ok, true)
+  assert.equal(result.feed.title, '测试订阅')
+  assert.equal(result.imported, 2)
+  assert.match(tool.output.render({}, result)[0].text, /导入 2 条/)
 })

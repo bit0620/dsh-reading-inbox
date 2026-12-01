@@ -56,6 +56,7 @@ function dispatcherFor(config, hasInjectedFetch) {
 
 const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308])
 const HTML_TYPES = ['text/html', 'application/xhtml+xml']
+const FEED_TYPES = ['application/rss+xml', 'application/atom+xml', 'application/xml', 'text/xml']
 
 function signalWithTimeout(signal, timeoutMs) {
   const timeout = AbortSignal.timeout(timeoutMs)
@@ -76,8 +77,17 @@ function charsetFromHtml(buffer) {
   return httpEquiv !== null ? httpEquiv[1].toLowerCase() : undefined
 }
 
+function charsetFromXml(buffer) {
+  const head = buffer.subarray(0, 1024).toString('latin1')
+  const declaration = /<\?xml[^>]+encoding\s*=\s*["']([^"']+)["']/i.exec(head)
+  return declaration ? declaration[1].toLowerCase() : undefined
+}
+
 function decodeBody(buffer, contentType) {
-  const charset = charsetFromContentType(contentType) || charsetFromHtml(buffer) || 'utf-8'
+  const charset = charsetFromContentType(contentType)
+    || charsetFromXml(buffer)
+    || charsetFromHtml(buffer)
+    || 'utf-8'
   try {
     return { text: iconv.decode(buffer, charset), charset }
   } catch {
@@ -134,7 +144,7 @@ export async function fetchHtml(rawUrl, config, options = {}) {
       ...(dispatcher === undefined ? {} : { dispatcher }),
       headers: {
         'user-agent': config.userAgent,
-        accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.1',
+        accept: 'text/html,application/xhtml+xml,application/rss+xml,application/atom+xml,application/xml,text/xml,text/plain;q=0.9,*/*;q=0.1',
         'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
       },
     })
@@ -166,6 +176,17 @@ export async function fetchHtml(rawUrl, config, options = {}) {
         bytes: buffer.length,
       }
     }
+    if (FEED_TYPES.some(type => contentType.includes(type))) {
+      const decoded = decodeBody(buffer, contentType)
+      return {
+        html: decoded.text,
+        finalUrl,
+        contentType,
+        charset: decoded.charset,
+        status: response.status,
+        bytes: buffer.length,
+      }
+    }
     if (contentType.includes('text/plain')) {
       const decoded = decodeBody(buffer, contentType)
       return {
@@ -177,7 +198,7 @@ export async function fetchHtml(rawUrl, config, options = {}) {
         bytes: buffer.length,
       }
     }
-    throw new Error(`不支持的内容类型：${contentType.split(';')[0]}；目前只支持 HTML/纯文本`)
+    throw new Error(`不支持的内容类型：${contentType.split(';')[0]}；目前支持 HTML、纯文本和 RSS/Atom`)
   }
 
   throw new Error('重定向次数过多')

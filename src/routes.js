@@ -202,6 +202,19 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, clip: result })
   }
 
+  if (segments[0] === 'feeds' && segments.length === 2 && segments[1] === 'import') {
+    if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+    const body = await readJsonBody(req)
+    if (typeof body.url !== 'string' || body.url.trim() === '') {
+      return writeError(res, 400, '缺少 url')
+    }
+    const result = await inbox.importFeed(body.url, {
+      limit: body.limit,
+      tags: Array.isArray(body.tags) ? body.tags : [],
+    })
+    return writeJson(res, 200, { ok: true, ...result })
+  }
+
   if (segments[0] === 'views') {
     if (segments.length === 1) {
       if (method === 'GET') {

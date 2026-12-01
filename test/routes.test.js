@@ -442,3 +442,31 @@ test('bulk item API updates and trashes selected clips', async () => {
   assert.equal(JSON.parse(trashed.body).trashed.length, 2)
   assert.deepEqual(calls.at(-1), ['bulkTrash', ['clip-1', 'clip-2']])
 })
+
+test('feed import API forwards url, limit and tags', async () => {
+  let received
+  const inbox = {
+    async importFeed(url, options) {
+      received = { url, options }
+      return {
+        feed: { title: '测试订阅', site: 'https://example.com', url, entries: 2 },
+        imported: 2,
+        skipped: 0,
+        limit: options.limit,
+        errors: [],
+      }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/feeds/import', 'POST', {
+    url: 'https://example.com/feed.xml',
+    limit: 10,
+    tags: ['订阅'],
+  }))
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).imported, 2)
+  assert.deepEqual(received, {
+    url: 'https://example.com/feed.xml',
+    options: { limit: 10, tags: ['订阅'] },
+  })
+})
