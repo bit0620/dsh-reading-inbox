@@ -601,3 +601,18 @@ test('original HTML route returns an attachment', async () => {
   assert.match(response.headers['content-disposition'], /clip-1\.html/)
   assert.match(response.body, /clip-1/)
 })
+
+test('backup API writes a local backup', async () => {
+  let received
+  const inbox = {
+    async backupNow(options) {
+      received = options
+      return { ok: true, path: '/tmp/backup.json', relativePath: 'exports/backup.json', bytes: 10, sha256: 'abc', clips: 2 }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/backup', 'POST', { includeOriginal: true }))
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).clips, 2)
+  assert.deepEqual(received, { includeOriginal: true })
+})

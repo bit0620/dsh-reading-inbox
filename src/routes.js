@@ -136,6 +136,12 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, audit: await inbox.audit() })
   }
 
+  if (segments[0] === 'backup' && segments.length === 1) {
+    if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+    const body = await readJsonBody(req)
+    return writeJson(res, 200, await inbox.backupNow({ includeOriginal: body.includeOriginal === true }))
+  }
+
   if (segments[0] === 'trash') {
     if (segments.length === 1) {
       if (method === 'GET') {

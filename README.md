@@ -35,6 +35,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **标签来源**：标签会记录是手动添加、默认标签、网页自动提取还是 AI 生成；详情和列表里 AI 标签带 AI 徽标，鼠标悬停可看来源。重新生成摘要时只替换 AI 来源的标签，手动标签不会被覆盖。
 - **合集**：把文章加入自定义合集/清单/阅读队列；左侧合集栏一键筛选和重命名，详情页可加入或移出，删除合集不会删除文章。Agent 可用 `reading_collections` 管理合集，检索支持 `collection:合集名`。
 - **Agent 备份/恢复**：`reading_export` 把全部或按视图/ID 选中的文章导出成 JSON 或 Markdown 文件，返回路径与 sha256，不把整个备份塞进模型上下文；`reading_import` 从数据目录的 `imports/` 或 `exports/` 恢复 JSON 备份，重复项跳过并报告错误。
+- **本地一键备份**：顶栏“备份”把当前收件箱写入数据目录 `exports/`，返回备份路径、篇数与 sha256，适合在迁移或批量操作前留快照。
 - **归档完整性**：首次抓取的 `original.html` 不可变；重新抓取会把旧快照存进 `originals/` 并记入 `meta.originalVersions`。`reading_repair` 可检查缺失的本地图片，按记录的源地址重新下载，并把剩余远程图片本地化；`dryRun` 只报告不写入。
 - **回收站**：删除文章会先移入回收站，可以随时恢复；只有“彻底删除”或“清空回收站”才会移除文件。回收站内容不参与检索、合集计数和备份导出。
 - **批量操作**：列表进入“批量”模式后可多选文章，一次修改状态、加标签、加入合集或移入回收站；Agent 可用 `reading_bulk` 完成同样的批量更新/删除。
@@ -70,7 +71,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.32.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.33.0`。
 
 直接从 GitHub 安装：
 
@@ -93,7 +94,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 ### 在收件箱里
 
 1. 把网页链接粘贴到顶部的输入框，回车；没有链接的内容用“粘贴文本”保存。
-2. 顶部“导出”下载全部 JSON；“导入”可以恢复之前导出的 JSON，也可以直接选择浏览器导出的 HTML 书签文件。左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、编辑标签。
+2. 顶部“导出”下载全部 JSON，“备份”在数据目录 `exports/` 生成本地备份；“导入”可以恢复之前导出的 JSON，也可以直接选择浏览器导出的 HTML 书签文件。左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、下载原始 HTML、编辑标签。
 3. 选中正文文字，会浮出高亮工具栏：选颜色、写批注（可选），点“保存高亮”。
 4. 搜索框支持标题、正文、标签、来源、合集、批注引文和笔记；输入即搜。也可以用 `tag:`、`is:`、`collection:`、`site:`、`after:`、`has:highlight`、`has:note` 组合查询；搜索框下方可切换排序方式。
 5. 搜索框下方可以把当前查询存成“视图”，下次点一下就能回到同一组筛选。
@@ -176,7 +177,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | 单篇最多本地化图片数 |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | AI 摘要最多送入模型的正文字符数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.32 ...` | 抓取时的 User-Agent |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.33 ...` | 抓取时的 User-Agent |
 | `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | 设为 `1` 时拒绝 Clash/Mihomo TUN 的 `198.18.0.0/15` fake-IP；更严格，但会让 fake-IP 环境无法剪藏 |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | 空 | 默认标签，逗号分隔；用户没给标签时生效 |
@@ -243,7 +244,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 103 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/OPML、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、阅读工具批注返回、客户端 bundle
+npm test               # 105 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/OPML、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -260,7 +261,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.32.0，刻意不做大而全：
+当前版本是 0.33.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -292,6 +293,7 @@ npm run verify         # 端到端自检
 - [x] 文内查找（关键字高亮、命中计数与自动跳转）。
 - [x] 原文 HTML 下载（附件形式，不在页面内渲染）。
 - [x] 合集重命名（左侧合集栏 ✎ 入口）。
+- [x] 本地一键备份（`exports/` 快照，返回路径与 sha256）。
 
 ## 许可
 

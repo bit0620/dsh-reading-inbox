@@ -2332,6 +2332,25 @@ export class ReadingInbox {
     return { meta: exportMeta(meta), markdown: exportMarkdown(meta, body, annotations) }
   }
 
+  async backupNow(options = {}) {
+    await this.ready()
+    const bundle = await this.exportBundle({ includeOriginal: options.includeOriginal === true })
+    const exportsDir = join(this.dir, 'exports')
+    await mkdir(exportsDir, { recursive: true })
+    const filename = `dsh-reading-inbox-${versionStamp(nowIso())}.json`
+    const path = join(exportsDir, filename)
+    const text = `${JSON.stringify(bundle, null, 2)}\n`
+    await writeJsonAtomic(path, bundle)
+    return {
+      ok: true,
+      path,
+      relativePath: `exports/${filename}`,
+      bytes: Buffer.byteLength(text, 'utf8'),
+      sha256: createHash('sha256').update(text).digest('hex'),
+      clips: bundle.clips.length,
+    }
+  }
+
   async exportBundle(options = {}) {
     await this.ready()
     const clips = []

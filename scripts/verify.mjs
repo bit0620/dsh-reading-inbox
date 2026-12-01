@@ -69,6 +69,7 @@ try {
   const tagRenamed = await inbox.renameTag('verify', 'verify-renamed')
   const renamedTagList = await inbox.list({ tag: 'verify-renamed' })
   const tagDeleted = await inbox.deleteTag('verify-renamed')
+  const localBackup = await inbox.backupNow()
   const audit = await inbox.audit()
   const checks = {
     clip: clip.duplicate === false && clip.title.length > 0,
@@ -94,6 +95,7 @@ try {
     opml: opml.includes('<opml version="2.0">') && opmlAgain.skipped === 1,
     tags: tagRenamed.affected === 1 && renamedTagList.total === 1 && tagDeleted.affected === 1,
     audit: audit.ok === true && audit.checked >= 1,
+    localBackup: localBackup.ok === true && localBackup.clips >= 1 && localBackup.bytes > 0,
   }
   const result = {
     ok: Object.values(checks).every(Boolean),

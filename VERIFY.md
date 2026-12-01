@@ -236,6 +236,12 @@ dsh --profile inbox-web --no-open --port 4191
 2. 重命名后搜索 `collection:新名称` 仍返回原合集文章，旧名称不再匹配。
 3. 重命名不会影响文章本身和合集内文章数量。
 
+### 3.26 本地一键备份
+
+1. 点顶栏“备份”，应提示备份篇数和 `exports/dsh-reading-inbox-<时间>.json` 路径。
+2. 打开该文件，应包含 clips、views、collections，JSON 可被 `reading_import` 恢复。
+3. 备份不包含原文 HTML（默认 `includeOriginal: false`）；需要原文时用 `reading_export` 的 `includeOriginal`。
+
 ## 4. Agent 工具
 
 在对话里说：

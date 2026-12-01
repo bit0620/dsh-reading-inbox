@@ -924,3 +924,16 @@ test('refuses private hosts unless explicitly allowed', async (t) => {
   const inbox = new ReadingInbox(config)
   await assert.rejects(() => inbox.clip('http://127.0.0.1:9/private'), /内网|本机/)
 })
+
+test('backupNow writes an export file to the data directory', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  await inbox.saveText({ title: '备份文章', text: '备份正文' })
+  const backup = await inbox.backupNow()
+  assert.equal(backup.ok, true)
+  assert.equal(backup.clips, 1)
+  assert.ok(backup.bytes > 0)
+  const parsed = JSON.parse(await readFile(backup.path, 'utf8'))
+  assert.equal(parsed.clips.length, 1)
+})

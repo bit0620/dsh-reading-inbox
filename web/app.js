@@ -62,6 +62,7 @@ const els = {
   textBody: $('#text-body'),
   textCancel: $('#text-cancel'),
   exportAll: $('#export-all'),
+  backupNow: $('#backup-now'),
   importToggle: $('#import-toggle'),
   importFile: $('#import-file'),
   feedToggle: $('#feed-toggle'),
@@ -1751,6 +1752,18 @@ async function importFeed() {
   }
 }
 
+async function backupNow() {
+  try {
+    const data = await api('/backup', {
+      method: 'POST',
+      body: JSON.stringify({ includeOriginal: false }),
+    })
+    toast(`已备份 ${data.clips} 篇到 ${data.relativePath}`)
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
 async function exportAll() {
   try {
     const response = await fetch('./api/export?format=json')
@@ -1771,6 +1784,7 @@ async function exportAll() {
 }
 
 if (els.exportAll) els.exportAll.addEventListener('click', exportAll)
+if (els.backupNow) els.backupNow.addEventListener('click', () => { void backupNow() })
 if (els.feedToggle) els.feedToggle.addEventListener('click', () => { void importFeed() })
 if (els.bulkToggle) els.bulkToggle.addEventListener('click', () => { setBulkMode(!state.bulk) })
 if (els.bulkCancel) els.bulkCancel.addEventListener('click', () => { setBulkMode(false) })
