@@ -106,6 +106,64 @@ function publishedDate(value) {
   return new Date(timestamp).toISOString().slice(0, 10)
 }
 
+function xmlEscape(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;')
+}
+
+function attribute(attributes, name) {
+  const match = new RegExp(`\\b${escapeRegExp(name)}\\s*=\\s*["']([^"']*)["']`, 'i').exec(attributes)
+  return match === null ? '' : decodeEntities(match[1]).trim()
+}
+
+/**
+ * Parse an OPML subscription list. Only feed outlines (`xmlUrl`/`url`) are
+ * returned; nested folders are flattened.
+ */
+export function parseOpml(source) {
+  const feeds = []
+  const seen = new Set()
+  for (const match of String(source ?? '').matchAll(/<outline\b([^>]*)\/?>/gi)) {
+    const url = attribute(match[1], 'xmlUrl') || attribute(match[1], 'url')
+    if (url === '' || seen.has(url)) continue
+    let parsed
+    try {
+      parsed = new URL(url)
+    } catch {
+      continue
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue
+    seen.add(url)
+    feeds.push({
+      title: (attribute(match[1], 'text') || attribute(match[1], 'title') || parsed.hostname).slice(0, 200),
+      url,
+      site: attribute(match[1], 'htmlUrl'),
+    })
+  }
+  return feeds
+}
+
+export function buildOpml(feeds) {
+  const outlines = (Array.isArray(feeds) ? feeds : []).map(feed => {
+    const title = xmlEscape(feed.title || feed.url)
+    const url = xmlEscape(feed.url)
+    const site = feed.site ? ` htmlUrl="${xmlEscape(feed.site)}"` : ''
+    return `    <outline type="rss" text="${title}" title="${title}" xmlUrl="${url}"${site}/>`
+  }).join('\n')
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>dsh-reading-inbox subscriptions</title></head>
+  <body>
+${outlines}
+  </body>
+</opml>
+`
+}
+
 /**
  * Parse an RSS 2.0 / Atom XML document. The parser is intentionally dependency
  * free and tolerant: feeds are frequently malformed, use CDATA, and omit

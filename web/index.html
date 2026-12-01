@@ -32,7 +32,7 @@
       <button type="button" id="feed-toggle" class="button">RSS</button>
       <button type="button" id="bulk-toggle" class="button">批量</button>
       <button type="button" id="trash-toggle" class="button">回收站</button>
-      <input id="import-file" type="file" accept="application/json,.json,.html,.htm,text/html" hidden>
+      <input id="import-file" type="file" accept="application/json,.json,.html,.htm,.opml,text/html,text/x-opml,application/xml,text/xml" hidden>
     </header>
 
     <section id="text-panel" class="text-panel" hidden>
@@ -102,6 +102,7 @@
           <div class="views-bar collections-bar">
             <div id="feeds" class="views" aria-label="订阅源"></div>
             <button type="button" id="refresh-feeds" class="view-save" title="刷新全部订阅">刷新订阅</button>
+            <button type="button" id="export-opml" class="view-save" title="导出 OPML 订阅列表">OPML</button>
           </div>
           <form id="collection-form" class="view-form" hidden>
             <input id="collection-name" type="text" maxlength="60" placeholder="合集名称">

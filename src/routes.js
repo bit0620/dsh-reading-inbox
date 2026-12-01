@@ -218,6 +218,26 @@ async function handleApi(req, res, url, inbox) {
       })
       return writeJson(res, 200, { ok: true, ...result })
     }
+    if (segments.length === 2 && segments[1] === 'opml') {
+      if (method === 'GET') {
+        const xml = await inbox.exportOpml()
+        res.writeHead(200, {
+          ...commonHeaders('application/xml; charset=utf-8'),
+          'content-disposition': 'attachment; filename="dsh-reading-inbox-subscriptions.opml"',
+        })
+        res.end(xml)
+        return
+      }
+      if (method === 'POST') {
+        const body = await readJsonBody(req, 2 * 1024 * 1024)
+        if (typeof body.xml !== 'string' || body.xml.trim() === '') {
+          return writeError(res, 400, '缺少 xml')
+        }
+        const result = await inbox.importOpml(body.xml)
+        return writeJson(res, 200, { ok: true, ...result })
+      }
+      return writeError(res, 405, 'method not allowed')
+    }
     if (segments.length === 2 && segments[1] === 'refresh' && method === 'POST') {
       const body = await readJsonBody(req)
       const result = await inbox.refreshFeeds({ id: body.id, limit: body.limit })

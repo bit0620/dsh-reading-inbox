@@ -11,7 +11,7 @@ import {
 } from './annotations.js'
 import { parseAiResult } from './ai.js'
 import { parseBookmarksHtml } from './bookmarks.js'
-import { parseFeed } from './feed.js'
+import { buildOpml, parseFeed, parseOpml } from './feed.js'
 import { fetchBinary, fetchHtml } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, renderMarkdown, renderedText } from './markdown.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
@@ -966,6 +966,28 @@ export class ReadingInbox {
       await this.writeFeeds()
       return { count: this._feeds.length }
     })
+  }
+
+  async importOpml(source) {
+    await this.ready()
+    const feeds = parseOpml(source)
+    if (feeds.length === 0) throw new Error('没有在 OPML 里找到订阅源')
+    let imported = 0
+    let skipped = 0
+    for (const feed of feeds) {
+      if (this._feeds.some(item => item.url === feed.url)) {
+        skipped += 1
+        continue
+      }
+      await this.upsertFeed(feed.url, feed.title, feed.site, [])
+      imported += 1
+    }
+    return { imported, skipped, total: feeds.length }
+  }
+
+  async exportOpml() {
+    await this.ready()
+    return buildOpml(this._feeds.map(feed => ({ title: feed.title, url: feed.url, site: feed.site })))
   }
 
   async refreshFeeds(options = {}) {

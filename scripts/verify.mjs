@@ -63,6 +63,8 @@ try {
   const feed = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10, tags: ['feed'] })
   const feedList = await inbox.list({ tag: 'feed' })
   const subscriptions = await inbox.listFeeds()
+  const opml = await inbox.exportOpml()
+  const opmlAgain = await inbox.importOpml(opml)
   const tagRenamed = await inbox.renameTag('verify', 'verify-renamed')
   const renamedTagList = await inbox.list({ tag: 'verify-renamed' })
   const tagDeleted = await inbox.deleteTag('verify-renamed')
@@ -86,6 +88,7 @@ try {
       && trashAfterBulk.length === 1,
     feed: feed.imported === 1 && feed.feed.title === '验证订阅' && feedList.total === 1
       && subscriptions.length === 1 && subscriptions[0].count === 1,
+    opml: opml.includes('<opml version="2.0">') && opmlAgain.skipped === 1,
     tags: tagRenamed.affected === 1 && renamedTagList.total === 1 && tagDeleted.affected === 1,
   }
   const result = {

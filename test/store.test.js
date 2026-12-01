@@ -878,6 +878,24 @@ test('stats summarize words, annotations, collections and sites', async (t) => {
   assert.deepEqual(stats.tags, [])
 })
 
+test('imports and exports OPML feed subscriptions', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const opml = `<?xml version="1.0"?><opml version="2.0"><body>
+    <outline text="订阅 A" xmlUrl="https://example.com/a.xml" />
+    <outline text="订阅 B" xmlUrl="https://example.com/b.xml" />
+  </body></opml>`
+  const imported = await inbox.importOpml(opml)
+  assert.deepEqual(imported, { imported: 2, skipped: 0, total: 2 })
+  assert.equal((await inbox.listFeeds()).length, 2)
+  const again = await inbox.importOpml(opml)
+  assert.deepEqual(again, { imported: 0, skipped: 2, total: 2 })
+  const exported = await inbox.exportOpml()
+  assert.match(exported, /<opml version="2.0">/)
+  assert.match(exported, /xmlUrl="https:\/\/example.com\/a.xml"/)
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

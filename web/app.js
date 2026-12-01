@@ -67,6 +67,7 @@ const els = {
   createCollection: $('#create-collection'),
   feeds: $('#feeds'),
   refreshFeeds: $('#refresh-feeds'),
+  exportOpml: $('#export-opml'),
   collectionForm: $('#collection-form'),
   collectionName: $('#collection-name'),
   collectionCancel: $('#collection-cancel'),
@@ -1618,6 +1619,14 @@ if (els.importToggle && els.importFile) {
     try {
       const text = await file.text()
       const trimmed = text.trimStart()
+      const isOpml = /\.opml$/i.test(file.name) || /<opml\b/i.test(trimmed)
+      if (isOpml) {
+        const data = await api('/feeds/opml', { method: 'POST', body: JSON.stringify({ xml: text }) })
+        const suffix = data.skipped > 0 ? `，跳过 ${data.skipped} 个` : ''
+        toast(`导入 ${data.imported} 个订阅${suffix}，可点“刷新订阅”抓取新条目`)
+        await loadFeeds()
+        return
+      }
       const isBookmarks = /\.html?$/i.test(file.name)
         || /^<!doctype netscape-bookmark-file/i.test(trimmed)
       if (isBookmarks) {
@@ -1715,6 +1724,26 @@ if (els.feeds) {
   })
 }
 if (els.refreshFeeds) els.refreshFeeds.addEventListener('click', () => { void refreshFeeds() })
+if (els.exportOpml) {
+  els.exportOpml.addEventListener('click', async () => {
+    try {
+      const response = await fetch('./api/feeds/opml')
+      if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'dsh-reading-inbox-subscriptions.opml'
+      document.body.append(link)
+      link.click()
+      link.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1_000)
+      toast('已导出 OPML')
+    } catch (error) {
+      toast(error.message, true)
+    }
+  })
+}
 if (els.collectionClear) els.collectionClear.addEventListener('click', clearCollection)
 
 els.tabs.addEventListener('click', async event => {

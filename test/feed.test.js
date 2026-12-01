@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseFeed } from '../src/feed.js'
+import { buildOpml, parseFeed, parseOpml } from '../src/feed.js'
 
 test('parseFeed reads RSS titles, CDATA summaries, dates and tags', () => {
   const xml = `<?xml version="1.0"?>
@@ -58,4 +58,20 @@ test('parseFeed reads Atom alternate links and relative URLs', () => {
   assert.equal(feed.entries[0].published, '2025-12-02')
   assert.equal(feed.entries[0].author, 'Bob')
   assert.deepEqual(feed.entries[0].tags, ['news'])
+})
+
+test('parseOpml and buildOpml round-trip feed subscriptions', () => {
+  const xml = `<?xml version="1.0"?><opml version="2.0"><body>
+    <outline text="技术周刊" xmlUrl="https://example.com/tech.xml" htmlUrl="https://example.com"/>
+    <outline text="重复" xmlUrl="https://example.com/tech.xml"/>
+    <outline text="News" xmlUrl="https://example.com/news.xml"/>
+    <outline text="文件夹"><outline text="嵌套" xmlUrl="https://example.com/nested.xml"/></outline>
+  </body></opml>`
+  const feeds = parseOpml(xml)
+  assert.equal(feeds.length, 3)
+  assert.deepEqual(feeds[1], { title: 'News', url: 'https://example.com/news.xml', site: '' })
+  const exported = buildOpml(feeds)
+  assert.match(exported, /<opml version="2.0">/)
+  assert.match(exported, /xmlUrl="https:\/\/example.com\/tech.xml"/)
+  assert.match(exported, /text="技术周刊"/)
 })

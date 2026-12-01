@@ -546,3 +546,29 @@ test('feeds API lists, refreshes and removes subscriptions', async () => {
   assert.equal(removed.status, 200)
   assert.deepEqual(calls.at(-1), ['remove', 'feed-1'])
 })
+
+test('OPML API imports and exports feed subscriptions', async () => {
+  let received
+  const inbox = {
+    async importOpml(xml) {
+      received = xml
+      return { imported: 2, skipped: 0, total: 2 }
+    },
+    async exportOpml() {
+      return '<?xml version="1.0"?><opml version="2.0"><body/></opml>'
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+
+  const exported = await call(route.handler, request('/dsh-reading-inbox/api/feeds/opml'))
+  assert.equal(exported.status, 200)
+  assert.match(exported.headers['content-type'], /application\/xml/)
+  assert.match(exported.body, /<opml/)
+
+  const imported = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/feeds/opml', 'POST', {
+    xml: '<opml><body><outline xmlUrl="https://example.com/a.xml"/></body></opml>',
+  }))
+  assert.equal(imported.status, 200)
+  assert.equal(JSON.parse(imported.body).imported, 2)
+  assert.match(received, /example.com\/a.xml/)
+})
