@@ -1181,6 +1181,7 @@ function renderDetail() {
         ${enrichButton}
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/export" download="${escapeAttr(item.id)}.md">导出 Markdown</a>
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/original" download="${escapeAttr(item.id)}.html">原始 HTML</a>
+        <button type="button" class="button" data-action="print">打印</button>
         <button type="button" class="button danger" data-action="delete">删除</button>
       </div>
       <div class="reader-controls" aria-label="阅读设置">
@@ -2076,6 +2077,10 @@ els.detail.addEventListener('click', async event => {
     saveReaderSetting('dsh-reader-line', next)
     applyReaderSettings()
     toast(`行距：${next}`)
+    return
+  }
+  if (action === 'print') {
+    window.print()
     return
   }
   if (action === 'copy') {

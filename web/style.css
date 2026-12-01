@@ -1227,3 +1227,33 @@ mark.find-match {
   font-size: 11px;
   line-height: 1;
 }
+
+@media print {
+  .topbar,
+  .text-panel,
+  .list-pane,
+  .detail-head .actions,
+  .detail-tags,
+  .detail-collections,
+  .reader-controls,
+  .annotation-section,
+  .article-toc,
+  .selection-toolbar,
+  .toast {
+    display: none !important;
+  }
+
+  .app,
+  .layout,
+  .detail-pane {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .detail-pane { padding: 0 !important; }
+  .article { max-width: none !important; font-size: 12pt !important; }
+  .article a { color: #000 !important; text-decoration: none !important; }
+}

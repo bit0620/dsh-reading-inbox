@@ -49,6 +49,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **阅读器设置**：详情页可调字号（A−/A/A+）和行距，设置保存在浏览器 localStorage，下次打开继续生效。
 - **文章目录**：长文详情自动生成 H1–H3 目录，点击条目跳到对应小节。
 - **文内查找**：详情页输入关键词即可在当前文章中高亮所有命中并显示命中数，自动滚动到第一处。
+- **打印文章**：详情页“打印”按阅读版式输出干净正文，自动隐藏导航、标签、批注和侧栏。
 - **原文 HTML 下载**：详情页可直接下载该条目的 `original.html` 存档（作为附件，不在页面内渲染），适合长期本地归档。
 - **数据完整性审计**：`reading_audit` 检查缺失正文/原文、原文哈希、批注计数、孤儿目录和回收站目录；数据迁移前后可先跑一次。
 - **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、排序、回收站、RSS 导入、书签工具、阅读器设置、文章目录、详情阅读、复制链接、导出 Markdown。
@@ -72,7 +73,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.34.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.35.0`。
 
 直接从 GitHub 安装：
 
@@ -112,6 +113,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 16. 文章包含多个标题时会自动生成“目录”，点击条目跳转到对应小节。
 17. 详情页“文内查找”输入关键词会高亮当前文章中的所有命中，并显示命中数量。
 18. 详情页“原始 HTML”可下载该条目的原文存档文件；下载内容不会在页面内渲染。
+19. 详情页“打印”使用阅读版式打印当前正文，自动隐藏导航、标签、批注和侧栏。
 
 ### 让 Agent 帮你
 
@@ -178,7 +180,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | 单篇最多本地化图片数 |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | AI 摘要最多送入模型的正文字符数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.34 ...` | 抓取时的 User-Agent |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.35 ...` | 抓取时的 User-Agent |
 | `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | 设为 `1` 时拒绝 Clash/Mihomo TUN 的 `198.18.0.0/15` fake-IP；更严格，但会让 fake-IP 环境无法剪藏 |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | 空 | 默认标签，逗号分隔；用户没给标签时生效 |
@@ -264,7 +266,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.34.0，刻意不做大而全：
+当前版本是 0.35.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -298,6 +300,7 @@ npm run verify         # 端到端自检
 - [x] 合集重命名（左侧合集栏 ✎ 入口）。
 - [x] 本地一键备份（`exports/` 快照，返回路径与 sha256）。
 - [x] 自动每日备份（启动时每天一次，可配置保留份数）。
+- [x] 打印文章（阅读版式，隐藏导航/标签/批注/侧栏）。
 
 ## 许可
 
