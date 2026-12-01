@@ -39,7 +39,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **自动每日备份**：设置 `DSH_READING_INBOX_AUTO_BACKUP_DAYS` 后，启动时每天自动在 `exports/auto-backup-<日期>.json` 生成一次快照，并按 `DSH_READING_INBOX_AUTO_BACKUP_KEEP` 保留最近几份。
 - **归档完整性**：首次抓取的 `original.html` 不可变；重新抓取会把旧快照存进 `originals/` 并记入 `meta.originalVersions`。`reading_repair` 可检查缺失的本地图片，按记录的源地址重新下载，并把剩余远程图片本地化；`dryRun` 只报告不写入。
 - **回收站**：删除文章会先移入回收站，可以随时恢复；只有“彻底删除”或“清空回收站”才会移除文件。回收站内容不参与检索、合集计数和备份导出。
-- **批量操作**：列表进入“批量”模式后可多选文章，一次修改状态、加标签、加入合集或移入回收站；Agent 可用 `reading_bulk` 完成同样的批量更新/删除。
+- **批量操作**：列表进入“批量”模式后可多选文章或一键全选，一次修改状态、加标签、加入合集或移入回收站；Agent 可用 `reading_bulk` 完成同样的批量更新/删除。
 - **RSS/Atom 订阅导入**：点“RSS”粘贴订阅地址，即可把最新条目导入收件箱；条目先保存标题、摘要、作者、日期和来源，详情页再按需抓取完整正文，重复 URL 自动跳过。
 - **RSS 订阅管理**：导入的订阅保存在 `feeds.json`，左侧显示订阅源，可一键刷新全部或单个订阅；退订只删除订阅，已导入文章保留。支持导入/导出 OPML 订阅列表，Agent 可用 `reading_feeds` 查看、刷新和退订。
 - **标签管理**：标签筛选中可直接重命名或删除标签，重命名会合并到已有标签并同步所有文章、检索索引和来源记录；Agent 可用 `reading_tags` 查看/重命名/删除标签。
@@ -73,7 +73,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.35.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.36.0`。
 
 直接从 GitHub 安装：
 
@@ -106,7 +106,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 9. 阅读时不用手动保存进度：滚动停止约 1 秒后会记录位置，下次打开自动回到上次阅读处；列表里的百分比和进度条可以快速找到读了一半的文章。
 10. 标签会显示来源：AI 生成的标签带“AI”徽标，手动、默认和自动提取的标签可在悬停提示里区分；再次生成摘要只会替换 AI 标签。
 11. 详情页“删除”会把文章移入回收站；顶栏“回收站”里可以恢复文章，或彻底删除、清空回收站。删除不会影响原文快照和批注，恢复后两者都会回来。
-12. 顶栏“批量”进入多选模式：勾选多篇文章后，可以统一改状态、加标签、加入合集，或一次移入回收站；按 Esc 退出批量模式。
+12. 顶栏“批量”进入多选模式：勾选多篇文章或一键全选后，可以统一改状态、加标签、加入合集，或一次移入回收站；按 Esc 退出批量模式。
 13. 顶栏“RSS”输入 RSS/Atom 订阅地址，会把最新条目导入收件箱并保存订阅；左侧订阅源 chip 可单独刷新，旁边“刷新订阅”刷新全部，× 退订但保留已导入文章；“导入”也接受 `.opml`，订阅栏的“OPML”可导出订阅列表。
 14. 顶栏“书签”打开书签工具，把按钮拖到浏览器书签栏；在任意网页点击即可打开收件箱并自动剪藏当前 URL。
 15. 详情页“阅读设置”可调整字号 A−/A/A+ 和行距；设置会保存在当前浏览器。
@@ -180,7 +180,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | 单篇最多本地化图片数 |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | AI 摘要最多送入模型的正文字符数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.35 ...` | 抓取时的 User-Agent |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.36 ...` | 抓取时的 User-Agent |
 | `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | 设为 `1` 时拒绝 Clash/Mihomo TUN 的 `198.18.0.0/15` fake-IP；更严格，但会让 fake-IP 环境无法剪藏 |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | 空 | 默认标签，逗号分隔；用户没给标签时生效 |
@@ -266,7 +266,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.35.0，刻意不做大而全：
+当前版本是 0.36.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -301,6 +301,7 @@ npm run verify         # 端到端自检
 - [x] 本地一键备份（`exports/` 快照，返回路径与 sha256）。
 - [x] 自动每日备份（启动时每天一次，可配置保留份数）。
 - [x] 打印文章（阅读版式，隐藏导航/标签/批注/侧栏）。
+- [x] 批量模式一键全选/取消全选。
 
 ## 许可
 

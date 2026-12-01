@@ -98,6 +98,7 @@ const els = {
   bulkToggle: $('#bulk-toggle'),
   bulkBar: $('#bulk-bar'),
   bulkCount: $('#bulk-count'),
+  bulkSelectAll: $('#bulk-select-all'),
   bulkStatus: $('#bulk-status'),
   bulkTags: $('#bulk-tags'),
   bulkCollection: $('#bulk-collection'),
@@ -809,6 +810,21 @@ function updateBulkBar() {
   els.bulkCount.textContent = `${count} 篇已选`
   els.bulkApply.disabled = count === 0
   els.bulkDelete.disabled = count === 0
+  if (els.bulkSelectAll) {
+    els.bulkSelectAll.textContent = state.items.length > 0
+      && state.items.every(item => state.bulkSelected.has(item.id))
+      ? '取消全选'
+      : '全选'
+  }
+}
+
+function toggleBulkSelectAll() {
+  const allSelected = state.items.length > 0
+    && state.items.every(item => state.bulkSelected.has(item.id))
+  if (allSelected) state.bulkSelected.clear()
+  else for (const item of state.items) state.bulkSelected.add(item.id)
+  renderList()
+  updateBulkBar()
 }
 
 function setBulkMode(enabled) {
@@ -1788,6 +1804,7 @@ if (els.exportAll) els.exportAll.addEventListener('click', exportAll)
 if (els.backupNow) els.backupNow.addEventListener('click', () => { void backupNow() })
 if (els.feedToggle) els.feedToggle.addEventListener('click', () => { void importFeed() })
 if (els.bulkToggle) els.bulkToggle.addEventListener('click', () => { setBulkMode(!state.bulk) })
+if (els.bulkSelectAll) els.bulkSelectAll.addEventListener('click', toggleBulkSelectAll)
 if (els.bulkCancel) els.bulkCancel.addEventListener('click', () => { setBulkMode(false) })
 if (els.bulkApply) els.bulkApply.addEventListener('click', () => { void bulkApply() })
 if (els.bulkDelete) els.bulkDelete.addEventListener('click', () => { void bulkDelete() })
