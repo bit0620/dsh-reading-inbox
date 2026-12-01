@@ -47,6 +47,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Reader settings** — adjust font size (A−/A/A+) and line height in the detail view; preferences persist in localStorage.
 - **Article outline** — long articles get an automatic H1–H3 table of contents; click an entry to jump to that section.
 - **In-article find** — type a keyword in the detail view to highlight every match, show the match count and jump to the first hit.
+- **Original HTML download** — download the `original.html` archive from the detail view as an attachment; it is never rendered in the page.
 - **Data audit** — `reading_audit` checks missing article/original files, original hash mismatches, annotation-count mismatches, orphan clip directories and missing trash directories.
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, trash, RSS import, bookmarklet, reader settings, article outline, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
@@ -69,7 +70,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.30.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.31.0`.
 
 From GitHub:
 
@@ -108,6 +109,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 15. Use the reader settings in the detail view to change font size and line height; the choice is stored in the browser.
 16. Articles with multiple headings get an automatic “Contents” outline; click an entry to jump to that section.
 17. Use “Find in article” in the detail view to highlight every match and show the match count.
+18. “Original HTML” in the detail view downloads the saved archive as an attachment; it is never rendered in the page.
 
 ### Ask the agent
 
@@ -174,7 +176,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.30 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.31 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
@@ -241,7 +243,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 102 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, reading annotations in read tool, client bundle
+npm test               # 103 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -258,7 +260,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.30.0 is deliberately small:
+0.31.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -286,6 +288,7 @@ Layout:
 - [x] Data audit (missing files, original hashes, annotation counts, orphan directories, `reading_audit`).
 - [x] Reading progress updates status automatically (unread → reading → read; archived stays archived).
 - [x] In-article find (keyword highlighting, match count and first-hit jump).
+- [x] Original HTML download (attachment only, never rendered in the page).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
 

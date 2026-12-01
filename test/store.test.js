@@ -93,6 +93,7 @@ test('clip -> list -> search -> read -> update -> export', async (t) => {
   assert.match(exported.markdown, /^---\n/)
   assert.match(exported.markdown, /# 测试文章：阅读收件箱/)
   assert.match(exported.markdown, /来源：\[示例站\]/)
+  assert.match(await inbox.readOriginal(clip.id), /<html/i)
 
   const annotation = await inbox.addAnnotation(clip.id, {
     quote: '这是第一段正文',

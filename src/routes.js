@@ -463,6 +463,18 @@ async function handleApi(req, res, url, inbox) {
       return writeError(res, 405, 'method not allowed')
     }
 
+    if (segments.length === 3 && segments[2] === 'original') {
+      if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+      const html = await inbox.readOriginal(id)
+      res.writeHead(200, {
+        ...commonHeaders('text/html; charset=utf-8'),
+        'content-disposition': `attachment; filename="${id}.html"`,
+        'content-security-policy': "default-src 'none'; sandbox",
+      })
+      res.end(html)
+      return
+    }
+
     if (segments.length === 3 && segments[2] === 'export') {
       if (method !== 'GET') return writeError(res, 405, 'method not allowed')
       const result = await inbox.export(id)

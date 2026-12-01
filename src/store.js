@@ -2316,6 +2316,13 @@ export class ReadingInbox {
     }
   }
 
+  async readOriginal(id) {
+    await this.ready()
+    const meta = this._byId.get(String(id))
+    if (meta === undefined) throw new Error(`找不到文章：${id}`)
+    return readFile(join(this.dir, meta.htmlPath), 'utf8')
+  }
+
   async export(id) {
     await this.ready()
     const meta = this._byId.get(String(id))

@@ -1153,6 +1153,7 @@ function renderDetail() {
         <button type="button" class="button" data-action="copy">复制链接</button>
         ${enrichButton}
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/export" download="${escapeAttr(item.id)}.md">导出 Markdown</a>
+        <a class="button" href="./api/items/${encodeURIComponent(item.id)}/original" download="${escapeAttr(item.id)}.html">原始 HTML</a>
         <button type="button" class="button danger" data-action="delete">删除</button>
       </div>
       <div class="reader-controls" aria-label="阅读设置">

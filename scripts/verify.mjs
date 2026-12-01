@@ -46,6 +46,7 @@ try {
   const annotationSearch = await inbox.list({ q: 'verify annotation' })
   const noteFilter = await inbox.list({ q: 'has:note' })
   const exported = await inbox.export(clip.id)
+  const originalHtml = await inbox.readOriginal(clip.id)
   const collection = await inbox.createCollection('verify-list')
   await inbox.addItemToCollection(collection.id, clip.id)
   const collectionList = await inbox.list({ collection: 'verify-list' })
@@ -75,7 +76,8 @@ try {
     read: read.content.length > 0 && read.totalChars >= read.content.length,
     highlight: annotation.status === 'active' && annotations.length === 1,
     annotationSearch: annotationSearch.total === 1 && noteFilter.total === 1,
-    export: exported.markdown.startsWith('---\n') && exported.markdown.includes('## 批注'),
+    export: exported.markdown.startsWith('---\n') && exported.markdown.includes('## 批注')
+      && originalHtml.includes('<html'),
     collection: collectionList.total === 1 && collectionList.items[0].id === clip.id,
     backup: backup.ok === true && backup.clips === 1 && backup.bytes > 0,
     trash: trashedList.total === 0

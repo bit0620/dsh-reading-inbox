@@ -224,6 +224,12 @@ dsh --profile inbox-web --no-open --port 4191
 2. 输入不存在的词应显示“无结果”；清空输入应清除高亮。
 3. 切换到另一篇文章时，查找框应重置。
 
+### 3.24 原文 HTML 下载
+
+1. 详情页点“原始 HTML”，应下载 `<id>.html`，内容与 `clips/<id>/original.html` 一致。
+2. 响应头应为附件下载且 `Content-Security-Policy: default-src 'none'; sandbox`，不应在页面内渲染原始 HTML。
+3. 任意文章不存在或文件缺失时，应返回错误而不是空白文件。
+
 ## 4. Agent 工具
 
 在对话里说：

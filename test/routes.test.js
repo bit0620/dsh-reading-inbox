@@ -587,3 +587,17 @@ test('audit API returns integrity results', async () => {
   assert.equal(body.audit.ok, false)
   assert.equal(body.audit.issues[0].type, 'missing-article')
 })
+
+test('original HTML route returns an attachment', async () => {
+  const inbox = {
+    async readOriginal(id) {
+      return `<!doctype html><html><body>${id}</body></html>`
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/original'))
+  assert.equal(response.status, 200)
+  assert.equal(response.headers['content-type'], 'text/html; charset=utf-8')
+  assert.match(response.headers['content-disposition'], /clip-1\.html/)
+  assert.match(response.body, /clip-1/)
+})
