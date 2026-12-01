@@ -33,7 +33,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden and everything else still works.
 - **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage. Starting to read moves a clip from unread to reading; reaching 100% marks it read (archived stays archived).
 - **Tag sources** — every tag records whether it came from you, the default-tag setting, page extraction or AI. AI tags carry an “AI” badge in the list and detail view, hover shows the source, and regenerating a summary replaces only AI-sourced tags.
-- **Collections** — group clips into custom lists or reading queues; filter from the left-panel collection bar, add or remove a clip in the detail view, and deleting a collection never deletes its clips. The agent manages collections with `reading_collections`; search accepts `collection:<name>`.
+- **Collections** — group clips into custom lists or reading queues; filter and rename from the left-panel collection bar, add or remove a clip in the detail view, and deleting a collection never deletes its clips. The agent manages collections with `reading_collections`; search accepts `collection:<name>`.
 - **Agent backup/restore** — `reading_export` writes all clips, or a view/id subset, as a JSON or Markdown file under the data directory and returns the path and sha256 instead of flooding model context; `reading_import` restores a JSON backup placed in `imports/` or `exports/`, skips duplicates and reports per-clip errors.
 - **Archive integrity** — the first `original.html` is immutable; a re-clip stores the previous snapshot under `originals/` and records it in `meta.originalVersions`. `reading_repair` checks missing local images, downloads them again from their recorded source URLs and localizes any remaining remote images; `dryRun` reports without writing.
 - **Trash** — deleting a clip moves it to the trash, where it can be restored at any time; only “delete permanently” or “empty trash” removes files. Trashed clips are excluded from search, collection counts and backup exports.
@@ -70,7 +70,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.31.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.32.0`.
 
 From GitHub:
 
@@ -97,7 +97,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 3. Select text in the article: a highlight toolbar appears. Pick a color, add an optional note, and save.
 4. The search box searches title, body, tags, source, collections, annotation quotes and notes as you type. Combine `tag:`, `is:`, `collection:`, `site:`, `after:`, `has:highlight` and `has:note` filters when needed; use the sort control below the search box.
 5. Save the current query as a view below the search box; one click restores the same filters.
-6. Use “＋ 合集” on the left to create a collection; add the open article to a collection at the bottom of its detail view. Click a collection name to see only its clips; × deletes the collection without deleting any clip.
+6. Use “＋ 合集” on the left to create a collection; add the open article to a collection at the bottom of its detail view. Click a collection name to see only its clips; ✎ renames it; × deletes the collection without deleting any clip.
 7. Click any tag to filter by it; the filter bar can rename or delete that tag (renames merge into an existing tag); click a highlight or “Locate” in the annotation list to jump back to the source sentence.
 8. Press “AI 摘要” in the detail view to generate a summary and auto tags; press again to regenerate. Your own tags are kept, while the previous AI tags are replaced.
 9. Reading progress saves itself: about a second after scrolling stops the plugin records the position, and reopening the article returns there. The list shows a percentage and progress bar.
@@ -176,7 +176,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.31 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.32 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
@@ -260,7 +260,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.31.0 is deliberately small:
+0.32.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -289,6 +289,7 @@ Layout:
 - [x] Reading progress updates status automatically (unread → reading → read; archived stays archived).
 - [x] In-article find (keyword highlighting, match count and first-hit jump).
 - [x] Original HTML download (attachment only, never rendered in the page).
+- [x] Collection rename (✎ in the left collection bar).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
 

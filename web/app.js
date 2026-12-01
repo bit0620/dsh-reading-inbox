@@ -400,13 +400,19 @@ function renderCollections() {
     apply.textContent = `${collection.name} ${collection.count}`
     apply.title = collection.description || `合集：${collection.name}`
     apply.dataset.collectionId = collection.id
+    const rename = document.createElement('button')
+    rename.type = 'button'
+    rename.className = 'view-edit'
+    rename.textContent = '✎'
+    rename.title = '重命名合集'
+    rename.dataset.renameCollection = collection.id
     const remove = document.createElement('button')
     remove.type = 'button'
     remove.className = 'view-remove'
     remove.textContent = '×'
     remove.title = '删除合集（不会删除文章）'
     remove.dataset.removeCollection = collection.id
-    chip.append(apply, remove)
+    chip.append(apply, rename, remove)
     fragment.append(chip)
   }
   els.collections.replaceChildren(fragment)
@@ -505,6 +511,26 @@ async function createCollection() {
     hideCollectionForm()
     await loadCollections()
     toast('合集已创建')
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function renameCollection(id) {
+  const collection = state.collections.find(item => item.id === id)
+  if (collection === undefined) return
+  const name = window.prompt(`重命名合集「${collection.name}」：`, collection.name)
+  if (name === null) return
+  const value = name.trim()
+  if (value === '' || value === collection.name) return
+  try {
+    await api(`/collections/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name: value }),
+    })
+    toast('合集已重命名')
+    await loadCollections()
+    await loadList()
   } catch (error) {
     toast(error.message, true)
   }
@@ -1852,6 +1878,12 @@ if (els.collections) {
     if (remove !== null) {
       event.stopPropagation()
       deleteCollection(remove.dataset.removeCollection)
+      return
+    }
+    const rename = event.target.closest('[data-rename-collection]')
+    if (rename !== null) {
+      event.stopPropagation()
+      renameCollection(rename.dataset.renameCollection)
       return
     }
     const apply = event.target.closest('[data-collection-id]')

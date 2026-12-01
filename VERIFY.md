@@ -230,6 +230,12 @@ dsh --profile inbox-web --no-open --port 4191
 2. 响应头应为附件下载且 `Content-Security-Policy: default-src 'none'; sandbox`，不应在页面内渲染原始 HTML。
 3. 任意文章不存在或文件缺失时，应返回错误而不是空白文件。
 
+### 3.25 合集重命名
+
+1. 左侧合集 chip 上点 ✎，输入新名称，chip 名称应立即更新。
+2. 重命名后搜索 `collection:新名称` 仍返回原合集文章，旧名称不再匹配。
+3. 重命名不会影响文章本身和合集内文章数量。
+
 ## 4. Agent 工具
 
 在对话里说：
