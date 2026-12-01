@@ -5,6 +5,7 @@ const state = {
   status: 'all',
   tag: '',
   collection: '',
+  feed: '',
   sort: 'recent',
   items: [],
   total: 0,
@@ -47,6 +48,7 @@ const els = {
   detail: $('#detail'),
   search: $('#search'),
   sort: $('#sort'),
+  feedFilter: $('#feed-filter'),
   tabs: $('#tabs'),
   stats: $('#stats'),
   clipForm: $('#clip-form'),
@@ -530,12 +532,23 @@ function renderFeeds() {
   els.feeds.replaceChildren(fragment)
 }
 
+function renderFeedFilter() {
+  if (!els.feedFilter) return
+  const options = ['<option value="">全部</option>', ...state.feeds.map(feed =>
+    `<option value="${escapeAttr(feed.id)}">${escapeHtml(feed.title || feed.url)}</option>`,
+  )]
+  els.feedFilter.innerHTML = options.join('')
+  if (state.feed !== '' && !state.feeds.some(feed => feed.id === state.feed)) state.feed = ''
+  els.feedFilter.value = state.feed
+}
+
 async function loadFeeds() {
   if (!els.feeds) return
   try {
     const data = await api('/feeds')
     state.feeds = Array.isArray(data.feeds) ? data.feeds : []
     renderFeeds()
+    renderFeedFilter()
   } catch (error) {
     toast(error.message, true)
   }
@@ -742,6 +755,7 @@ async function loadList() {
   if (state.q !== '') params.set('q', state.q)
   if (state.tag !== '') params.set('tag', state.tag)
   if (state.collection !== '') params.set('collection', state.collection)
+  if (state.feed !== '') params.set('feed', state.feed)
 
   try {
     const data = await api(`/items?${params.toString()}`)
@@ -2309,6 +2323,13 @@ if (els.importToggle && els.importFile) {
 if (els.sort) {
   els.sort.addEventListener('change', () => {
     state.sort = els.sort.value
+    loadList()
+  })
+}
+
+if (els.feedFilter) {
+  els.feedFilter.addEventListener('change', () => {
+    state.feed = els.feedFilter.value
     loadList()
   })
 }

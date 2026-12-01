@@ -2086,6 +2086,15 @@ export class ReadingInbox {
       }
       selectedCollectionIds = [selected.id]
     }
+    const feedFilter = String(options.feed ?? '').trim()
+    let selectedFeedId = ''
+    if (feedFilter !== '') {
+      const feed = this._feeds.find(item => item.id === feedFilter)
+        ?? this._feeds.find(item => String(item.title ?? '').toLowerCase() === feedFilter.toLowerCase())
+        ?? this._feeds.find(item => String(item.url ?? '').toLowerCase() === feedFilter.toLowerCase())
+      if (feed === undefined) throw new Error(`找不到订阅源：${feedFilter}`)
+      selectedFeedId = feed.id
+    }
     const limit = Math.max(1, Math.min(200, Number(options.limit) || 50))
     const offset = Math.max(0, Number(options.offset) || 0)
 
@@ -2112,6 +2121,7 @@ export class ReadingInbox {
       if (tags.some(value => !itemTags.includes(value))) return false
       const itemCollections = normalizeCollectionIds(item.collectionIds)
       if (selectedCollectionIds.some(id => !itemCollections.includes(id))) return false
+      if (selectedFeedId !== '' && item.feedId !== selectedFeedId) return false
       if (parsed.collections.length > 0) {
         for (const value of parsed.collections) {
           const selected = this.findCollection(value)

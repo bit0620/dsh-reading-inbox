@@ -929,6 +929,8 @@ test('imports RSS entries as fetch-on-demand placeholder clips', async (t) => {
   assert.equal(feeds[0].title, '测试订阅')
   assert.equal(feeds[0].count, 2)
   assert.equal(feeds[0].unread, 2)
+  assert.equal((await inbox.list({ feed: feeds[0].id })).total, 2)
+  assert.equal((await inbox.list({ feed: feeds[0].title })).total, 2)
   const refreshed = await inbox.refreshFeeds()
   assert.equal(refreshed.imported, 0)
   assert.equal(refreshed.skipped, 2)
