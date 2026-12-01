@@ -444,6 +444,23 @@ test('bulk item API updates and trashes selected clips', async () => {
   assert.deepEqual(calls.at(-1), ['bulkTrash', ['clip-1', 'clip-2']])
 })
 
+test('fetch pending API forwards the limit', async () => {
+  let received
+  const inbox = {
+    async fetchPending(options) {
+      received = options
+      return { requested: 2, fetched: 1, failed: 1, remaining: 0, results: [] }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/feeds/fetch-pending', 'POST', { limit: 5 }))
+  assert.equal(response.status, 200)
+  const body = JSON.parse(response.body)
+  assert.equal(body.ok, true)
+  assert.equal(body.fetched, 1)
+  assert.deepEqual(received, { limit: 5 })
+})
+
 test('feed import API forwards url, limit and tags', async () => {
   let received
   const inbox = {

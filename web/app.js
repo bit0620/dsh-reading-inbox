@@ -87,6 +87,7 @@ const els = {
   collections: $('#collections'),
   createCollection: $('#create-collection'),
   feeds: $('#feeds'),
+  fetchPending: $('#fetch-pending'),
   refreshFeeds: $('#refresh-feeds'),
   exportOpml: $('#export-opml'),
   collectionForm: $('#collection-form'),
@@ -528,6 +529,23 @@ async function refreshFeeds(id = '') {
     const failed = (data.results ?? []).filter(result => result.error !== '')
     const suffix = failed.length > 0 ? `，${failed.length} 个失败` : ''
     toast(`刷新订阅：导入 ${data.imported ?? 0} 条，跳过 ${data.skipped ?? 0} 条${suffix}`)
+    await loadStats()
+    await loadFeeds()
+    await loadList()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function fetchPendingArticles() {
+  try {
+    const data = await api('/feeds/fetch-pending', {
+      method: 'POST',
+      body: JSON.stringify({ limit: 20 }),
+    })
+    const remaining = data.remaining > 0 ? `，剩余 ${data.remaining} 篇` : ''
+    if (data.requested === 0) toast('没有待抓取的占位文章')
+    else toast(`抓取正文：成功 ${data.fetched} 篇，失败 ${data.failed} 篇${remaining}`)
     await loadStats()
     await loadFeeds()
     await loadList()
@@ -2289,6 +2307,7 @@ if (els.feeds) {
     if (refresh !== null) void refreshFeeds(refresh.dataset.feedId)
   })
 }
+if (els.fetchPending) els.fetchPending.addEventListener('click', () => { void fetchPendingArticles() })
 if (els.refreshFeeds) els.refreshFeeds.addEventListener('click', () => { void refreshFeeds() })
 if (els.exportOpml) {
   els.exportOpml.addEventListener('click', async () => {

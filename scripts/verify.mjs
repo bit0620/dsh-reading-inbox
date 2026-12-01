@@ -8,7 +8,7 @@ import { exportInbox } from '../src/transfer.js'
 
 const fixture = await readFile(new URL('../test/fixtures/article.html', import.meta.url), 'utf8')
 const feedXml = `<?xml version="1.0"?><rss version="2.0"><channel><title>验证订阅</title>
-  <item><title>订阅条目</title><link>https://example.com/feed-entry</link><description>订阅摘要</description></item>
+  <item><title>订阅条目</title><link>/verify-feed-entry</link><description>订阅摘要</description></item>
 </channel></rss>`
 const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-verify-'))
 const server = createServer((req, res) => {
@@ -68,6 +68,7 @@ try {
   const trashAfterBulk = await inbox.listTrash()
   const feed = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10, tags: ['feed'] })
   const feedList = await inbox.list({ tag: 'feed' })
+  const pendingFetched = await inbox.fetchPending({ limit: 10 })
   const subscriptions = await inbox.listFeeds()
   const opml = await inbox.exportOpml()
   const opmlAgain = await inbox.importOpml(opml)
@@ -101,6 +102,8 @@ try {
       && trashAfterBulk.length === 1,
     feed: feed.imported === 1 && feed.feed.title === '验证订阅' && feedList.total === 1
       && subscriptions.length === 1 && subscriptions[0].count === 1,
+    fetchPending: pendingFetched.requested >= 1 && pendingFetched.fetched >= 1
+      && pendingFetched.failed === 0 && pendingFetched.remaining === 0,
     opml: opml.includes('<opml version="2.0">') && opmlAgain.skipped === 1,
     tags: tagRenamed.affected === 1 && renamedTagList.total === 1 && tagDeleted.affected === 1,
     audit: audit.ok === true && audit.checked >= 1,

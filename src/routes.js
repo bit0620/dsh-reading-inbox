@@ -274,6 +274,11 @@ async function handleApi(req, res, url, inbox) {
       const result = await inbox.refreshFeeds({ id: body.id, limit: body.limit })
       return writeJson(res, 200, { ok: true, ...result })
     }
+    if (segments.length === 2 && segments[1] === 'fetch-pending' && method === 'POST') {
+      const body = await readJsonBody(req)
+      const result = await inbox.fetchPending({ limit: body.limit })
+      return writeJson(res, 200, { ok: true, ...result })
+    }
     if (segments.length === 2 && method === 'DELETE') {
       const result = await inbox.removeFeed(decodeSegment(segments[1]))
       return writeJson(res, 200, { ok: true, ...result })

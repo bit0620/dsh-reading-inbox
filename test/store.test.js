@@ -877,6 +877,59 @@ test('imports RSS entries as fetch-on-demand placeholder clips', async (t) => {
   assert.equal((await inbox.list({})).total, 2)
 })
 
+test('fetchPending fetches placeholder bodies for feed entries', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-fetch-pending-'))
+  let port
+  const server = createServer((req, res) => {
+    if (req.url === '/feed.xml') {
+      const xml = `<?xml version="1.0"?>
+        <rss version="2.0"><channel>
+          <title>待抓取订阅</title>
+          <link>https://example.com</link>
+          <item><title>待抓取一</title><link>http://127.0.0.1:${port}/article-a</link></item>
+          <item><title>待抓取二</title><link>http://127.0.0.1:${port}/article-b</link></item>
+        </channel></rss>`
+      res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+      res.end(xml)
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(fixture.replace(
+      'https://example.com/articles/reading-inbox',
+      `http://127.0.0.1:${port}${req.url}`,
+    ))
+  })
+  port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  const imported = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10, tags: ['待抓取'] })
+  assert.equal(imported.imported, 2)
+  const before = await inbox.list({})
+  assert.equal(before.total, 2)
+  assert.ok(before.items.every(item => item.bookmark === true))
+
+  const fetched = await inbox.fetchPending({ limit: 10 })
+  assert.equal(fetched.requested, 2)
+  assert.equal(fetched.fetched, 2)
+  assert.equal(fetched.failed, 0)
+  assert.equal(fetched.remaining, 0)
+
+  const after = await inbox.list({})
+  assert.equal(after.total, 2)
+  assert.ok(after.items.every(item => item.bookmark === false))
+  const first = await inbox.get(after.items[0].id)
+  assert.match(first.content, /第一段正文/)
+  assert.ok(first.tags.includes('待抓取'))
+})
+
 test('renames, merges and deletes tags across clips', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

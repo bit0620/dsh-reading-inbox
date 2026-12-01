@@ -1053,6 +1053,41 @@ export class ReadingInbox {
     return { results, imported, skipped, feeds: await this.listFeeds() }
   }
 
+  async fetchPending(options = {}) {
+    await this.ready()
+    const limit = Math.max(1, Math.min(50, Number(options.limit) || 20))
+    const targets = this._clips
+      .filter(meta => meta.bookmark === true && typeof meta.url === 'string' && /^https?:\/\//i.test(meta.url))
+      .slice(0, limit)
+    if (targets.length === 0) {
+      return { requested: 0, fetched: 0, failed: 0, remaining: 0, results: [] }
+    }
+    const results = []
+    let fetched = 0
+    let failed = 0
+    for (const meta of targets) {
+      try {
+        const result = await this.clip(meta.url, {
+          force: true,
+          tags: meta.tags,
+          signal: options.signal,
+        })
+        fetched += 1
+        results.push({ id: meta.id, title: result.title ?? meta.title, ok: true, error: '' })
+      } catch (error) {
+        failed += 1
+        results.push({
+          id: meta.id,
+          title: meta.title,
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
+    const remaining = this._clips.filter(meta => meta.bookmark === true && typeof meta.url === 'string' && /^https?:\/\//i.test(meta.url)).length
+    return { requested: targets.length, fetched, failed, remaining, results }
+  }
+
   async readTrash() {
     try {
       const raw = await readFile(this.trashPath, 'utf8')
