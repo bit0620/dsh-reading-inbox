@@ -132,6 +132,7 @@ const els = {
   statsTags: $('#stats-tags'),
   statsSites: $('#stats-sites'),
   statsClose: $('#stats-close'),
+  tagSuggestions: $('#tag-suggestions'),
   toast: $('#toast'),
 }
 
@@ -277,11 +278,22 @@ function updateTabs() {
   }
 }
 
+function renderTagSuggestions() {
+  if (!els.tagSuggestions) return
+  const tags = Array.isArray(state.stats?.tags) ? state.stats.tags : []
+  els.tagSuggestions.replaceChildren(...tags.map(tag => {
+    const option = document.createElement('option')
+    option.value = tag.name
+    return option
+  }))
+}
+
 async function loadStats() {
   try {
     const data = await api('/stats')
     state.stats = data
     updateTabs()
+    renderTagSuggestions()
     if (data.warnings?.length) toast(data.warnings[0], true)
   } catch (error) {
     toast(error.message, true)
@@ -1536,7 +1548,7 @@ function renderDetail() {
       </div>
       <div class="detail-tags">
         ${tags}
-        <input id="tag-edit" type="text" placeholder="编辑标签…" value="${escapeAttr(item.tags.join(', '))}" aria-label="编辑标签">
+        <input id="tag-edit" type="text" placeholder="编辑标签…" value="${escapeAttr(item.tags.join(', '))}" aria-label="编辑标签" list="tag-suggestions">
         <button type="button" class="button" data-action="save-tags">保存标签</button>
       </div>
       <div class="detail-collections">

@@ -42,7 +42,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Bulk actions** — switch the list into “Bulk” mode to select multiple clips (or select all) and change status, add or remove tags, add to or remove from a collection, export the selected clips, or move them to the trash at once; the agent can do the same with `reading_bulk`.
 - **RSS/Atom import** — click “RSS” and paste a feed URL to import its latest entries as placeholders with title, summary, author, date and source; fetch the full article from the detail view later. Duplicate URLs are skipped.
 - **RSS subscription management** — imported subscriptions are saved in `feeds.json`; the left panel shows feed chips, with one-click refresh for one feed or all feeds, a “Fetch articles” action that fills bookmark/RSS placeholder bodies in bulk, unsubscribe without deleting already imported clips, OPML import/export, and optional periodic refresh via `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`. The agent can use `reading_feeds`.
-- **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. The agent can manage tags with `reading_tags`.
+- **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. Tag inputs autocomplete from existing tags. The agent can manage tags with `reading_tags`.
 - **List sorting** — sort by newest, oldest, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
 - **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
 - **Browser bookmarklet** — the “Bookmark” panel provides a drag-to-bookmarks-bar button that opens the inbox and clips the current page automatically, without a browser extension.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.49.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.50.0`.
 
 From GitHub:
 
@@ -269,7 +269,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.49.0 is deliberately small:
+0.50.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -316,6 +316,7 @@ Layout:
 - [x] Reading stats panel (“Stats” shows status/word/annotation/collection/trash counts, top tags and source sites; click to filter).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
+- [x] Tag input autocomplete shared by clip, paste, bulk add/remove and detail editing.
 
 ## License
 

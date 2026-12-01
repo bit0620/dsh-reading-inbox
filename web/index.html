@@ -21,7 +21,7 @@
       <form id="clip-form" class="clip-form">
         <div class="clip-inputs">
           <input id="clip-url" type="text" inputmode="url" placeholder="粘贴网页链接，回车保存" autocomplete="off" required>
-          <input id="clip-tags" type="text" placeholder="标签，逗号分隔（可选）" autocomplete="off">
+          <input id="clip-tags" type="text" placeholder="标签，逗号分隔（可选）" autocomplete="off" list="tag-suggestions">
           <label class="clip-assets"><input id="clip-assets" type="checkbox"> 本地图片</label>
         </div>
         <button type="submit" class="primary" id="clip-submit">保存</button>
@@ -99,7 +99,7 @@
         <div class="text-form-row">
           <input id="text-title" type="text" placeholder="标题（可选）">
           <input id="text-url" type="text" placeholder="来源链接（可选）">
-          <input id="text-tags" type="text" placeholder="标签，逗号分隔（可选）">
+          <input id="text-tags" type="text" placeholder="标签，逗号分隔（可选）" list="tag-suggestions">
         </div>
         <textarea id="text-body" rows="8" placeholder="粘贴正文、Markdown 或 HTML…" required></textarea>
         <div class="text-form-actions">
@@ -133,8 +133,8 @@
               <option value="read">已读</option>
               <option value="archived">归档</option>
             </select>
-            <input id="bulk-tags" type="text" placeholder="加标签，逗号分隔">
-            <input id="bulk-remove-tags" type="text" placeholder="移除标签，逗号分隔">
+            <input id="bulk-tags" type="text" placeholder="加标签，逗号分隔" list="tag-suggestions">
+            <input id="bulk-remove-tags" type="text" placeholder="移除标签，逗号分隔" list="tag-suggestions">
             <button type="button" id="bulk-remove-tags-apply" class="button small">去标签</button>
             <select id="bulk-collection" aria-label="批量加入合集">
               <option value="">加入合集…</option>
@@ -223,6 +223,7 @@
   </div>
 
   <div id="toast" class="toast" role="status" hidden></div>
+  <datalist id="tag-suggestions"></datalist>
   <script src="./app.js" type="module"></script>
 </body>
 </html>
