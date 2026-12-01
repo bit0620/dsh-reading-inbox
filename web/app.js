@@ -32,6 +32,7 @@ const state = {
   backups: [],
   readerFont: storedNumber('dsh-reader-font', 16),
   readerLine: storedNumber('dsh-reader-line', 1.8),
+  readerTheme: storedString('dsh-reader-theme', 'auto'),
 }
 
 const ANNOTATION_COLORS = ['yellow', 'green', 'blue', 'red']
@@ -40,6 +41,14 @@ function storedNumber(key, fallback) {
   try {
     const value = Number(localStorage.getItem(key))
     return Number.isFinite(value) && value > 0 ? value : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function storedString(key, fallback) {
+  try {
+    return localStorage.getItem(key) || fallback
   } catch {
     return fallback
   }
@@ -1676,6 +1685,12 @@ function renderDetail() {
         <button type="button" class="button small" data-action="font-reset" aria-label="重置字号">A</button>
         <button type="button" class="button small" data-action="font-increase" aria-label="放大字号">A+</button>
         <button type="button" class="button small" data-action="line-height">行距</button>
+        <select id="reader-theme" class="reader-theme" aria-label="阅读主题">
+          <option value="auto">跟随系统</option>
+          <option value="light">浅色</option>
+          <option value="sepia">护眼</option>
+          <option value="dark">深色</option>
+        </select>
         <input id="article-find" type="search" placeholder="文内查找…" aria-label="文内查找">
         <span id="article-find-count" class="find-count"></span>
       </div>
@@ -1788,11 +1803,19 @@ function renderArticleToc() {
   article.before(nav)
 }
 
+function applyReaderTheme() {
+  const theme = state.readerTheme === 'auto' ? '' : state.readerTheme
+  if (theme === '') document.documentElement.removeAttribute('data-theme')
+  else document.documentElement.dataset.theme = theme
+}
+
 function applyReaderSettings() {
   const article = els.detail.querySelector('.article')
   if (article === null) return
   article.style.fontSize = `${state.readerFont}px`
   article.style.lineHeight = String(state.readerLine)
+  const themeSelect = els.detail.querySelector('#reader-theme')
+  if (themeSelect !== null) themeSelect.value = state.readerTheme
 }
 
 function saveReaderSetting(key, value) {
@@ -2811,6 +2834,13 @@ els.list.addEventListener('keydown', event => {
   select(item.dataset.id)
 })
 
+els.detail.addEventListener('change', event => {
+  if (event.target?.id !== 'reader-theme') return
+  state.readerTheme = event.target.value || 'auto'
+  saveReaderSetting('dsh-reader-theme', state.readerTheme)
+  applyReaderTheme()
+})
+
 els.detail.addEventListener('click', async event => {
   const image = event.target.closest('.article img')
   if (image !== null) {
@@ -3156,6 +3186,7 @@ document.addEventListener('keydown', event => {
   }
 })
 
+applyReaderTheme()
 updateTabs()
 loadHealth()
 loadStats()

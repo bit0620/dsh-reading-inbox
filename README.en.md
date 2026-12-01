@@ -46,7 +46,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **List sorting** — sort by newest, oldest, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
 - **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
 - **Browser bookmarklet** — the “Bookmark” panel provides a drag-to-bookmarks-bar button that opens the inbox and clips the current page automatically, without a browser extension.
-- **Reader settings** — adjust font size (A−/A/A+) and line height in the detail view; preferences persist in localStorage.
+- **Reader settings** — adjust font size (A−/A/A+), line height and theme (system/light/sepia/dark) in the detail view; preferences persist in localStorage.
 - **Article outline** — long articles get an automatic H1–H3 table of contents; click an entry to jump to that section.
 - **In-article find** — type a keyword in the detail view to highlight every match, show the match count and jump to the first hit.
 - **Print article** — the “Print” action uses a clean reading layout and hides navigation, tags, annotations and the sidebar.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.74.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.75.0`.
 
 From GitHub:
 
@@ -270,7 +270,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.74.0 is deliberately small:
+0.75.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -305,7 +305,7 @@ Layout:
 - [x] Reading overview (top-bar word/annotation stats and the `reading_stats` tool).
 - [x] OPML subscription import/export (migrate RSS subscription lists).
 - [x] Browser bookmarklet (one-click clipping from the bookmarks bar).
-- [x] Reader settings (font size/line height, persisted in localStorage).
+- [x] Reader settings (font size/line height/theme, persisted in localStorage).
 - [x] Article outline (automatic H1–H3 table of contents with jump links).
 - [x] Data audit (missing files, original hashes, annotation counts, orphan directories, `reading_audit`).
 - [x] Reading progress updates status automatically (unread → reading → read; archived stays archived).
