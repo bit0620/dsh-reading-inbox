@@ -1638,6 +1638,7 @@ function renderDetail() {
     return
   }
 
+  const itemIndex = state.items.findIndex(row => row.id === item.id)
   const tagSources = item.tagSources ?? {}
   const tags = item.tags
     .map(tag => tagButton(tag, tagSources[tag] ?? (item.aiTags?.includes(tag) ? 'ai' : '')))
@@ -1689,6 +1690,8 @@ function renderDetail() {
       </div>
       <div class="actions">
         <button type="button" class="button ghost mobile-back" data-action="back">返回</button>
+        <button type="button" class="button ghost" data-action="prev-item"${itemIndex <= 0 ? ' disabled' : ''}>上一篇</button>
+        <button type="button" class="button ghost" data-action="next-item"${itemIndex < 0 || itemIndex >= state.items.length - 1 ? ' disabled' : ''}>下一篇</button>
         ${fetchButton}
         <button type="button" class="button" data-action="status">${item.status === 'read' ? '标记未读' : '标记已读'}</button>
         <button type="button" class="button" data-action="archive">${item.status === 'archived' ? '移出归档' : '归档'}</button>
@@ -2934,6 +2937,12 @@ els.detail.addEventListener('click', async event => {
 
   if (action === 'back') {
     els.layout.classList.remove('detail-open')
+    return
+  }
+  if (action === 'prev-item' || action === 'next-item') {
+    const index = state.items.findIndex(row => row.id === item.id)
+    const target = index < 0 ? null : state.items[index + (action === 'prev-item' ? -1 : 1)]
+    if (target !== undefined && target !== null) void select(target.id)
     return
   }
   if (action === 'status') {

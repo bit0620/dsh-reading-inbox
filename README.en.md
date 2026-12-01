@@ -52,7 +52,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Print article** — the “Print” action uses a clean reading layout and hides navigation, tags, annotations and the sidebar.
 - **Original HTML download** — download the `original.html` archive from the detail view as an attachment; it is never rendered in the page.
 - **Data audit** — `reading_audit` checks missing article/original files, original hash mismatches, annotation-count mismatches, orphan clip directories and missing trash directories.
-- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, pinning, paged list loading, trash, RSS import, bookmarklet, reader settings, article outline, reading view, image lightbox, related-article suggestions, copy link, copy Markdown, export Markdown; list and detail show word count and estimated reading time.
+- **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, pinning, paged list loading, trash, RSS import, bookmarklet, reader settings, article outline, reading view, previous/next navigation, image lightbox, related-article suggestions, copy link, copy Markdown, export Markdown; list and detail show word count and estimated reading time.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Global highlight library** — “Highlights” in the top bar collects annotations from every clip, supports quote/note search and color filters, opens the matching article at the highlighted passage, and exports the current result as Markdown.
 - **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, a 14-day clipping activity chart (click a bar to filter by date), plus top tags and source sites that filter the list when clicked.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.79.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.80.0`.
 
 From GitHub:
 
@@ -270,7 +270,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.79.0 is deliberately small:
+0.80.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -308,6 +308,7 @@ Layout:
 - [x] Browser bookmarklet (clip a link or capture the current selection from the bookmarks bar).
 - [x] Reader settings (font size/line height/theme, persisted in localStorage).
 - [x] AI reading digest (topic-grouped digest of unread clips from the stats panel).
+- [x] Reading navigation (previous/next in the current list order).
 - [x] Article outline (automatic H1–H3 table of contents with jump links).
 - [x] Data audit (missing files, original hashes, annotation counts, orphan directories, `reading_audit`).
 - [x] Reading progress updates status automatically (unread → reading → read; archived stays archived).
