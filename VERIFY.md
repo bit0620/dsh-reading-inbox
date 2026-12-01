@@ -293,6 +293,7 @@ dsh --profile inbox-web --no-open --port 4191
 1. 顶栏点“EPUB”，应下载 `dsh-reading-inbox.epub`。
 2. 用 Calibre / Apple Books / 微信读书等打开，目录应列出所有文章，正文和来源链接可读。
 3. 导出文件应包含 `mimetype`（`application/epub+zip`）和 `OEBPS/content.opf`；`mimetype` 必须是未压缩存储。
+4. 文章中的本地图片应打包在 `OEBPS/assets/` 并在阅读器中正常显示。
 4. 无文章时导出应提示没有可导出的正文，而不是生成空文件。
 
 ### 3.35 定时刷新 RSS

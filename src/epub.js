@@ -20,8 +20,9 @@ function asXhtml(html) {
  * Build a small EPUB 3 book from rendered article HTML snippets.
  * The mimetype entry is stored uncompressed as required by the EPUB spec.
  */
-export async function buildEpub({ title, author = '', language = 'zh', items = [] }) {
+export async function buildEpub({ title, author = '', language = 'zh', items = [], assets = [] }) {
   const list = Array.isArray(items) ? items : []
+  const assetList = Array.isArray(assets) ? assets : []
   const bookTitle = String(title || 'dsh-reading-inbox').slice(0, 300)
   const identifier = `urn:dsh-reading-inbox:${createHash('sha256')
     .update(`${bookTitle}\n${list.map(item => item.title ?? '').join('\n')}`)
@@ -37,6 +38,13 @@ export async function buildEpub({ title, author = '', language = 'zh', items = [
   const manifest = []
   const spine = []
   const nav = []
+  const assetManifest = []
+  assetList.forEach((asset, index) => {
+    const path = String(asset.path ?? '').replace(/^\/+/, '')
+    if (path === '' || asset.data === undefined) return
+    zip.file(`OEBPS/${path}`, asset.data)
+    assetManifest.push(`    <item id="asset-${index + 1}" href="${escapeXml(path)}" media-type="${escapeXml(asset.contentType || 'application/octet-stream')}"/>`)
+  })
   list.forEach((item, index) => {
     const filename = `item-${String(index + 1).padStart(3, '0')}.xhtml`
     const itemTitle = String(item.title || `文章 ${index + 1}`).slice(0, 300)
@@ -79,6 +87,7 @@ ${nav.join('\n')}
     <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
     <item id="style" href="style.css" media-type="text/css"/>
 ${manifest.join('\n')}
+${assetManifest.join('\n')}
   </manifest>
   <spine>
 ${spine.join('\n')}

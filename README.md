@@ -27,7 +27,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 
 - **一键剪藏**：粘贴 URL → Readability 提取正文 → Markdown + 原文 HTML + 标题/作者/日期/来源/摘要。
 - **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一收件箱条目。
-- **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown 或 EPUB；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入。
+- **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown 或 EPUB（本地图片一并打包）；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入。
 - **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
 - **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；批量模式可对选中文章批量生成（单次最多 20 篇，会先确认）；摘要与标签都会进入检索，Agent 可调用 `reading_enrich`。没有配置默认模型时按钮隐藏/禁用，其余功能不受影响。
@@ -75,7 +75,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.67.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.68.0`。
 
 直接从 GitHub 安装：
 
@@ -270,7 +270,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.67.0，刻意不做大而全：
+当前版本是 0.68.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -317,7 +317,7 @@ npm run verify         # 端到端自检
 - [x] 批量移出合集（批量栏的“移出”按钮）。
 - [x] Markdown 文件批量导入（多选 `.md`）。
 - [x] JSON 备份包含 RSS 订阅源（导出/恢复）。
-- [x] EPUB 导出（全部文章，带目录和来源链接）。
+- [x] EPUB 导出（全部文章，带目录、来源链接和本地图片）。
 - [x] 定时刷新 RSS 订阅（`DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`）。
 - [x] 批量抓取占位文章正文（书签/RSS 占位条目一键补全，单次最多 50 篇）。
 - [x] 回收站自动清理（按保留天数在启动时清理超期条目）。

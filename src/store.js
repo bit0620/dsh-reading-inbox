@@ -2511,15 +2511,29 @@ export class ReadingInbox {
     const metas = wanted === null ? this._clips : this._clips.filter(meta => wanted.has(meta.id))
     if (metas.length === 0) throw new Error('没有可导出的文章')
     const items = []
+    const assets = []
+    const assetNames = new Set()
     for (const meta of metas) {
       const body = await this.readBody(meta.id).catch(() => '')
       if (body === '') continue
       items.push({ title: meta.title, url: meta.url, html: renderMarkdown(body) })
+      for (const asset of meta.assets ?? []) {
+        const file = basename(String(asset.path ?? ''))
+        if (file === '' || assetNames.has(file)) continue
+        try {
+          const data = await this.readAsset(meta.id, file)
+          assetNames.add(file)
+          assets.push({ path: `assets/${file}`, data: data.buffer, contentType: data.contentType })
+        } catch {
+          // Missing assets should not block an EPUB export.
+        }
+      }
     }
     if (items.length === 0) throw new Error('没有可导出的正文')
     return buildEpub({
       title: options.title || '阅读收件箱',
       items,
+      assets,
     })
   }
 
