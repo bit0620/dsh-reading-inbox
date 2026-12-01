@@ -10,7 +10,35 @@ test('discoverFeedUrl finds RSS and Atom alternate links', () => {
   assert.equal(discoverFeedUrl(html, 'https://example.com/blog'), 'https://example.com/feed.xml')
   const atom = '<link href="https://example.com/atom.xml" type="application/atom+xml" rel="alternate">'
   assert.equal(discoverFeedUrl(atom, 'https://example.com'), 'https://example.com/atom.xml')
+  const json = '<link href="https://example.com/feed.json" type="application/feed+json" rel="alternate">'
+  assert.equal(discoverFeedUrl(json, 'https://example.com'), 'https://example.com/feed.json')
   assert.equal(discoverFeedUrl('<html></html>', 'https://example.com'), '')
+})
+
+test('parseFeed reads JSON Feed documents', () => {
+  const json = JSON.stringify({
+    version: 'https://jsonfeed.org/version/1.1',
+    title: 'JSON 订阅',
+    home_page_url: 'https://example.com',
+    items: [{
+      id: '1',
+      url: '/json-post',
+      title: 'JSON 文章',
+      summary: 'JSON 摘要',
+      date_published: '2026-12-01T00:00:00Z',
+      authors: [{ name: 'Bob' }],
+      tags: ['json', '阅读'],
+    }],
+  })
+  const parsed = parseFeed(json, 'https://example.com/feed.json')
+  assert.equal(parsed.title, 'JSON 订阅')
+  assert.equal(parsed.entries.length, 1)
+  assert.equal(parsed.entries[0].url, 'https://example.com/json-post')
+  assert.equal(parsed.entries[0].title, 'JSON 文章')
+  assert.equal(parsed.entries[0].summary, 'JSON 摘要')
+  assert.equal(parsed.entries[0].author, 'Bob')
+  assert.equal(parsed.entries[0].published, '2026-12-01')
+  assert.deepEqual(parsed.entries[0].tags, ['json', '阅读'])
 })
 
 test('parseFeed reads RSS titles, CDATA summaries, dates and tags', () => {

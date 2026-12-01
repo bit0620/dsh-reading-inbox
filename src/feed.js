@@ -177,7 +177,7 @@ export function discoverFeedUrl(source, baseUrl = '') {
     const type = attribute(attributes, 'type').toLowerCase()
     const href = attribute(attributes, 'href')
     if (href === '' || !rel.split(/\s+/).includes('alternate')) continue
-    if (!/(rss|atom|xml)/.test(type)) continue
+    if (!/(rss|atom|xml|json)/.test(type)) continue
     try {
       return new URL(href, baseUrl).toString()
     } catch {
@@ -194,7 +194,42 @@ export function discoverFeedUrl(source, baseUrl = '') {
  * and normalized dates.
  */
 export function parseFeed(source, baseUrl = '') {
-  const text = String(source ?? '')
+  const text = String(source ?? '').trim()
+  if (text.startsWith('{')) {
+    try {
+      const data = JSON.parse(text)
+      if (data !== null && typeof data === 'object' && Array.isArray(data.items)) {
+        const entries = []
+        for (const item of data.items) {
+          if (item === null || typeof item !== 'object') continue
+          let url = ''
+          const href = String(item.url || item.external_url || '').trim()
+          if (href === '') continue
+          try {
+            url = new URL(href, baseUrl).toString()
+          } catch {
+            continue
+          }
+          const author = Array.isArray(item.authors) && item.authors[0] !== null
+            ? item.authors[0]?.name
+            : item.author?.name
+          entries.push({
+            title: String(item.title ?? url).slice(0, 300),
+            url,
+            summary: String(item.summary || item.content_text || stripTags(item.content_html || ''))
+              .replace(/\s+/g, ' ').trim().slice(0, 4_000),
+            author: String(author ?? '').slice(0, 200),
+            published: publishedDate(item.date_published || item.date_modified || ''),
+            tags: Array.isArray(item.tags) ? item.tags.map(tag => String(tag)).slice(0, 6) : [],
+          })
+        }
+        const site = typeof data.home_page_url === 'string' ? data.home_page_url : baseUrl
+        return { title: String(data.title ?? 'JSON Feed').slice(0, 200), site: String(site).slice(0, 300), entries }
+      }
+    } catch {
+      // Fall through to XML parsing; malformed JSON may still be an XML feed.
+    }
+  }
   const channel = /<channel\b[^>]*>([\s\S]*?)<\/channel>/i.exec(text)?.[1] ?? text
   const title = textTag(channel, ['title']) || ''
   const site = textTag(channel, ['link']) || baseUrl
