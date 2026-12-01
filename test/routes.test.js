@@ -715,6 +715,27 @@ test('markdown and EPUB export routes pass selected ids', async () => {
   assert.deepEqual(received[1], ['epub', { ids: ['clip-1', 'clip-2'] }])
 })
 
+test('backups API lists and restores backups', async () => {
+  let restoredName
+  const inbox = {
+    async listBackups() {
+      return [{ name: 'backup-1.json', relativePath: 'exports/backup-1.json', bytes: 10, modifiedAt: '2026-12-01T00:00:00.000Z' }]
+    },
+    async restoreBackup(name) {
+      restoredName = name
+      return { backup: name, imported: 1, skipped: 0 }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const listed = await call(route.handler, request('/dsh-reading-inbox/api/backups'))
+  assert.equal(listed.status, 200)
+  assert.equal(JSON.parse(listed.body).total, 1)
+  const restored = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/backups/restore', 'POST', { name: 'backup-1.json' }))
+  assert.equal(restored.status, 200)
+  assert.equal(JSON.parse(restored.body).imported, 1)
+  assert.equal(restoredName, 'backup-1.json')
+})
+
 test('EPUB export route returns an attachment', async () => {
   const inbox = {
     async exportEpub() {

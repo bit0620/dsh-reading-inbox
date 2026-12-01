@@ -30,6 +30,7 @@
       <button type="button" id="export-all" class="button">导出</button>
       <button type="button" id="export-epub" class="button">EPUB</button>
       <button type="button" id="backup-now" class="button">备份</button>
+      <button type="button" id="backup-restore" class="button">恢复备份</button>
       <button type="button" id="import-toggle" class="button">导入</button>
       <button type="button" id="bookmarklet-toggle" class="button">书签</button>
       <button type="button" id="feed-toggle" class="button">RSS</button>
@@ -91,6 +92,19 @@
             <div id="stats-sites" class="stats-sites"></div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section id="backup-panel" class="text-panel" hidden>
+      <div class="backup-card">
+        <div class="backup-head">
+          <div>
+            <h3>本地备份</h3>
+            <p id="backup-summary">加载中…</p>
+          </div>
+          <button type="button" id="backup-close" class="button ghost">关闭</button>
+        </div>
+        <div id="backup-list" class="backup-list"></div>
       </div>
     </section>
 

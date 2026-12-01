@@ -151,6 +151,21 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, await inbox.backupNow({ includeOriginal: body.includeOriginal === true }))
   }
 
+  if (segments[0] === 'backups' && segments.length === 1) {
+    if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+    const backups = await inbox.listBackups()
+    return writeJson(res, 200, { ok: true, backups, total: backups.length })
+  }
+
+  if (segments[0] === 'backups' && segments.length === 2 && segments[1] === 'restore' && method === 'POST') {
+    const body = await readJsonBody(req)
+    if (typeof body.name !== 'string' || body.name.trim() === '') {
+      return writeError(res, 400, '缺少 name')
+    }
+    const result = await inbox.restoreBackup(body.name)
+    return writeJson(res, 200, { ok: true, ...result })
+  }
+
   if (segments[0] === 'trash') {
     if (segments.length === 1) {
       if (method === 'GET') {

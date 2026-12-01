@@ -27,6 +27,8 @@ const state = {
   highlightColor: 'all',
   highlightQuery: '',
   statsOpen: false,
+  backupOpen: false,
+  backups: [],
   readerFont: storedNumber('dsh-reader-font', 16),
   readerLine: storedNumber('dsh-reader-line', 1.8),
 }
@@ -134,6 +136,11 @@ const els = {
   statsTags: $('#stats-tags'),
   statsSites: $('#stats-sites'),
   statsClose: $('#stats-close'),
+  backupRestore: $('#backup-restore'),
+  backupPanel: $('#backup-panel'),
+  backupSummary: $('#backup-summary'),
+  backupList: $('#backup-list'),
+  backupClose: $('#backup-close'),
   tagSuggestions: $('#tag-suggestions'),
   toast: $('#toast'),
 }
@@ -1223,6 +1230,7 @@ function setHighlightsOpen(open) {
   if (els.highlightsToggle) els.highlightsToggle.classList.toggle('active', open)
   if (open) {
     void setStatsOpen(false)
+    void setBackupPanelOpen(false)
     void loadHighlights()
   }
 }
@@ -1306,6 +1314,7 @@ async function setStatsOpen(open) {
   if (els.statsToggle) els.statsToggle.classList.toggle('active', open)
   if (open) {
     setHighlightsOpen(false)
+    void setBackupPanelOpen(false)
     await loadStats()
     renderStatsPanel()
   }
@@ -2217,6 +2226,69 @@ async function backupNow() {
   }
 }
 
+function fmtBytes(value) {
+  const bytes = Number(value) || 0
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function renderBackups() {
+  if (!els.backupList) return
+  if (els.backupSummary) {
+    els.backupSummary.textContent = state.backups.length === 0
+      ? '还没有本地备份。点顶栏“备份”生成一份。'
+      : `共 ${state.backups.length} 个备份，恢复时已存在的文章会跳过。`
+  }
+  if (state.backups.length === 0) {
+    els.backupList.innerHTML = '<div class="backup-empty">没有找到 `exports/*.json` 备份。</div>'
+    return
+  }
+  els.backupList.innerHTML = state.backups.map(backup => `
+    <div class="backup-item">
+      <span class="backup-name" title="${escapeAttr(backup.name)}">${escapeHtml(backup.name)}</span>
+      <span class="backup-meta">${fmtBytes(backup.bytes)} · ${fmtDate(backup.modifiedAt)}</span>
+      <button type="button" class="button small" data-backup-restore="${escapeAttr(backup.name)}">恢复</button>
+    </div>`).join('')
+}
+
+async function loadBackups() {
+  if (!els.backupList) return
+  if (els.backupSummary) els.backupSummary.textContent = '加载中…'
+  try {
+    const data = await api('/backups')
+    state.backups = Array.isArray(data.backups) ? data.backups : []
+    renderBackups()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function setBackupPanelOpen(open) {
+  state.backupOpen = open
+  if (els.backupPanel) els.backupPanel.hidden = !open
+  if (els.backupRestore) els.backupRestore.classList.toggle('active', open)
+  if (open) {
+    setStatsOpen(false)
+    setHighlightsOpen(false)
+    await loadBackups()
+  }
+}
+
+async function restoreBackup(name) {
+  if (!window.confirm(`从备份「${name}」恢复？已存在的文章会跳过。`)) return
+  try {
+    const data = await api('/backups/restore', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    })
+    toast(`已恢复 ${data.imported ?? 0} 篇，跳过 ${data.skipped ?? 0} 篇`)
+    await Promise.all([loadStats(), loadViews(), loadCollections(), loadFeeds(), loadList(), loadBackups()])
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
 async function exportAll() {
   try {
     const response = await fetch('./api/export?format=json')
@@ -2239,6 +2311,15 @@ async function exportAll() {
 if (els.exportAll) els.exportAll.addEventListener('click', exportAll)
 if (els.exportEpub) els.exportEpub.addEventListener('click', () => { void exportEpub() })
 if (els.backupNow) els.backupNow.addEventListener('click', () => { void backupNow() })
+if (els.backupRestore) els.backupRestore.addEventListener('click', () => { void setBackupPanelOpen(!state.backupOpen) })
+if (els.backupClose) els.backupClose.addEventListener('click', () => { void setBackupPanelOpen(false) })
+if (els.backupList) {
+  els.backupList.addEventListener('click', event => {
+    const button = event.target.closest?.('[data-backup-restore]')
+    if (button === null || button === undefined) return
+    void restoreBackup(button.dataset.backupRestore)
+  })
+}
 if (els.feedToggle) els.feedToggle.addEventListener('click', () => { void importFeed() })
 if (els.bulkToggle) els.bulkToggle.addEventListener('click', () => { setBulkMode(!state.bulk) })
 if (els.bulkSelectAll) els.bulkSelectAll.addEventListener('click', toggleBulkSelectAll)
@@ -2780,6 +2861,10 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     hideSelectionToolbar()
     hideViewForm()
+    if (state.backupOpen) {
+      void setBackupPanelOpen(false)
+      return
+    }
     if (state.statsOpen) {
       void setStatsOpen(false)
       return

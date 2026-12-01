@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import MiniSearch from 'minisearch'
 import {
   buildAnnotationAnchor,
@@ -2508,6 +2508,44 @@ export class ReadingInbox {
       sha256: createHash('sha256').update(text).digest('hex'),
       clips: bundle.clips.length,
     }
+  }
+
+  async listBackups() {
+    await this.ready()
+    const exportsDir = join(this.dir, 'exports')
+    const entries = await readdir(exportsDir, { withFileTypes: true }).catch(() => [])
+    const backups = []
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+      try {
+        const info = await stat(join(exportsDir, entry.name))
+        backups.push({
+          name: entry.name,
+          relativePath: `exports/${entry.name}`,
+          bytes: info.size,
+          modifiedAt: info.mtime.toISOString(),
+        })
+      } catch {
+        // Skip files that disappear between readdir and stat.
+      }
+    }
+    backups.sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt) || a.name.localeCompare(b.name))
+    return backups
+  }
+
+  async restoreBackup(name) {
+    await this.ready()
+    const safe = basename(String(name ?? ''))
+    if (safe !== String(name ?? '') || !safe.endsWith('.json')) {
+      throw new Error('备份文件名不合法')
+    }
+    const path = join(this.dir, 'exports', safe)
+    const info = await stat(path).catch(() => null)
+    if (info === null || !info.isFile()) throw new Error(`找不到备份：${safe}`)
+    if (info.size > 100 * 1024 * 1024) throw new Error('备份文件超过 100 MB')
+    const bundle = JSON.parse(await readFile(path, 'utf8'))
+    const result = await this.importBundle(bundle)
+    return { backup: safe, ...result }
   }
 
   async exportBundle(options = {}) {

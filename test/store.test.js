@@ -1142,6 +1142,31 @@ test('backupNow writes an export file to the data directory', async (t) => {
   assert.equal(parsed.clips.length, 1)
 })
 
+test('listBackups and restoreBackup restore from exports', async (t) => {
+  const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-backup-a-'))
+  const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-backup-b-'))
+  t.after(async () => {
+    await rm(dirA, { recursive: true, force: true })
+    await rm(dirB, { recursive: true, force: true })
+  })
+  const source = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirA }))
+  await source.saveText({ title: '可恢复备份', text: '备份恢复正文' })
+  const backup = await source.backupNow()
+  const raw = await readFile(backup.path)
+  await mkdir(join(dirB, 'exports'), { recursive: true })
+  await writeFile(join(dirB, 'exports', 'restore-me.json'), raw)
+
+  const target = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
+  await target.ready()
+  const backups = await target.listBackups()
+  assert.equal(backups.length, 1)
+  assert.equal(backups[0].name, 'restore-me.json')
+  const restored = await target.restoreBackup('restore-me.json')
+  assert.equal(restored.imported, 1)
+  assert.equal((await target.list({})).total, 1)
+  await assert.rejects(() => target.restoreBackup('../restore-me.json'), /不合法/)
+})
+
 test('autoBackupIfDue writes one snapshot per day and can be disabled', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))
