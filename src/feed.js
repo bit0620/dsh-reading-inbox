@@ -165,6 +165,29 @@ ${outlines}
 }
 
 /**
+ * Find an RSS/Atom autodiscovery link in an HTML document.
+ */
+export function discoverFeedUrl(source, baseUrl = '') {
+  if (String(baseUrl ?? '') === '') return ''
+  const pattern = /<link\b([^>]*)>/gi
+  let match
+  while ((match = pattern.exec(String(source ?? ''))) !== null) {
+    const attributes = match[1]
+    const rel = attribute(attributes, 'rel').toLowerCase()
+    const type = attribute(attributes, 'type').toLowerCase()
+    const href = attribute(attributes, 'href')
+    if (href === '' || !rel.split(/\s+/).includes('alternate')) continue
+    if (!/(rss|atom|xml)/.test(type)) continue
+    try {
+      return new URL(href, baseUrl).toString()
+    } catch {
+      continue
+    }
+  }
+  return ''
+}
+
+/**
  * Parse an RSS 2.0 / Atom XML document. The parser is intentionally dependency
  * free and tolerant: feeds are frequently malformed, use CDATA, and omit
  * optional fields. It returns entries with absolute URLs, plain-text summaries

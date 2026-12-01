@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildOpml, parseFeed, parseOpml } from '../src/feed.js'
+import { buildOpml, discoverFeedUrl, parseFeed, parseOpml } from '../src/feed.js'
+
+test('discoverFeedUrl finds RSS and Atom alternate links', () => {
+  const html = `<html><head>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="alternate" type="application/rss+xml" href="/feed.xml">
+  </head></html>`
+  assert.equal(discoverFeedUrl(html, 'https://example.com/blog'), 'https://example.com/feed.xml')
+  const atom = '<link href="https://example.com/atom.xml" type="application/atom+xml" rel="alternate">'
+  assert.equal(discoverFeedUrl(atom, 'https://example.com'), 'https://example.com/atom.xml')
+  assert.equal(discoverFeedUrl('<html></html>', 'https://example.com'), '')
+})
 
 test('parseFeed reads RSS titles, CDATA summaries, dates and tags', () => {
   const xml = `<?xml version="1.0"?>

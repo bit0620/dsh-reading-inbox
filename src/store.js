@@ -11,7 +11,7 @@ import {
 } from './annotations.js'
 import { parseAiResult } from './ai.js'
 import { parseBookmarksHtml } from './bookmarks.js'
-import { buildOpml, parseFeed, parseOpml } from './feed.js'
+import { buildOpml, discoverFeedUrl, parseFeed, parseOpml } from './feed.js'
 import { buildEpub } from './epub.js'
 import { fetchBinary, fetchHtml } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, renderMarkdown, renderedText } from './markdown.js'
@@ -1612,12 +1612,21 @@ export class ReadingInbox {
   async importFeed(rawUrl, options = {}) {
     await this.ready()
     const url = normalizeUrl(rawUrl)
-    const fetched = await fetchHtml(url, this.config, {
+    let fetched = await fetchHtml(url, this.config, {
       fetchImpl: this.fetchImpl,
       signal: options.signal,
     })
-    const parsed = parseFeed(fetched.html, fetched.finalUrl)
-    if (parsed.entries.length === 0) throw new Error('订阅源里没有找到文章')
+    let parsed = parseFeed(fetched.html, fetched.finalUrl)
+    if (parsed.entries.length === 0) {
+      const discovered = discoverFeedUrl(fetched.html, fetched.finalUrl)
+      if (discovered === '') throw new Error('订阅源里没有找到文章')
+      fetched = await fetchHtml(discovered, this.config, {
+        fetchImpl: this.fetchImpl,
+        signal: options.signal,
+      })
+      parsed = parseFeed(fetched.html, fetched.finalUrl)
+      if (parsed.entries.length === 0) throw new Error('订阅源里没有找到文章')
+    }
     const limit = Math.max(1, Math.min(100, Number(options.limit) || 20))
     const userTags = normalizeTags(options.tags)
     const feedRecord = options.save === false

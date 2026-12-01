@@ -993,6 +993,44 @@ test('fetchPending fetches placeholder bodies for feed entries', async (t) => {
   assert.ok(first.tags.includes('待抓取'))
 })
 
+test('importFeed discovers a feed link from an HTML page', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-discover-'))
+  let port
+  const server = createServer((req, res) => {
+    if (req.url === '/blog') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<html><head><link rel="alternate" type="application/rss+xml" href="/feed.xml"></head><body>blog</body></html>')
+      return
+    }
+    if (req.url === '/feed.xml') {
+      res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+      res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>自动发现订阅</title>
+        <item><title>发现文章</title><link>http://127.0.0.1:${port}/post-one</link></item>
+      </channel></rss>`)
+      return
+    }
+    res.writeHead(404)
+    res.end('not found')
+  })
+  port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  const result = await inbox.importFeed(`http://127.0.0.1:${port}/blog`, { limit: 5 })
+  assert.equal(result.feed.title, '自动发现订阅')
+  assert.equal(result.imported, 1)
+  const feeds = await inbox.listFeeds()
+  assert.equal(feeds.length, 1)
+  assert.match(feeds[0].url, /\/feed\.xml$/)
+})
+
 test('renames, merges and deletes tags across clips', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))
