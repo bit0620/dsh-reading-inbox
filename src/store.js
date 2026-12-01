@@ -2533,7 +2533,7 @@ export class ReadingInbox {
     return backups
   }
 
-  async restoreBackup(name) {
+  async readBackup(name) {
     await this.ready()
     const safe = basename(String(name ?? ''))
     if (safe !== String(name ?? '') || !safe.endsWith('.json')) {
@@ -2542,8 +2542,26 @@ export class ReadingInbox {
     const path = join(this.dir, 'exports', safe)
     const info = await stat(path).catch(() => null)
     if (info === null || !info.isFile()) throw new Error(`找不到备份：${safe}`)
-    if (info.size > 100 * 1024 * 1024) throw new Error('备份文件超过 100 MB')
-    const bundle = JSON.parse(await readFile(path, 'utf8'))
+    return { name: safe, buffer: await readFile(path) }
+  }
+
+  async removeBackup(name) {
+    await this.ready()
+    const safe = basename(String(name ?? ''))
+    if (safe !== String(name ?? '') || !safe.endsWith('.json')) {
+      throw new Error('备份文件名不合法')
+    }
+    const path = join(this.dir, 'exports', safe)
+    const info = await stat(path).catch(() => null)
+    if (info === null || !info.isFile()) throw new Error(`找不到备份：${safe}`)
+    await rm(path, { force: true })
+    return { name: safe }
+  }
+
+  async restoreBackup(name) {
+    const { name: safe, buffer } = await this.readBackup(name)
+    if (buffer.length > 100 * 1024 * 1024) throw new Error('备份文件超过 100 MB')
+    const bundle = JSON.parse(buffer.toString('utf8'))
     const result = await this.importBundle(bundle)
     return { backup: safe, ...result }
   }

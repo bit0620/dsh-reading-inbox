@@ -1165,6 +1165,10 @@ test('listBackups and restoreBackup restore from exports', async (t) => {
   assert.equal(restored.imported, 1)
   assert.equal((await target.list({})).total, 1)
   await assert.rejects(() => target.restoreBackup('../restore-me.json'), /不合法/)
+  const downloaded = await target.readBackup('restore-me.json')
+  assert.ok(downloaded.buffer.length > 0)
+  assert.equal((await target.removeBackup('restore-me.json')).name, 'restore-me.json')
+  assert.equal((await target.listBackups()).length, 0)
 })
 
 test('autoBackupIfDue writes one snapshot per day and can be disabled', async (t) => {

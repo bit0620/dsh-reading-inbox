@@ -725,6 +725,12 @@ test('backups API lists and restores backups', async () => {
       restoredName = name
       return { backup: name, imported: 1, skipped: 0 }
     },
+    async readBackup(name) {
+      return { name, buffer: Buffer.from('{"clips":[]}') }
+    },
+    async removeBackup(name) {
+      return { name }
+    },
   }
   const [route] = createRoutes({ inbox, webDir: 'unused' })
   const listed = await call(route.handler, request('/dsh-reading-inbox/api/backups'))
@@ -734,6 +740,12 @@ test('backups API lists and restores backups', async () => {
   assert.equal(restored.status, 200)
   assert.equal(JSON.parse(restored.body).imported, 1)
   assert.equal(restoredName, 'backup-1.json')
+  const downloaded = await call(route.handler, request('/dsh-reading-inbox/api/backups/backup-1.json'))
+  assert.equal(downloaded.status, 200)
+  assert.match(downloaded.headers['content-disposition'], /backup-1\.json/)
+  const deleted = await call(route.handler, request('/dsh-reading-inbox/api/backups/backup-1.json', { method: 'DELETE' }))
+  assert.equal(deleted.status, 200)
+  assert.equal(JSON.parse(deleted.body).name, 'backup-1.json')
 })
 
 test('EPUB export route returns an attachment', async () => {

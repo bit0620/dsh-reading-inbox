@@ -166,6 +166,21 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, ...result })
   }
 
+  if (segments[0] === 'backups' && segments.length === 2 && method === 'GET') {
+    const backup = await inbox.readBackup(decodeSegment(segments[1]))
+    res.writeHead(200, {
+      ...commonHeaders('application/json; charset=utf-8'),
+      'content-disposition': `attachment; filename="${backup.name}"`,
+    })
+    res.end(backup.buffer)
+    return
+  }
+
+  if (segments[0] === 'backups' && segments.length === 2 && method === 'DELETE') {
+    const result = await inbox.removeBackup(decodeSegment(segments[1]))
+    return writeJson(res, 200, { ok: true, ...result })
+  }
+
   if (segments[0] === 'trash') {
     if (segments.length === 1) {
       if (method === 'GET') {

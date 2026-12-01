@@ -2248,7 +2248,9 @@ function renderBackups() {
     <div class="backup-item">
       <span class="backup-name" title="${escapeAttr(backup.name)}">${escapeHtml(backup.name)}</span>
       <span class="backup-meta">${fmtBytes(backup.bytes)} · ${fmtDate(backup.modifiedAt)}</span>
+      <a class="button small" href="./api/backups/${encodeURIComponent(backup.name)}" download="${escapeAttr(backup.name)}">下载</a>
       <button type="button" class="button small" data-backup-restore="${escapeAttr(backup.name)}">恢复</button>
+      <button type="button" class="button small danger" data-backup-delete="${escapeAttr(backup.name)}">删除</button>
     </div>`).join('')
 }
 
@@ -2289,6 +2291,17 @@ async function restoreBackup(name) {
   }
 }
 
+async function deleteBackup(name) {
+  if (!window.confirm(`删除备份「${name}」？此操作不可恢复。`)) return
+  try {
+    await api(`/backups/${encodeURIComponent(name)}`, { method: 'DELETE' })
+    toast('备份已删除')
+    await loadBackups()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
 async function exportAll() {
   try {
     const response = await fetch('./api/export?format=json')
@@ -2315,9 +2328,13 @@ if (els.backupRestore) els.backupRestore.addEventListener('click', () => { void 
 if (els.backupClose) els.backupClose.addEventListener('click', () => { void setBackupPanelOpen(false) })
 if (els.backupList) {
   els.backupList.addEventListener('click', event => {
-    const button = event.target.closest?.('[data-backup-restore]')
-    if (button === null || button === undefined) return
-    void restoreBackup(button.dataset.backupRestore)
+    const restore = event.target.closest?.('[data-backup-restore]')
+    if (restore !== null && restore !== undefined) {
+      void restoreBackup(restore.dataset.backupRestore)
+      return
+    }
+    const remove = event.target.closest?.('[data-backup-delete]')
+    if (remove !== null && remove !== undefined) void deleteBackup(remove.dataset.backupDelete)
   })
 }
 if (els.feedToggle) els.feedToggle.addEventListener('click', () => { void importFeed() })
