@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
 import { registerTools } from '../src/tools.js'
 
@@ -173,6 +176,43 @@ test('reading_collections covers CRUD and membership actions', async () => {
   assert.equal(calls.at(-1)[1].collection, 'col-1')
 
   await assert.rejects(() => tool.execute({ action: 'create' }, {}), /requires `name`/)
+})
+
+test('reading_export and reading_import expose file-first backup tools', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-tools-transfer-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const tools = new Map()
+  const inbox = {
+    dir,
+    async exportBundle(options) {
+      return { clips: [{ meta: { id: 'clip-1' }, article: '正文' }], views: [], collections: [], options }
+    },
+    async exportAllMarkdown() { return '# 备份' },
+    async export(id) { return { markdown: `# ${id}` } },
+    async list() { return { total: 1, offset: 0, limit: 200, items: [{ id: 'clip-1' }] } },
+    async importBundle() {
+      return { imported: 1, skipped: 0, viewsImported: 0, collectionsImported: 0, errors: [] }
+    },
+  }
+  registerTools({
+    tools: { register(definition) { tools.set(definition.name, definition) } },
+  }, { inbox })
+
+  const exportTool = tools.get('reading_export')
+  assert.ok(exportTool)
+  const exported = await exportTool.execute({ format: 'json', includeOriginal: true }, {})
+  assert.equal(exported.ok, true)
+  assert.equal(exported.clips, 1)
+  assert.ok((await readFile(exported.path, 'utf8')).includes('clip-1'))
+
+  const importTool = tools.get('reading_import')
+  assert.ok(importTool)
+  const imports = join(dir, 'imports')
+  await mkdir(imports, { recursive: true })
+  await writeFile(join(imports, 'bundle.json'), '{"version":1,"clips":[]}', 'utf8')
+  const imported = await importTool.execute({ path: 'imports/bundle.json' }, {})
+  assert.equal(imported.imported, 1)
+  await assert.rejects(() => importTool.execute({}, {}), /requires `path`/)
 })
 
 test('reading_highlight exposes a single action-based tool with a stable output shape', async () => {

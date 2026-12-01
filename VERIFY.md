@@ -122,6 +122,14 @@ dsh --profile inbox-web --no-open --port 4191
 6. 删除合集（chip 上的 ×）应提示确认；确认后合集消失，但文章仍在收件箱里。
 7. 打开 `collections.json`，应能看到合集定义；`meta.json` 的 `collectionIds` 应记录文章归属。
 
+### 3.10 Agent 备份与恢复
+
+1. 对 Agent 说“把阅读收件箱备份成 JSON”；期望调用 `reading_export`，在数据目录 `exports/` 生成 `dsh-reading-inbox-<时间>.json`，返回路径、字节数和 sha256，并确认文件存在。
+2. 传入 `view` 或 `ids` 再导出一次，备份里应只包含对应文章；`format: markdown` 应生成可读的 Markdown 文件。
+3. 换一个数据目录启动，把备份复制到 `imports/`，对 Agent 说“从 imports/xxx.json 恢复”；期望 `reading_import` 返回导入/跳过计数，文章、批注、视图和合集都恢复。
+4. 再导入同一个文件，应全部跳过（重复 URL/ID）。
+5. 让 Agent 导入数据目录之外的文件，应被拒绝并提示必须放在 `exports/` 或 `imports/`。
+
 ## 4. Agent 工具
 
 在对话里说：

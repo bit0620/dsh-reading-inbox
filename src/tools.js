@@ -1,3 +1,5 @@
+import { exportInbox, importInbox } from './transfer.js'
+
 const progressSchema = {
   type: 'object',
   additionalProperties: false,
@@ -492,6 +494,120 @@ export function registerTools(ctx, { inbox }) {
         return { ok: true, collection: result.collection, count: (await inbox.listCollections()).length }
       }
       throw new Error(`未知 action：${action}`)
+    },
+  })
+
+  ctx.tools.register({
+    name: 'reading_export',
+    description:
+      'Export the reading inbox to a backup file under the plugin data directory (exports/). ' +
+      'JSON contains clips, annotations, views, collections and provenance; Markdown is a single readable file. ' +
+      'By default exports everything; pass ids or a saved view to export a subset. Returns a manifest with the ' +
+      'file path, byte size and sha256 instead of putting the whole archive into model context.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        format: { type: 'string', enum: ['json', 'markdown'], description: 'Backup format; default json.' },
+        ids: { type: 'array', items: { type: 'string' }, description: 'Optional clip ids to export.' },
+        view: { type: 'string', description: 'Optional saved view name or id; exports only its clips.' },
+        includeOriginal: {
+          type: 'boolean',
+          description: 'Include original.html snapshots in a JSON backup. False by default to keep the file small.',
+        },
+      },
+      required: [],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          path: { type: 'string' },
+          relativePath: { type: 'string' },
+          bytes: { type: 'integer' },
+          sha256: { type: 'string' },
+          format: { type: 'string' },
+          clips: { type: 'integer' },
+          views: { type: 'integer' },
+          collections: { type: 'integer' },
+        },
+        required: ['ok', 'path', 'relativePath', 'bytes', 'sha256', 'format', 'clips', 'views', 'collections'],
+      },
+      render: (_args, value) => text(
+        `导出完成：${value.relativePath}（${value.clips} 篇，${value.bytes} 字节）\nsha256: ${value.sha256}\npath: ${value.path}`,
+      ),
+    },
+    timeoutMs: 120_000,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      return exportInbox(inbox, {
+        format: args?.format,
+        ids: Array.isArray(args?.ids) ? args.ids : [],
+        view: args?.view,
+        includeOriginal: args?.includeOriginal === true,
+      })
+    },
+  })
+
+  ctx.tools.register({
+    name: 'reading_import',
+    description:
+      'Import a reading-inbox JSON backup from a file under the plugin data directory (exports/ or imports/). ' +
+      'Use this to restore a backup or move the inbox between machines. Copy the file into <data dir>/imports/ first. ' +
+      'Duplicate URLs and ids are skipped; the result reports imported/skipped counts and per-clip errors.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        path: { type: 'string', description: 'Path relative to the data directory, e.g. imports/backup.json.' },
+      },
+      required: ['path'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          path: { type: 'string' },
+          imported: { type: 'integer' },
+          skipped: { type: 'integer' },
+          viewsImported: { type: 'integer' },
+          collectionsImported: { type: 'integer' },
+          errors: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                index: { type: 'integer' },
+                message: { type: 'string' },
+              },
+              required: ['index', 'message'],
+            },
+          },
+        },
+        required: ['ok', 'path', 'imported', 'skipped', 'viewsImported', 'collectionsImported', 'errors'],
+      },
+      render: (_args, value) => {
+        const lines = [
+          `导入完成：${value.imported} 篇，跳过 ${value.skipped} 篇`,
+          `视图 +${value.viewsImported}，合集 +${value.collectionsImported}`,
+          `path: ${value.path}`,
+        ]
+        if (value.errors.length > 0) lines.push(`错误 ${value.errors.length} 条：${value.errors[0].message}`)
+        return text(lines.join('\n'))
+      },
+    },
+    timeoutMs: 120_000,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      if (typeof args?.path !== 'string' || args.path.trim() === '') {
+        throw new Error('reading_import requires `path`')
+      }
+      return importInbox(inbox, args.path)
     },
   })
 

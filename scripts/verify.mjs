@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadConfig } from '../src/config.js'
 import { ReadingInbox } from '../src/store.js'
+import { exportInbox } from '../src/transfer.js'
 
 const fixture = await readFile(new URL('../test/fixtures/article.html', import.meta.url), 'utf8')
 const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-verify-'))
@@ -38,6 +39,7 @@ try {
   const collection = await inbox.createCollection('verify-list')
   await inbox.addItemToCollection(collection.id, clip.id)
   const collectionList = await inbox.list({ collection: 'verify-list' })
+  const backup = await exportInbox(inbox, { format: 'json' })
   const checks = {
     clip: clip.duplicate === false && clip.title.length > 0,
     search: list.total === 1 && list.items[0].id === clip.id,
@@ -45,6 +47,7 @@ try {
     highlight: annotation.status === 'active' && annotations.length === 1,
     export: exported.markdown.startsWith('---\n') && exported.markdown.includes('## 批注'),
     collection: collectionList.total === 1 && collectionList.items[0].id === clip.id,
+    backup: backup.ok === true && backup.clips === 1 && backup.bytes > 0,
   }
   const result = {
     ok: Object.values(checks).every(Boolean),

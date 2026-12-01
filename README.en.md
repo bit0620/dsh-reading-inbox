@@ -34,11 +34,12 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage.
 - **Tag sources** — every tag records whether it came from you, the default-tag setting, page extraction or AI. AI tags carry an “AI” badge in the list and detail view, hover shows the source, and regenerating a summary replaces only AI-sourced tags.
 - **Collections** — group clips into custom lists or reading queues; filter from the left-panel collection bar, add or remove a clip in the detail view, and deleting a collection never deletes its clips. The agent manages collections with `reading_collections`; search accepts `collection:<name>`.
+- **Agent backup/restore** — `reading_export` writes all clips, or a view/id subset, as a JSON or Markdown file under the data directory and returns the path and sha256 instead of flooding model context; `reading_import` restores a JSON backup placed in `imports/` or `exports/`, skips duplicates and reports per-clip errors.
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title and tags are boosted. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `collection:reading-list`, `site:example.com`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`; results include a matched snippet; save frequent queries as views. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
-- **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_collections`, `reading_read`, `reading_update`, `reading_highlight`, `reading_enrich`.
+- **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_collections`, `reading_export`, `reading_import`, `reading_read`, `reading_update`, `reading_highlight`, `reading_enrich`.
 - **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
 - **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
 - **Safe defaults** — http/https only; every redirect hop is re-validated; DNS answers are checked again at connect time (DNS rebinding defense); loopback, private networks, CGNAT, link-local and cloud metadata addresses are rejected; hard caps of 5 MB, 20 seconds and 5 redirects.
@@ -55,7 +56,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.11.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.12.0`.
 
 From GitHub:
 
@@ -121,6 +122,8 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_list` | List by date, filtered by status/tag/collection or a saved `view`. |
 | `reading_views` | List saved views (name, query, id) so the agent can choose one for `reading_search` / `reading_list`. |
 | `reading_collections` | Manage collections (custom lists): `list` / `create` / `update` / `delete` / `add` / `remove`; `add` and `remove` take a collection id and a clip id. Deleting a collection removes membership only, never the clips. |
+| `reading_export` | Export a backup under the data directory’s `exports/`: `format` is `json` / `markdown`, with optional `ids` / `view` selection and original HTML in JSON. Returns path, bytes and sha256, not the archive body. |
+| `reading_import` | Restore a JSON backup from `exports/` or `imports/`; duplicate URLs/ids are skipped and per-clip errors are reported. |
 | `reading_read` | Read a Markdown slice by id; use `offset` / `nextOffset` for long articles and `hasMore` to know whether it is complete. |
 | `reading_update` | Change status or tags. Status: `unread` / `reading` / `read` / `archived`; supplied tags are recorded as user tags. |
 | `reading_highlight` | Create/list/update/delete highlights and notes. `action` is `create` / `list` / `update` / `delete`; `create` takes a `quote` from the article (plain text or Markdown; formatting is stripped, or pass `startOffset`/`endOffset`), plus optional `note` and `color`. |
@@ -143,7 +146,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.11 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.12 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
@@ -155,6 +158,8 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 ├── index.json                  # metadata + the source for full-text search
 ├── views.json                  # saved search views
 ├── collections.json            # collection definitions
+├── exports/                    # reading_export backups
+├── imports/                    # JSON backups to restore
 └── clips/
     └── <id>/
         ├── article.md          # clean Markdown body
@@ -203,7 +208,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 61 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, assets, AI parsing/enrichment, reading progress, tag sources, bookmark import, agent views, collections, client bundle
+npm test               # 64 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search, routes, assets, AI parsing/enrichment, reading progress, tag sources, bookmark import, agent views, collections, backup import/export, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -220,7 +225,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.11.0 is deliberately small:
+0.12.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -233,6 +238,7 @@ Layout:
 - [x] Tag sources (user / default / page extraction / AI), with AI tags marked and safely regenerated.
 - [x] Saved views for the agent (`reading_views` plus a `view` parameter).
 - [x] Collections/lists (`reading_collections`, `collection:` search, left-panel collection bar).
+- [x] File-based agent backup/restore (`reading_export` / `reading_import`, JSON/Markdown, paths confined to the data directory).
 - [ ] Search is local BM25-style ranking; add chunking and result highlighting next.
 
 ## License
