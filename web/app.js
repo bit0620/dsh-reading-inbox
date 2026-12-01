@@ -1639,6 +1639,7 @@ function renderDetail() {
   }
 
   const itemIndex = state.items.findIndex(row => row.id === item.id)
+  const hasProgress = (Number(item.progress?.percent) || 0) > 0 || (Number(item.progress?.offset) || 0) > 0
   const tagSources = item.tagSources ?? {}
   const tags = item.tags
     .map(tag => tagButton(tag, tagSources[tag] ?? (item.aiTags?.includes(tag) ? 'ai' : '')))
@@ -1694,6 +1695,7 @@ function renderDetail() {
         <button type="button" class="button ghost" data-action="next-item"${itemIndex < 0 || itemIndex >= state.items.length - 1 ? ' disabled' : ''}>下一篇</button>
         ${fetchButton}
         <button type="button" class="button" data-action="status">${item.status === 'read' ? '标记未读' : '标记已读'}</button>
+        ${hasProgress ? '<button type="button" class="button" data-action="reset-progress">重置进度</button>' : ''}
         <button type="button" class="button" data-action="archive">${item.status === 'archived' ? '移出归档' : '归档'}</button>
         <button type="button" class="button" data-action="pin">${item.pinned ? '取消置顶' : '置顶'}</button>
         <button type="button" class="button" data-action="copy">复制链接</button>
@@ -2951,6 +2953,18 @@ els.detail.addEventListener('click', async event => {
   }
   if (action === 'archive') {
     await updateItem(item.id, { status: item.status === 'archived' ? 'read' : 'archived' })
+    return
+  }
+  if (action === 'reset-progress') {
+    try {
+      await api(`/items/${encodeURIComponent(item.id)}/progress-reset`, { method: 'POST' })
+      toast('已重置阅读进度')
+      await loadStats()
+      await loadList()
+      await select(item.id)
+    } catch (error) {
+      toast(error.message, true)
+    }
     return
   }
   if (action === 'pin') {

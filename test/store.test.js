@@ -650,6 +650,11 @@ test('saves, clamps and round-trips reading progress', async (t) => {
   const target = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
   await target.importBundle(bundle)
   assert.equal((await target.get(note.id)).progress.percent, 100)
+  await inbox.update(note.id, { status: 'reading' })
+  const reset = await inbox.resetProgress(note.id)
+  assert.equal(reset.progress.percent, 0)
+  assert.equal(reset.progress.offset, 0)
+  assert.equal(reset.status, 'unread')
   await assert.rejects(() => inbox.saveProgress('missing', { percent: 1 }), /找不到文章/)
 })
 

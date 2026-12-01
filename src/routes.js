@@ -534,6 +534,11 @@ async function handleApi(req, res, url, inbox) {
       return writeJson(res, 200, { ok: true, items, total: items.length })
     }
 
+    if (segments.length === 3 && segments[2] === 'progress-reset' && method === 'POST') {
+      const item = await inbox.resetProgress(id)
+      return writeJson(res, 200, { ok: true, item })
+    }
+
     if (segments.length === 3 && segments[2] === 'progress') {
       if (method !== 'PATCH') return writeError(res, 405, 'method not allowed')
       const body = await readJsonBody(req)

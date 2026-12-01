@@ -1566,6 +1566,18 @@ export class ReadingInbox {
     return publicMeta(meta)
   }
 
+  async resetProgress(id) {
+    await this.ready()
+    const meta = this._byId.get(String(id))
+    if (meta === undefined) throw new Error(`找不到文章：${id}`)
+    meta.progress = { percent: 0, offset: 0, anchor: '', updatedAt: '' }
+    if (meta.status === 'reading') meta.status = 'unread'
+    await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}
+`, 'utf8')
+    await this.persist()
+    return publicMeta(meta)
+  }
+
   async clip(rawUrl, options = {}) {
     await this.ready()
     const url = normalizeUrl(rawUrl)
