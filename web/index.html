@@ -82,10 +82,14 @@
             <h3>阅读统计</h3>
             <p id="stats-summary">加载中…</p>
           </div>
-          <button type="button" id="stats-close" class="button ghost">关闭</button>
+          <div class="stats-head-actions">
+            <button type="button" id="digest-generate" class="button small">AI 阅读简报</button>
+            <button type="button" id="stats-close" class="button ghost">关闭</button>
+          </div>
         </div>
         <div id="stats-grid" class="stats-grid"></div>
         <div id="stats-activity" class="stats-activity" aria-label="最近 14 天收藏"></div>
+        <pre id="digest-output" class="digest-output" hidden></pre>
         <div class="stats-columns">
           <div>
             <h4>常用标签</h4>

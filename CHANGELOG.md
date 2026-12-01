@@ -1,0 +1,42 @@
+# Changelog
+
+All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
+
+- **2026-12-01** `c5438ef` — feat: bulk export selected clips
+- **2026-12-01** `d5880c8` — feat: add global highlight library (0.44.0)
+- **2026-12-01** `5e53b0a` — feat: add reading stats panel (0.45.0)
+- **2026-12-01** `3a63a03` — feat: bulk remove tags (0.46.0)
+- **2026-12-01** `0ae5b11` — feat: bulk fetch placeholder articles (0.47.0)
+- **2026-12-01** `a6eeb6f` — feat: multi-format bulk export (0.48.0)
+- **2026-12-01** `a5cdc74` — feat: search and export highlights (0.49.0)
+- **2026-12-01** `0fca9f5` — feat: tag input autocomplete (0.50.0)
+- **2026-12-01** `f9e8538` — feat: automatic trash retention (0.51.0)
+- **2026-12-01** `dd788be` — feat: show feed unread counts (0.52.0)
+- **2026-12-01** `4e1cd70` — feat: show reading-time estimates (0.53.0)
+- **2026-12-01** `f647e38` — feat: copy article Markdown (0.54.0)
+- **2026-12-01** `7d056bd` — feat: pin clips (0.55.0)
+- **2026-12-01** `d63d6ee` — feat: support is:pinned search filter (0.56.0)
+- **2026-12-01** `7960d70` — feat: filter clips by feed (0.57.0)
+- **2026-12-01** `8c1a6cc` — feat: support feed search filter (0.58.0)
+- **2026-12-01** `3a5f983` — feat: discover RSS feeds from HTML pages (0.59.0)
+- **2026-12-01** `b4c3870` — feat: restore local backups from the UI (0.60.0)
+- **2026-12-01** `d1ffff8` — feat: download and delete local backups (0.61.0)
+- **2026-12-01** `0ac112e` — feat: bulk AI summaries (0.62.0)
+- **2026-12-01** `642c9d0` — feat: paginate the clip list (0.63.0)
+- **2026-12-01** `85f3800` — feat: add 14-day activity to stats (0.64.0)
+- **2026-12-01** `d79c917` — feat: add related-article suggestions (0.65.0)
+- **2026-12-01** `68cd266` — feat: add bookmark and image search filters (0.66.0)
+- **2026-12-01** `76a390b` — feat: support JSON Feed (0.67.0)
+- **2026-12-01** `dfc1f7e` — feat: bundle images in EPUB export (0.68.0)
+- **2026-12-01** `6ec65e4` — feat: exact date search and activity filtering (0.69.0)
+- **2026-12-01** `8823f9d` — feat: full ZIP backups with originals and assets (0.70.0)
+- **2026-12-01** `6ad474f` — feat: add article image lightbox (0.71.0)
+- **2026-12-01** `b3bda87` — feat: export selected clips as CSV (0.72.0)
+- **2026-12-01** `e38573c` — feat: bulk URL import (0.73.0)
+- **2026-12-01** `4389057` — feat: preserve OPML categories as feed tags (0.74.0)
+- **2026-12-01** `e1b3722` — feat: add reader themes (0.75.0)
+- **2026-12-01** `754f8a4` — feat: parse Markdown frontmatter on import (0.76.0)
+- **2026-12-01** `8ac5a13` — feat: export selected clips as full ZIP (0.77.0)
+- **2026-12-01** `12a5875` — feat: capture selected text from the bookmarklet (0.78.0)
+
+For older releases, see the Git history and GitHub Releases.

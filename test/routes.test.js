@@ -752,6 +752,21 @@ test('markdown and EPUB export routes pass selected ids', async () => {
   assert.deepEqual(received[2], ['csv', { ids: ['clip-1'] }])
 })
 
+test('digest API forwards limit and returns markdown', async () => {
+  let received
+  const inbox = {
+    async digest(options) {
+      received = options
+      return { markdown: '# 简报', articles: [{ id: 'clip-1', title: '文章' }], provider: 'fake', model: 'fake-1' }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/digest', 'POST', { limit: 5 }))
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).markdown, '# 简报')
+  assert.deepEqual(received, { ids: undefined, limit: 5 })
+})
+
 test('backups API lists and restores backups', async () => {
   let restoredName
   const inbox = {

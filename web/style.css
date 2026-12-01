@@ -1789,3 +1789,24 @@ mark.find-match {
   font-size: 22px;
   line-height: 1;
 }
+
+.stats-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.digest-output {
+  max-height: 220px;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  white-space: pre-wrap;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: 13px/1.6 var(--dsw-font-family, system-ui, sans-serif);
+}
+
+.digest-output[hidden] { display: none; }

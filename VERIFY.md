@@ -415,6 +415,12 @@ dsh --profile inbox-web --no-open --port 4191
 1. 导入一个开头为 `---` 的 Markdown 文件，frontmatter 含 `title`、`tags`、`url`。
 2. 导入后文章标题、标签和来源 URL 应取自 frontmatter，正文不包含 frontmatter 块。
 
+### 3.54 AI 阅读简报
+
+1. 配置默认模型后打开“统计”面板，点“AI 阅读简报”。
+2. 应生成按主题分组的中文 Markdown 简报，并列出优先阅读文章。
+3. 没有未读文章时应提示没有可生成简报的文章。
+
 ## 4. Agent 工具
 
 在对话里说：

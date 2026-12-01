@@ -546,6 +546,24 @@ test('bulkEnrich summarizes selected clips and reports failures', async (t) => {
   assert.ok(firstAfter.tags.includes('AI标签'))
 })
 
+test('digest summarizes unread clips with a fake model', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-digest-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const complete = async prompt => {
+    assert.match(prompt, /阅读收件箱文章清单/)
+    return { text: `# 阅读简报
+
+优先阅读第一篇。`, provider: 'fake', model: 'fake-1' }
+  }
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }), { complete })
+  await inbox.saveText({ title: '简报一', text: '正文一' })
+  await inbox.saveText({ title: '简报二', text: '正文二' })
+  const result = await inbox.digest({ limit: 10 })
+  assert.match(result.markdown, /阅读简报/)
+  assert.equal(result.articles.length, 2)
+  assert.equal(result.provider, 'fake')
+})
+
 test('AI enrichment requires a configured model and imports its metadata', async (t) => {
   const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-ai-a-'))
   const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-ai-b-'))

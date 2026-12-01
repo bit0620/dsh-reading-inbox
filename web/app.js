@@ -154,6 +154,8 @@ const els = {
   statsTags: $('#stats-tags'),
   statsSites: $('#stats-sites'),
   statsClose: $('#stats-close'),
+  digestGenerate: $('#digest-generate'),
+  digestOutput: $('#digest-output'),
   backupZip: $('#backup-zip'),
   backupRestore: $('#backup-restore'),
   backupPanel: $('#backup-panel'),
@@ -1412,6 +1414,25 @@ async function setStatsOpen(open) {
   }
 }
 
+async function generateDigest() {
+  if (!els.digestOutput || !els.digestGenerate) return
+  els.digestGenerate.disabled = true
+  els.digestGenerate.textContent = '生成中…'
+  try {
+    const data = await api('/digest', {
+      method: 'POST',
+      body: JSON.stringify({ limit: 10 }),
+    })
+    els.digestOutput.textContent = data.markdown || '（模型返回为空）'
+    els.digestOutput.hidden = false
+  } catch (error) {
+    toast(error.message, true)
+  } finally {
+    els.digestGenerate.disabled = false
+    els.digestGenerate.textContent = 'AI 阅读简报'
+  }
+}
+
 function filterByStatsSite(site) {
   setStatsOpen(false)
   els.search.value = `site:${site}`
@@ -2292,6 +2313,7 @@ if (els.highlightsList) {
 }
 if (els.statsToggle) els.statsToggle.addEventListener('click', () => { void setStatsOpen(!state.statsOpen) })
 if (els.statsClose) els.statsClose.addEventListener('click', () => { void setStatsOpen(false) })
+if (els.digestGenerate) els.digestGenerate.addEventListener('click', () => { void generateDigest() })
 if (els.statsTags) {
   els.statsTags.addEventListener('click', event => {
     const chip = event.target.closest?.('[data-stats-tag]')
