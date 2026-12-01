@@ -123,6 +123,22 @@ function collectTools() {
       async removeFeed() {
         return { count: 0 }
       },
+      async stats() {
+        return {
+          all: 2,
+          unread: 1,
+          reading: 0,
+          read: 1,
+          archived: 0,
+          words: 120,
+          annotations: 3,
+          collections: 1,
+          trash: 0,
+          tags: [{ name: '标签', count: 2 }],
+          sites: [{ name: 'example.com', count: 2 }],
+          warnings: [],
+        }
+      },
       async renameTag(from, to) {
         return { from, to, affected: 2 }
       },
@@ -440,4 +456,14 @@ test('reading_feeds lists, refreshes and removes subscriptions', async () => {
   const removed = await tool.execute({ action: 'remove', id: 'feed-1' }, {})
   assert.equal(removed.ok, true)
   assert.match(tool.output.render({ action: 'remove' }, removed)[0].text, /已删除订阅源/)
+})
+
+test('reading_stats summarizes the inbox', async () => {
+  const tool = collectTools().get('reading_stats')
+  assert.ok(tool)
+  const stats = await tool.execute({}, {})
+  assert.equal(stats.all, 2)
+  assert.equal(stats.words, 120)
+  assert.match(tool.output.render({}, stats)[0].text, /共 2 篇/)
+  assert.match(tool.output.render({}, stats)[0].text, /120 字/)
 })

@@ -863,6 +863,21 @@ test('sorts clips by title, word count and reading progress', async (t) => {
   await assert.rejects(() => inbox.list({ sort: 'bogus' }), /无效排序/)
 })
 
+test('stats summarize words, annotations, collections and sites', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const clip = await inbox.saveText({ title: '统计文章', text: '这是一段用于统计的正文。', url: 'https://example.com/stats' })
+  await inbox.addAnnotation(clip.id, { quote: '统计的正文', note: '统计批注' })
+  await inbox.createCollection('统计合集')
+  const stats = await inbox.stats()
+  assert.ok(stats.words > 0)
+  assert.equal(stats.annotations, 1)
+  assert.equal(stats.collections, 1)
+  assert.deepEqual(stats.sites, [{ name: 'example.com', count: 1 }])
+  assert.deepEqual(stats.tags, [])
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

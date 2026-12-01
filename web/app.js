@@ -226,7 +226,9 @@ function updateTabs() {
     $('#count-read').textContent = String(stats.read ?? 0)
     $('#count-archived').textContent = String(stats.archived ?? 0)
     const trash = Number(stats.trash) || 0
-    els.stats.textContent = `共 ${stats.all ?? 0} 篇 · 未读 ${stats.unread ?? 0} · 在读 ${stats.reading ?? 0} · 已读 ${stats.read ?? 0} · 归档 ${stats.archived ?? 0}${trash > 0 ? ` · 回收站 ${trash}` : ''}`
+    const words = Number(stats.words) || 0
+    const annotations = Number(stats.annotations) || 0
+    els.stats.textContent = `共 ${stats.all ?? 0} 篇 · 未读 ${stats.unread ?? 0} · 在读 ${stats.reading ?? 0} · 已读 ${stats.read ?? 0} · 归档 ${stats.archived ?? 0} · ${fmtWords(words)} · ${annotations} 批注${trash > 0 ? ` · 回收站 ${trash}` : ''}`
   }
 }
 

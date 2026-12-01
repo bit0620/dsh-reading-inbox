@@ -502,6 +502,70 @@ export function registerTools(ctx, { inbox }) {
   })
 
   ctx.tools.register({
+    name: 'reading_stats',
+    description:
+      'Show an overview of the reading inbox: clip counts by status, total words, annotations, collections, ' +
+      'trash size, top tags and top sites. Use this when the user asks how much they have saved or for a reading summary.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {},
+      required: [],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          all: { type: 'integer' },
+          unread: { type: 'integer' },
+          reading: { type: 'integer' },
+          read: { type: 'integer' },
+          archived: { type: 'integer' },
+          words: { type: 'integer' },
+          annotations: { type: 'integer' },
+          collections: { type: 'integer' },
+          trash: { type: 'integer' },
+          tags: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: { name: { type: 'string' }, count: { type: 'integer' } },
+              required: ['name', 'count'],
+            },
+          },
+          sites: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: { name: { type: 'string' }, count: { type: 'integer' } },
+              required: ['name', 'count'],
+            },
+          },
+        },
+        required: ['ok', 'all', 'unread', 'reading', 'read', 'archived', 'words', 'annotations', 'collections', 'trash', 'tags', 'sites'],
+      },
+      render: (_args, value) => {
+        const lines = [
+          `共 ${value.all} 篇：未读 ${value.unread} / 在读 ${value.reading} / 已读 ${value.read} / 归档 ${value.archived}`,
+          `约 ${value.words} 字 · ${value.annotations} 批注 · ${value.collections} 合集 · 回收站 ${value.trash} 篇`,
+        ]
+        if (value.tags.length > 0) lines.push(`热门标签：${value.tags.slice(0, 8).map(tag => `${tag.name}(${tag.count})`).join('、')}`)
+        if (value.sites.length > 0) lines.push(`主要来源：${value.sites.slice(0, 5).map(site => `${site.name}(${site.count})`).join('、')}`)
+        return text(lines.join('\n'))
+      },
+    },
+    timeoutMs: 15_000,
+    isConcurrencySafe: () => true,
+    async execute() {
+      return { ok: true, ...await inbox.stats() }
+    },
+  })
+
+  ctx.tools.register({
     name: 'reading_collections',
     description:
       'Manage collections (user-defined lists of clips) in the reading inbox. ' +

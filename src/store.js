@@ -2203,16 +2203,30 @@ export class ReadingInbox {
     await this.ready()
     const counts = { all: this._clips.length, unread: 0, reading: 0, read: 0, archived: 0 }
     const tags = new Map()
+    const sites = new Map()
+    let words = 0
+    let annotations = 0
     for (const item of this._clips) {
       if (counts[item.status] !== undefined) counts[item.status] += 1
+      words += Number(item.wordCount) || 0
+      annotations += Number(item.annotationCount) || 0
       for (const tag of item.tags ?? []) tags.set(tag, (tags.get(tag) ?? 0) + 1)
+      const site = String(item.site ?? '').trim()
+      if (site !== '') sites.set(site, (sites.get(site) ?? 0) + 1)
     }
     return {
       ...counts,
+      words,
+      annotations,
+      collections: this._collections.length,
       trash: this._trash.length,
       tags: [...tags.entries()]
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .slice(0, 40)
+        .map(([name, count]) => ({ name, count })),
+      sites: [...sites.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .slice(0, 10)
         .map(([name, count]) => ({ name, count })),
       warnings: this.warnings,
     }
