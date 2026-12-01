@@ -55,7 +55,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, trash, RSS import, bookmarklet, reader settings, article outline, reading view, copy link, export Markdown.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title, tags and annotations are boosted, annotation quotes and notes are searchable, and matched terms are highlighted in results. No model call.
-- **Search grammar and saved views** — `tag:security`, `is:unread`, `collection:reading-list`, `site:example.com`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note`; results include a matched snippet; save frequent queries as views. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
+- **Search grammar and saved views** — `tag:security`, `is:unread`, `collection:reading-list`, `site:example.com`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note`; results include a matched snippet; save frequent queries as views and rename them. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
 - **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_tags`, `reading_stats`, `reading_audit`, `reading_collections`, `reading_export`, `reading_import`, `reading_import_feed`, `reading_feeds`, `reading_repair`, `reading_read`, `reading_update`, `reading_bulk`, `reading_trash`, `reading_highlight`, `reading_enrich`.
 - **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
 - **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
@@ -73,7 +73,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.36.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.37.0`.
 
 From GitHub:
 
@@ -99,7 +99,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 2. “Export” downloads all clips as JSON; “Backup” writes a local snapshot under the data directory’s `exports/`; “Import” restores a previous JSON export or accepts a browser bookmark HTML file. Click an item to read it; mark read, archive, copy the link, export Markdown, download the original HTML, or edit tags on the right.
 3. Select text in the article: a highlight toolbar appears. Pick a color, add an optional note, and save.
 4. The search box searches title, body, tags, source, collections, annotation quotes and notes as you type. Combine `tag:`, `is:`, `collection:`, `site:`, `after:`, `has:highlight` and `has:note` filters when needed; use the sort control below the search box.
-5. Save the current query as a view below the search box; one click restores the same filters.
+5. Save the current query as a view below the search box; one click restores the same filters, and ✎ renames the view.
 6. Use “＋ 合集” on the left to create a collection; add the open article to a collection at the bottom of its detail view. Click a collection name to see only its clips; ✎ renames it; × deletes the collection without deleting any clip.
 7. Click any tag to filter by it; the filter bar can rename or delete that tag (renames merge into an existing tag); click a highlight or “Locate” in the annotation list to jump back to the source sentence.
 8. Press “AI 摘要” in the detail view to generate a summary and auto tags; press again to regenerate. Your own tags are kept, while the previous AI tags are replaced.
@@ -180,7 +180,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.36 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.37 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
@@ -266,7 +266,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.36.0 is deliberately small:
+0.37.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -300,6 +300,7 @@ Layout:
 - [x] Automatic daily backup (once per day at startup, configurable retention).
 - [x] Print article (clean reading layout, no navigation/tags/annotations/sidebar).
 - [x] Bulk mode select all / clear selection.
+- [x] Rename saved views (✎ on the view chip).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
 

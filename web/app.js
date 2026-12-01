@@ -307,16 +307,41 @@ function renderViews() {
     apply.textContent = view.name
     apply.title = view.query
     apply.dataset.viewQuery = view.query
+    const rename = document.createElement('button')
+    rename.type = 'button'
+    rename.className = 'view-edit'
+    rename.textContent = '✎'
+    rename.title = '重命名视图'
+    rename.dataset.renameView = view.id
     const remove = document.createElement('button')
     remove.type = 'button'
     remove.className = 'view-remove'
     remove.textContent = '×'
     remove.title = '删除视图'
     remove.dataset.removeView = view.id
-    chip.append(apply, remove)
+    chip.append(apply, rename, remove)
     fragment.append(chip)
   }
   els.views.replaceChildren(fragment)
+}
+
+async function renameView(id) {
+  const view = state.views.find(item => item.id === id)
+  if (view === undefined) return
+  const name = window.prompt(`重命名视图「${view.name}」：`, view.name)
+  if (name === null) return
+  const value = name.trim()
+  if (value === '' || value === view.name) return
+  try {
+    await api('/views', {
+      method: 'POST',
+      body: JSON.stringify({ name: value, query: view.query }),
+    })
+    toast('视图已重命名')
+    await loadViews()
+  } catch (error) {
+    toast(error.message, true)
+  }
 }
 
 async function loadViews() {
@@ -1889,6 +1914,12 @@ if (els.views) {
     if (remove !== null) {
       event.stopPropagation()
       removeView(remove.dataset.removeView)
+      return
+    }
+    const rename = event.target.closest('[data-rename-view]')
+    if (rename !== null) {
+      event.stopPropagation()
+      renameView(rename.dataset.renameView)
       return
     }
     const apply = event.target.closest('[data-view-query]')
