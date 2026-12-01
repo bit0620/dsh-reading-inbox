@@ -1,6 +1,6 @@
 {
   "name": "dsh-reading-inbox",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "description": "DeepSeek Harness 的阅读收件箱：网页剪藏、不可变原文归档、Markdown 存档、划线批注、标签与合集、全文检索（命中高亮）、Agent 备份与修复工具。",
   "type": "module",
   "main": "./index.js",

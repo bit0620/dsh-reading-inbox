@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { createCompletion } from './src/ai.js'
 import { loadConfig } from './src/config.js'
+import { createHostGate, writeGateRejection } from './src/host-gate.js'
 import { createRoutes } from './src/routes.js'
 import { ReadingInbox } from './src/store.js'
 import { registerTools } from './src/tools.js'
@@ -27,9 +28,24 @@ export function apply(ctx) {
   registerTools(ctx, { inbox })
 
   ctx.effect(() => {
+    const gate = createHostGate(ctx)
     const routes = createRoutes({ inbox, webDir })
-    const disposers = routes.map(route => ctx.webServer.register(route))
+    const disposers = routes.map(route => ctx.webServer.register({
+      ...route,
+      // DSH 0.2.3 applies this route policy itself; older hosts ignore it and
+      // the host gate check below still asks their Connection service.
+      auth: 'required',
+      handler: (req, res, peer) => {
+        const status = gate.check(req)
+        if (status !== undefined) {
+          writeGateRejection(res, status)
+          return
+        }
+        return route.handler(req, res, peer)
+      },
+    }))
     return () => {
+      gate.dispose()
       for (const dispose of disposers) dispose()
     }
   }, 'dsh-reading-inbox: web routes')
