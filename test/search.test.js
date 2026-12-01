@@ -32,6 +32,12 @@ test('parseQuery accepts is:highlight and quoted status values', () => {
   assert.equal(parsed.hasHighlight, true)
 })
 
+test('parseQuery recognizes is:pinned', () => {
+  const parsed = parseQuery('is:pinned 待读')
+  assert.equal(parsed.pinnedOnly, true)
+  assert.equal(parsed.text, '待读')
+})
+
 test('parseQuery recognizes has:note', () => {
   const parsed = parseQuery('has:note 关键段落')
   assert.equal(parsed.hasNote, true)

@@ -24,6 +24,7 @@ export function parseQuery(raw) {
     before: '',
     hasHighlight: false,
     hasNote: false,
+    pinnedOnly: false,
   }
   const tokens = String(raw ?? '').match(/(?:[^\s"]+|"[^"]*")+/g) ?? []
   const text = []
@@ -48,6 +49,8 @@ export function parseQuery(raw) {
         parsed.statuses.push(value)
       } else if (value === 'highlight' || value === 'annotated' || value === 'annotation') {
         parsed.hasHighlight = true
+      } else if (value === 'pinned') {
+        parsed.pinnedOnly = true
       } else {
         text.push(token)
       }

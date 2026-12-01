@@ -341,6 +341,7 @@ test('pinned clips sort first and round-trip through export/import', async (t) =
   const list = await inbox.list({})
   assert.equal(list.items[0].id, pinned.id)
   assert.equal(list.items[0].pinned, true)
+  assert.equal((await inbox.list({ q: 'is:pinned' })).total, 1)
 
   const bundle = await inbox.exportBundle()
   assert.equal(bundle.clips.find(clip => clip.meta.id === pinned.id).meta.pinned, true)
