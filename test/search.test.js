@@ -13,6 +13,12 @@ test('parseQuery separates field filters from free text', () => {
   assert.equal(parsed.hasHighlight, true)
 })
 
+test('parseQuery recognizes feed filters', () => {
+  const parsed = parseQuery('feed:"测试订阅" feed:feed-123 正文')
+  assert.deepEqual(parsed.feeds, ['测试订阅', 'feed-123'])
+  assert.equal(parsed.text, '正文')
+})
+
 test('parseQuery recognizes collection filters', () => {
   const parsed = parseQuery('collection:"AI 论文" col:阅读清单 主体正文')
   assert.deepEqual(parsed.collections, ['AI 论文', '阅读清单'])

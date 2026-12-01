@@ -324,6 +324,10 @@ function currentViewQuery() {
     const collection = state.collections.find(item => item.id === state.collection)
     if (collection !== undefined) parts.push(`collection:${collection.name}`)
   }
+  if (state.feed !== '') {
+    const feed = state.feeds.find(item => item.id === state.feed)
+    if (feed !== undefined) parts.push(`feed:"${String(feed.title || feed.url).replaceAll('"', '')}"`)
+  }
   return parts.join(' ')
 }
 
@@ -427,6 +431,8 @@ async function applyView(query) {
   state.status = 'all'
   state.tag = ''
   state.collection = ''
+  state.feed = ''
+  if (els.feedFilter) els.feedFilter.value = ''
   els.tagFilter.hidden = true
   els.collectionFilter.hidden = true
   await exitTrash(false)

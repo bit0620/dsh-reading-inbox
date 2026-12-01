@@ -20,6 +20,7 @@ export function parseQuery(raw) {
     tags: [],
     collections: [],
     sites: [],
+    feeds: [],
     after: '',
     before: '',
     hasHighlight: false,
@@ -60,6 +61,12 @@ export function parseQuery(raw) {
     if (site !== null) {
       const value = cleanValue(site[1]).toLowerCase()
       if (value !== '') parsed.sites.push(value)
+      continue
+    }
+    const feed = /^feed:(.+)$/i.exec(token)
+    if (feed !== null) {
+      const value = cleanValue(feed[1])
+      if (value !== '') parsed.feeds.push(value)
       continue
     }
     const after = /^after:(.+)$/i.exec(token)
