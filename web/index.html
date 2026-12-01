@@ -171,6 +171,11 @@
               <option value="read">已读</option>
               <option value="archived">归档</option>
             </select>
+            <select id="bulk-pinned" aria-label="批量置顶">
+              <option value="">置顶…</option>
+              <option value="true">置顶</option>
+              <option value="false">取消置顶</option>
+            </select>
             <input id="bulk-tags" type="text" placeholder="加标签，逗号分隔" list="tag-suggestions">
             <input id="bulk-remove-tags" type="text" placeholder="移除标签，逗号分隔" list="tag-suggestions">
             <button type="button" id="bulk-remove-tags-apply" class="button small">去标签</button>

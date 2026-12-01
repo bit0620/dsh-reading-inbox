@@ -1147,6 +1147,7 @@ export function registerTools(ctx, { inbox }) {
         status: { type: 'string', enum: ['unread', 'reading', 'read', 'archived'] },
         addTags: { type: 'array', items: { type: 'string' } },
         removeTags: { type: 'array', items: { type: 'string' } },
+        pinned: { type: 'boolean' },
         collectionId: { type: 'string' },
         collectionAction: { type: 'string', enum: ['add', 'remove'] },
       },
@@ -1218,6 +1219,7 @@ export function registerTools(ctx, { inbox }) {
         if (args.status !== undefined) patch.status = args.status
         if (args.addTags !== undefined) patch.addTags = args.addTags
         if (args.removeTags !== undefined) patch.removeTags = args.removeTags
+        if (args.pinned !== undefined) patch.pinned = args.pinned
         if (args.collectionId !== undefined) patch.collectionId = args.collectionId
         if (args.collectionAction !== undefined) patch.collectionAction = args.collectionAction
         return { ok: true, ...await inbox.bulkUpdate(args.ids, patch) }

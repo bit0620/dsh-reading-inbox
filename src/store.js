@@ -1252,8 +1252,8 @@ export class ReadingInbox {
         if (collection === undefined) throw new Error(`找不到合集：${patch.collectionId}`)
         collectionAction = patch.collectionAction === 'remove' ? 'remove' : 'add'
       }
-      if (status === undefined && addTags.length === 0 && removeTags.size === 0 && collection === undefined) {
-        throw new Error('批量更新至少需要 status、addTags、removeTags 或 collectionId')
+      if (status === undefined && addTags.length === 0 && removeTags.size === 0 && collection === undefined && patch.pinned === undefined) {
+        throw new Error('批量更新至少需要 status、addTags、removeTags、collectionId 或 pinned')
       }
       const missing = []
       const warnings = []
@@ -1268,6 +1268,10 @@ export class ReadingInbox {
         let changed = false
         if (status !== undefined && meta.status !== status) {
           meta.status = status
+          changed = true
+        }
+        if (patch.pinned !== undefined && meta.pinned !== (patch.pinned === true)) {
+          meta.pinned = patch.pinned === true
           changed = true
         }
         if (addTags.length > 0 || removeTags.size > 0) {

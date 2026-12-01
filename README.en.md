@@ -39,7 +39,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Automatic daily backup** — set `DSH_READING_INBOX_AUTO_BACKUP_DAYS` to create one `exports/auto-backup-<date>.json` snapshot per day at startup, keeping the latest `DSH_READING_INBOX_AUTO_BACKUP_KEEP` files.
 - **Archive integrity** — the first `original.html` is immutable; a re-clip stores the previous snapshot under `originals/` and records it in `meta.originalVersions`. `reading_repair` checks missing local images, downloads them again from their recorded source URLs and localizes any remaining remote images; `dryRun` reports without writing.
 - **Trash** — deleting a clip moves it to the trash, where it can be restored at any time; only “delete permanently” or “empty trash” removes files. Set `DSH_READING_INBOX_TRASH_RETENTION_DAYS` to purge entries older than the retention window at startup. Trashed clips are excluded from search, collection counts and backup exports.
-- **Bulk actions** — switch the list into “Bulk” mode to select multiple clips (or select all) and change status, add or remove tags, add to or remove from a collection, export the selected clips, or move them to the trash at once; the agent can do the same with `reading_bulk`.
+- **Bulk actions** — switch the list into “Bulk” mode to select multiple clips (or select all) and change status, pin/unpin, add or remove tags, add to or remove from a collection, export the selected clips, or move them to the trash at once; the agent can do the same with `reading_bulk`.
 - **RSS/Atom import** — click “RSS” and paste a feed URL to import its latest entries as placeholders with title, summary, author, date and source; fetch the full article from the detail view later. Duplicate URLs are skipped.
 - **RSS subscription management** — paste a feed URL or a blog page (RSS/Atom/JSON Feed autodiscovery), with RSS 2.0, Atom and JSON Feed support, imported subscriptions are saved in `feeds.json`; the left panel shows each feed’s unread/total count, the list can be filtered by feed, with one-click refresh for one feed or all feeds, a “Fetch articles” action that fills bookmark/RSS placeholder bodies in bulk, unsubscribe without deleting already imported clips, OPML import/export (OPML categories become feed tags), Markdown import reads YAML frontmatter title/tags/url, and optional periodic refresh via `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`. The agent can use `reading_feeds`.
 - **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. Tag inputs autocomplete from existing tags. The agent can manage tags with `reading_tags`.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.81.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.82.0`.
 
 From GitHub:
 
@@ -270,7 +270,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.81.0 is deliberately small:
+0.82.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -310,6 +310,7 @@ Layout:
 - [x] AI reading digest (topic-grouped digest of unread clips from the stats panel).
 - [x] Reading navigation (previous/next in the current list order).
 - [x] Reset reading progress (clear from the detail view; reading returns to unread).
+- [x] Bulk pin/unpin (applied from the bulk bar).
 - [x] Article outline (automatic H1–H3 table of contents with jump links).
 - [x] Data audit (missing files, original hashes, annotation counts, orphan directories, `reading_audit`).
 - [x] Reading progress updates status automatically (unread → reading → read; archived stays archived).

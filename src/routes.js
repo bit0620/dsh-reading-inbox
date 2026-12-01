@@ -486,6 +486,7 @@ async function handleApi(req, res, url, inbox) {
         if (body.status !== undefined) patch.status = body.status
         if (body.addTags !== undefined) patch.addTags = body.addTags
         if (body.removeTags !== undefined) patch.removeTags = body.removeTags
+        if (body.pinned !== undefined) patch.pinned = body.pinned
         if (body.collectionId !== undefined) patch.collectionId = body.collectionId
         if (body.collectionAction !== undefined) patch.collectionAction = body.collectionAction
         const result = await inbox.bulkUpdate(body.ids, patch)

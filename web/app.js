@@ -127,6 +127,7 @@ const els = {
   bulkCount: $('#bulk-count'),
   bulkSelectAll: $('#bulk-select-all'),
   bulkStatus: $('#bulk-status'),
+  bulkPinned: $('#bulk-pinned'),
   bulkTags: $('#bulk-tags'),
   bulkRemoveTags: $('#bulk-remove-tags'),
   bulkRemoveTagsApply: $('#bulk-remove-tags-apply'),
@@ -1032,10 +1033,11 @@ async function bulkApply() {
     return
   }
   const status = els.bulkStatus.value
+  const pinned = els.bulkPinned.value === '' ? undefined : els.bulkPinned.value === 'true'
   const tags = els.bulkTags.value.split(/[,，]/).map(value => value.trim()).filter(Boolean)
   const collectionId = els.bulkCollection.value
-  if (status === '' && tags.length === 0 && collectionId === '') {
-    toast('选择状态、标签或合集后再应用', true)
+  if (status === '' && pinned === undefined && tags.length === 0 && collectionId === '') {
+    toast('选择状态、置顶、标签或合集后再应用', true)
     return
   }
   try {
@@ -1044,6 +1046,7 @@ async function bulkApply() {
       body: JSON.stringify({
         ids,
         status: status === '' ? undefined : status,
+        pinned,
         addTags: tags.length > 0 ? tags : undefined,
         collectionId: collectionId === '' ? undefined : collectionId,
       }),
@@ -1053,6 +1056,7 @@ async function bulkApply() {
     if (data.warnings?.length) parts.push(data.warnings[0])
     toast(parts.join('；'))
     els.bulkStatus.value = ''
+    els.bulkPinned.value = ''
     els.bulkTags.value = ''
     els.bulkCollection.value = ''
     state.bulkSelected.clear()
