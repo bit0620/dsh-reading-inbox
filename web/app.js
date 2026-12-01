@@ -97,6 +97,33 @@ function escapeAttr(value) {
   return escapeHtml(value).replaceAll('`', '&#96;')
 }
 
+function escapeRegExp(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function searchHighlightTerms() {
+  const raw = state.q.trim()
+  if (raw === '') return []
+  const terms = []
+  for (const token of raw.match(/(?:[^\s"]+|"[^"]*")+/g) ?? []) {
+    if (/^(?:tag|is|collection|col|site|after|before|has):/i.test(token)) continue
+    const value = token.replace(/^["']|["']$/g, '').trim()
+    if (value !== '' && !terms.includes(value)) terms.push(value)
+  }
+  return terms
+}
+
+function highlightHtml(value) {
+  const text = String(value ?? '')
+  const terms = searchHighlightTerms()
+  if (terms.length === 0) return escapeHtml(text)
+  const pattern = new RegExp(`(${terms.map(escapeRegExp).join('|')})`, 'gi')
+  return text
+    .split(pattern)
+    .map((part, index) => (index % 2 === 1 ? `<mark>${escapeHtml(part)}</mark>` : escapeHtml(part)))
+    .join('')
+}
+
 function fmtDate(value) {
   if (!value) return ''
   const date = new Date(value)
@@ -452,8 +479,8 @@ function renderList() {
         <span class="site">${escapeHtml(item.site || item.url)}</span>
         <time>${fmtDate(item.clippedAt)}</time>
       </div>
-      <h3>${escapeHtml(item.title)}</h3>
-      <p class="excerpt">${escapeHtml(item.snippet || item.excerpt || '')}</p>
+      <h3>${highlightHtml(item.title)}</h3>
+      <p class="excerpt">${highlightHtml(item.snippet || item.excerpt || '')}</p>
       <div class="item-bottom">
         <span class="status-dot ${escapeAttr(item.status)}"></span>
         <span>${statusLabel(item.status)}</span>

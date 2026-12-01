@@ -279,6 +279,14 @@ button.primary:disabled { opacity: .55; cursor: default; }
   font-weight: 600;
 }
 
+.item .excerpt mark,
+.item h3 mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: var(--text);
+}
+
 .item .excerpt {
   margin: 0;
   font-size: 12px;
