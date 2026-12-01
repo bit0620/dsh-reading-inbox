@@ -177,6 +177,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 ## 安全与边界
 
 - **只监听回环**：所有路由只接受 `127.0.0.1` / `::1`，并校验 Host、Origin 和 `Sec-Fetch-Site`，跨站请求返回 403。
+- **DSH 主机准入**：路由声明 `auth: 'required'`，并兼容 DSH 0.2.2 的 `connection.requestRejection` 与 0.2.3 的 `connection.admit`；主机拒绝的请求不会进入插件路由。
 - **SSRF 防护**：每一跳重定向都重新解析并校验目标；连接时的 DNS 结果会再校验一次，防止校验与连接之间被 DNS rebinding 换地址；拒绝 loopback、私有网段、CGNAT、link-local、组播、云元数据地址。
 - **Clash/Mihomo TUN 例外**：`198.18.0.0/15` fake-IP 默认放行，否则大量中文网络环境下无法剪藏。fake-IP 模式下，本地预检只能看到假地址，无法得知真实目的地，此时 SSRF 防护依赖代理的路由规则；需要严格拦截时设置 `DSH_READING_INBOX_BLOCK_FAKE_IP=1`。使用 HTTP 代理时同理，目标由代理解析，请使用可信代理。
 - **有界抓取**：5 MB、20 秒、5 次重定向的硬上限；超限直接失败，不会无限下载。

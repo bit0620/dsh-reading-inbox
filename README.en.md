@@ -177,6 +177,7 @@ Back up the whole directory, or sync `clips/` and `index.json`.
 ## Security and boundaries
 
 - **Loopback only** — every route accepts `127.0.0.1` / `::1` only, and checks Host, Origin and `Sec-Fetch-Site`; cross-site requests get 403.
+- **DSH host admission** — routes declare `auth: 'required'` and support both DSH 0.2.2 `connection.requestRejection` and 0.2.3 `connection.admit`; requests rejected by the host never reach plugin routes.
 - **SSRF fence** — each redirect hop is re-resolved and re-validated; the DNS answer is checked again when the socket connects, closing the DNS rebinding window; loopback, private networks, CGNAT, link-local, multicast and cloud metadata addresses are rejected.
 - **Clash/Mihomo TUN exception** — fake-IPs in `198.18.0.0/15` are allowed by default, because blocking them would break clipping for many Chinese networks. In fake-IP mode the local pre-check only sees the fake address and cannot learn the real destination, so SSRF protection then depends on the proxy's routing rules. Set `DSH_READING_INBOX_BLOCK_FAKE_IP=1` to reject the range. With an HTTP proxy the destination is resolved by the proxy; use a trusted proxy.
 - **Bounded fetches** — hard limits of 5 MB, 20 seconds and 5 redirects.
