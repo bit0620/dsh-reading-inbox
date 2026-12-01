@@ -1148,3 +1148,13 @@ mark.hl.pulse {
 @media (max-width: 620px) {
   .bookmarklet-card { align-items: flex-start; flex-direction: column; }
 }
+
+.reader-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  flex-wrap: wrap;
+}

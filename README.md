@@ -44,7 +44,8 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **列表排序**：支持按最新收藏、最早收藏、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
 - **阅读概览**：顶栏统计条显示总字数与批注数；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、合集、标签和主要来源。
 - **浏览器书签工具**：顶栏“书签”面板可把书签按钮拖到浏览器书签栏，在任意页面点击即可打开收件箱并自动剪藏当前链接，不需要安装浏览器扩展。
-- **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、排序、回收站、RSS 导入、书签工具、详情阅读、复制链接、导出 Markdown。
+- **阅读器设置**：详情页可调字号（A−/A/A+）和行距，设置保存在浏览器 localStorage，下次打开继续生效。
+- **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、排序、回收站、RSS 导入、书签工具、阅读器设置、详情阅读、复制链接、导出 Markdown。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题、标签和批注权重更高，正文和批注引文/笔记都能搜到；搜索结果里的命中词会高亮。纯本地，不调用模型。
 - **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`collection:阅读清单`、`site:example.com`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`、`has:note`；结果带命中 snippet；常用查询可存成视图，Agent 可先调用 `reading_views` 查看名称，再把 `view` 传给 `reading_search` / `reading_list` 复用。
@@ -65,7 +66,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.25.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.26.0`。
 
 直接从 GitHub 安装：
 
@@ -101,6 +102,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 12. 顶栏“批量”进入多选模式：勾选多篇文章后，可以统一改状态、加标签、加入合集，或一次移入回收站；按 Esc 退出批量模式。
 13. 顶栏“RSS”输入 RSS/Atom 订阅地址，会把最新条目导入收件箱并保存订阅；左侧订阅源 chip 可单独刷新，旁边“刷新订阅”刷新全部，× 退订但保留已导入文章；“导入”也接受 `.opml`，订阅栏的“OPML”可导出订阅列表。
 14. 顶栏“书签”打开书签工具，把按钮拖到浏览器书签栏；在任意网页点击即可打开收件箱并自动剪藏当前 URL。
+15. 详情页“阅读设置”可调整字号 A−/A/A+ 和行距；设置会保存在当前浏览器。
 
 ### 让 Agent 帮你
 
@@ -166,7 +168,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | 单篇最多本地化图片数 |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | AI 摘要最多送入模型的正文字符数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.25 ...` | 抓取时的 User-Agent |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.26 ...` | 抓取时的 User-Agent |
 | `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | 设为 `1` 时拒绝 Clash/Mihomo TUN 的 `198.18.0.0/15` fake-IP；更严格，但会让 fake-IP 环境无法剪藏 |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | 空 | 默认标签，逗号分隔；用户没给标签时生效 |
@@ -250,13 +252,12 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.25.0，刻意不做大而全：
+当前版本是 0.26.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
 - [ ] 暂不支持 PDF；PDF 请用 `dsh-pdf-mineru` 或文档阅读插件。
 - [x] 浏览器书签 HTML 导入（占位条目 + 详情页一键抓取）。
-- [x] 浏览器书签工具（书签栏一键打开收件箱并剪藏当前链接）。
 - [ ] 暂无浏览器扩展；已有 URL、粘贴文本、JSON/书签/RSS 导入、书签工具和 Agent 工具。
 - [ ] 暂无同步/备份；先保证本地目录可复制。
 - [x] AI 摘要与自动标签（可选，使用 DSH 默认模型）。
@@ -276,6 +277,7 @@ npm run verify         # 端到端自检
 - [x] 阅读概览（顶栏字数/批注统计，`reading_stats` 工具汇总标签与来源）。
 - [x] OPML 订阅导入/导出（配合 RSS 订阅管理迁移订阅列表）。
 - [x] 浏览器书签工具（书签栏一键打开收件箱并剪藏当前链接）。
+- [x] 阅读器设置（字号/行距，localStorage 记忆）。
 
 ## 许可
 

@@ -21,9 +21,20 @@ const state = {
   trashItems: [],
   bulk: false,
   bulkSelected: new Set(),
+  readerFont: storedNumber('dsh-reader-font', 16),
+  readerLine: storedNumber('dsh-reader-line', 1.8),
 }
 
 const ANNOTATION_COLORS = ['yellow', 'green', 'blue', 'red']
+
+function storedNumber(key, fallback) {
+  try {
+    const value = Number(localStorage.getItem(key))
+    return Number.isFinite(value) && value > 0 ? value : fallback
+  } catch {
+    return fallback
+  }
+}
 
 const els = {
   layout: $('#layout'),
@@ -1144,6 +1155,13 @@ function renderDetail() {
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/export" download="${escapeAttr(item.id)}.md">导出 Markdown</a>
         <button type="button" class="button danger" data-action="delete">删除</button>
       </div>
+      <div class="reader-controls" aria-label="阅读设置">
+        <span>阅读设置</span>
+        <button type="button" class="button small" data-action="font-decrease" aria-label="缩小字号">A−</button>
+        <button type="button" class="button small" data-action="font-reset" aria-label="重置字号">A</button>
+        <button type="button" class="button small" data-action="font-increase" aria-label="放大字号">A+</button>
+        <button type="button" class="button small" data-action="line-height">行距</button>
+      </div>
       <div class="detail-tags">
         ${tags}
         <input id="tag-edit" type="text" placeholder="编辑标签…" value="${escapeAttr(item.tags.join(', '))}" aria-label="编辑标签">
@@ -1169,6 +1187,22 @@ function renderDetail() {
   }
 
   applyHighlights(els.detail.querySelector('.article'), annotations)
+  applyReaderSettings()
+}
+
+function applyReaderSettings() {
+  const article = els.detail.querySelector('.article')
+  if (article === null) return
+  article.style.fontSize = `${state.readerFont}px`
+  article.style.lineHeight = String(state.readerLine)
+}
+
+function saveReaderSetting(key, value) {
+  try {
+    localStorage.setItem(key, String(value))
+  } catch {
+    // Private browsing may reject storage; the setting still applies this session.
+  }
 }
 
 async function select(id) {
@@ -1890,6 +1924,23 @@ els.detail.addEventListener('click', async event => {
     } catch (error) {
       toast(error.message, true)
     }
+    return
+  }
+  if (action === 'font-decrease' || action === 'font-increase' || action === 'font-reset') {
+    if (action === 'font-decrease') state.readerFont = Math.max(13, state.readerFont - 1)
+    else if (action === 'font-increase') state.readerFont = Math.min(24, state.readerFont + 1)
+    else state.readerFont = 16
+    saveReaderSetting('dsh-reader-font', state.readerFont)
+    applyReaderSettings()
+    return
+  }
+  if (action === 'line-height') {
+    const options = [1.6, 1.8, 2.0]
+    const next = options[(options.indexOf(state.readerLine) + 1) % options.length]
+    state.readerLine = next
+    saveReaderSetting('dsh-reader-line', next)
+    applyReaderSettings()
+    toast(`行距：${next}`)
     return
   }
   if (action === 'copy') {
