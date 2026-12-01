@@ -32,6 +32,13 @@ test('parseQuery accepts is:highlight and quoted status values', () => {
   assert.equal(parsed.hasHighlight, true)
 })
 
+test('parseQuery recognizes has:note', () => {
+  const parsed = parseQuery('has:note 关键段落')
+  assert.equal(parsed.hasNote, true)
+  assert.equal(parsed.hasHighlight, false)
+  assert.equal(parsed.text, '关键段落')
+})
+
 test('queryTerms and makeSnippet use the free-text terms', () => {
   const parsed = parseQuery('is:read reading inbox')
   assert.deepEqual(queryTerms(parsed), ['reading', 'inbox'])

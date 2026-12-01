@@ -115,6 +115,12 @@ test('clip -> list -> search -> read -> update -> export', async (t) => {
   assert.equal(highlightQuery.total, 1)
   assert.match(highlightQuery.items[0].snippet, /收件箱/)
 
+  const noteSearch = await inbox.list({ q: '关键段落' })
+  assert.equal(noteSearch.total, 1)
+  assert.match(noteSearch.items[0].snippet, /关键段落/)
+  assert.equal((await inbox.list({ q: 'has:note' })).total, 1)
+  assert.equal((await inbox.list({ q: 'has:note 不存在的批注词' })).total, 0)
+
   const listWithAnnotations = await inbox.list()
   assert.equal(listWithAnnotations.items[0].annotationCount, 1)
 
@@ -148,9 +154,11 @@ test('clip -> list -> search -> read -> update -> export', async (t) => {
   assert.equal((await reopened.listViews()).length, 1)
   assert.equal((await reopened.deleteView(view.id)).count, 0)
 
+  assert.equal((await reopened.list({ q: '更新后的批注' })).total, 1)
   const deleted = await reopened.deleteAnnotation(clip.id, annotation.id)
   assert.equal(deleted.count, 0)
   assert.equal((await reopened.listAnnotations(clip.id)).length, 0)
+  assert.equal((await reopened.list({ q: '更新后的批注' })).total, 0)
 
   const stats = await inbox.stats()
   assert.equal(stats.all, 1)

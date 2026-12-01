@@ -8,7 +8,7 @@ function cleanValue(value) {
 /**
  * Split a search string into free text and field filters:
  *   tag:security  is:unread  site:example.com  after:2026-01-01
- *   before:2026-12-31  has:highlight  has:annotation
+ *   before:2026-12-31  has:highlight  has:annotation  has:note
  *
  * Unknown `field:value` tokens stay part of the free-text query so a URL or
  * colon in normal prose is not silently swallowed.
@@ -23,6 +23,7 @@ export function parseQuery(raw) {
     after: '',
     before: '',
     hasHighlight: false,
+    hasNote: false,
   }
   const tokens = String(raw ?? '').match(/(?:[^\s"]+|"[^"]*")+/g) ?? []
   const text = []
@@ -68,9 +69,10 @@ export function parseQuery(raw) {
       parsed.before = cleanValue(before[1])
       continue
     }
-    const has = /^has:(highlight|annotation|annotations)$/i.exec(token)
+    const has = /^has:(highlight|annotation|annotations|note|notes)$/i.exec(token)
     if (has !== null) {
-      parsed.hasHighlight = true
+      if (/^note/i.test(has[1])) parsed.hasNote = true
+      else parsed.hasHighlight = true
       continue
     }
     text.push(token)
