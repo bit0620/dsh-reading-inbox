@@ -458,6 +458,13 @@ async function handleApi(req, res, url, inbox) {
       return writeJson(res, 200, { ok: true, ...result })
     }
 
+    if (segments.length === 2 && segments[1] === 'bulk-enrich') {
+      if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+      const body = await readJsonBody(req)
+      const result = await inbox.bulkEnrich(body.ids)
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+
     const id = decodeSegment(segments[1])
     if (segments.length === 2) {
       if (method === 'GET') {

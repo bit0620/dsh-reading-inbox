@@ -1452,6 +1452,34 @@ export class ReadingInbox {
     })
   }
 
+  async bulkEnrich(ids, options = {}) {
+    await this.ready()
+    if (!this.aiEnabled) throw new Error('AI 摘要不可用：当前 DSH profile 没有默认模型')
+    const unique = [...new Set((Array.isArray(ids) ? ids : []).map(value => String(value).trim()).filter(Boolean))]
+    if (unique.length === 0) throw new Error('需要至少一篇文章')
+    if (unique.length > 20) throw new Error('一次最多为 20 篇文章生成 AI 摘要')
+    const results = []
+    let enriched = 0
+    let failed = 0
+    for (const id of unique) {
+      try {
+        const result = await this.enrich(id, { signal: options.signal })
+        enriched += 1
+        results.push({ id, ok: true, title: result.title, summary: result.summary, error: '' })
+      } catch (error) {
+        failed += 1
+        results.push({
+          id,
+          ok: false,
+          title: '',
+          summary: '',
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
+    return { requested: unique.length, enriched, failed, results }
+  }
+
   async saveProgress(id, patch = {}) {
     await this.ready()
     const meta = this._byId.get(String(id))

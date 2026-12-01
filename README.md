@@ -30,7 +30,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown 或 EPUB；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入。
 - **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
-- **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；摘要与标签都会进入检索，Agent 可调用 `reading_enrich`。没有配置默认模型时按钮隐藏，其余功能不受影响。
+- **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；批量模式可对选中文章批量生成（单次最多 20 篇，会先确认）；摘要与标签都会进入检索，Agent 可调用 `reading_enrich`。没有配置默认模型时按钮隐藏/禁用，其余功能不受影响。
 - **阅读进度与续读**：滚动时自动记录百分比、字符偏移和最多 80 字的引文锚点；重新打开文章会回到上次位置，列表显示进度条和百分比。开始阅读会自动从“未读”转为“在读”，滚动到 100% 自动标记“已读”（归档状态不被覆盖）。
 - **标签来源**：标签会记录是手动添加、默认标签、网页自动提取还是 AI 生成；详情和列表里 AI 标签带 AI 徽标，鼠标悬停可看来源。重新生成摘要时只替换 AI 来源的标签，手动标签不会被覆盖。
 - **合集**：把文章加入自定义合集/清单/阅读队列；左侧合集栏一键筛选和重命名，详情页可加入或移出，删除合集不会删除文章。Agent 可用 `reading_collections` 管理合集，检索支持 `collection:合集名`。
@@ -75,7 +75,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.61.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.62.0`。
 
 直接从 GitHub 安装：
 
@@ -224,7 +224,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 - **有界抓取**：5 MB、20 秒、5 次重定向的硬上限；超限直接失败，不会无限下载。
 - **不渲染原始 HTML**：`original.html` 只作为存档；界面渲染的是 Turndown 生成的 Markdown，再经过 `sanitize-html` 白名单。
 - **不碰凭据**：插件不读取、不保存、不打印任何账号密码；页面里的登录态不会被复用。
-- **AI 是可选外发**：只有你点“AI 摘要”或调用 `reading_enrich` 时，才会把正文前 `DSH_READING_INBOX_AI_MAX_CHARS` 个字符发给 DSH profile 里配置的模型提供方；不启用 AI 时没有任何模型请求。剪藏、检索、批注本身仍然全本地。
+- **AI 是可选外发**：只有你点“AI 摘要”（含批量）或调用 `reading_enrich` 时，才会把正文前 `DSH_READING_INBOX_AI_MAX_CHARS` 个字符发给 DSH profile 里配置的模型提供方；不启用 AI 时没有任何模型请求。剪藏、检索、批注本身仍然全本地。
 - **无遥测**：没有统计、没有上报、没有第三方请求（除了你主动剪藏的 URL 本身）。
 - **版权**：只保存你个人阅读所需的副本；不要用插件批量转发或再分发受版权保护的内容。
 
@@ -253,7 +253,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 126 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/OPML、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 127 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/OPML、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -270,7 +270,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.61.0，刻意不做大而全：
+当前版本是 0.62.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -279,6 +279,7 @@ npm run verify         # 端到端自检
 - [ ] 暂无浏览器扩展；已有 URL、粘贴文本、JSON/书签/RSS 导入、书签工具和 Agent 工具。
 - [x] 本地备份/恢复已内置；跨设备同步暂不做，数据目录仍可直接复制。
 - [x] AI 摘要与自动标签（可选，使用 DSH 默认模型）。
+- [x] 批量 AI 摘要（批量模式单次最多 20 篇，逐篇报告成功/失败）。
 - [x] 阅读进度与续读（百分比 + 字符偏移 + 引文锚点，列表进度条）。
 - [x] 标签来源（手动 / 默认 / 自动提取 / AI），AI 标签单独标记并可安全重生成。
 - [x] 保存视图可供 Agent 复用（`reading_views` + `view` 参数）。

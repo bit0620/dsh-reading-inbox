@@ -116,6 +116,7 @@ const els = {
   bulkRemoveTagsApply: $('#bulk-remove-tags-apply'),
   bulkCollection: $('#bulk-collection'),
   bulkApply: $('#bulk-apply'),
+  bulkEnrich: $('#bulk-enrich'),
   bulkRemoveCollection: $('#bulk-remove-collection'),
   bulkExportFormat: $('#bulk-export-format'),
   bulkExport: $('#bulk-export'),
@@ -925,6 +926,7 @@ function updateBulkBar() {
   els.bulkCount.textContent = `${count} 篇已选`
   els.bulkApply.disabled = count === 0
   els.bulkRemoveTagsApply.disabled = count === 0
+  els.bulkEnrich.disabled = count === 0 || !state.aiEnabled
   els.bulkExport.disabled = count === 0
   els.bulkDelete.disabled = count === 0
   if (els.bulkSelectAll) {
@@ -1027,6 +1029,32 @@ async function bulkRemoveTags() {
     })
     toast(`已从 ${data.updated} 篇移除标签`)
     els.bulkRemoveTags.value = ''
+    state.bulkSelected.clear()
+    await loadStats()
+    await loadList()
+    if (state.selected !== null && ids.includes(state.selected.id)) await select(state.selected.id)
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function bulkEnrichArticles() {
+  const ids = [...state.bulkSelected]
+  if (ids.length === 0) {
+    toast('先选择文章', true)
+    return
+  }
+  if (!state.aiEnabled) {
+    toast('AI 摘要不可用：当前 DSH profile 没有默认模型', true)
+    return
+  }
+  if (!window.confirm(`为选中的 ${ids.length} 篇文章生成 AI 摘要？会调用当前 DSH 默认模型。`)) return
+  try {
+    const data = await api('/items/bulk-enrich', {
+      method: 'POST',
+      body: JSON.stringify({ ids }),
+    })
+    toast(`AI 摘要：成功 ${data.enriched ?? 0} 篇，失败 ${data.failed ?? 0} 篇`)
     state.bulkSelected.clear()
     await loadStats()
     await loadList()
@@ -2343,6 +2371,7 @@ if (els.bulkSelectAll) els.bulkSelectAll.addEventListener('click', toggleBulkSel
 if (els.bulkCancel) els.bulkCancel.addEventListener('click', () => { setBulkMode(false) })
 if (els.bulkApply) els.bulkApply.addEventListener('click', () => { void bulkApply() })
 if (els.bulkRemoveTagsApply) els.bulkRemoveTagsApply.addEventListener('click', () => { void bulkRemoveTags() })
+if (els.bulkEnrich) els.bulkEnrich.addEventListener('click', () => { void bulkEnrichArticles() })
 if (els.bulkRemoveCollection) els.bulkRemoveCollection.addEventListener('click', () => { void bulkRemoveFromCollection() })
 if (els.bulkExport) els.bulkExport.addEventListener('click', () => { void bulkExport() })
 if (els.bulkDelete) els.bulkDelete.addEventListener('click', () => { void bulkDelete() })

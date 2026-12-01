@@ -30,7 +30,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Import/export** — download all clips as JSON (optionally with original HTML), one Markdown file or an EPUB; import JSON to restore clips, annotations and saved views, or select multiple `.md` files to import.
 - **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
-- **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden and everything else still works.
+- **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; bulk mode can summarize selected clips (up to 20 at once, with confirmation); both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden/disabled and everything else still works.
 - **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage. Starting to read moves a clip from unread to reading; reaching 100% marks it read (archived stays archived).
 - **Tag sources** — every tag records whether it came from you, the default-tag setting, page extraction or AI. AI tags carry an “AI” badge in the list and detail view, hover shows the source, and regenerating a summary replaces only AI-sourced tags.
 - **Collections** — group clips into custom lists or reading queues; filter and rename from the left-panel collection bar, add or remove a clip in the detail view, and deleting a collection never deletes its clips. The agent manages collections with `reading_collections`; search accepts `collection:<name>`.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.61.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.62.0`.
 
 From GitHub:
 
@@ -224,7 +224,7 @@ Back up the whole directory, or sync `clips/` and `index.json`.
 - **Bounded fetches** — hard limits of 5 MB, 20 seconds and 5 redirects.
 - **Raw HTML is never rendered** — `original.html` is an archive; the UI renders Turndown Markdown through a `sanitize-html` allowlist.
 - **No credentials** — the plugin does not read, store or print account passwords, and does not reuse page login sessions.
-- **AI is opt-in egress** — only when you press “AI 摘要” or call `reading_enrich` is the first `DSH_READING_INBOX_AI_MAX_CHARS` characters of the article sent to the model provider configured in your DSH profile. Without AI there are no model requests; clipping, search and annotations stay local.
+- **AI is opt-in egress** — only when you press “AI 摘要” (including bulk) or call `reading_enrich` is the first `DSH_READING_INBOX_AI_MAX_CHARS` characters of the article sent to the model provider configured in your DSH profile. Without AI there are no model requests; clipping, search and annotations stay local.
 - **No telemetry** — the only network requests are the URLs you explicitly clip.
 - **Copyright** — keep a personal reading copy only; do not use this to redistribute copyrighted content.
 
@@ -253,7 +253,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 126 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 127 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -270,7 +270,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.61.0 is deliberately small:
+0.62.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -279,6 +279,7 @@ Layout:
 - [ ] No browser extension yet; URL, paste-text, JSON/bookmark/RSS import, bookmarklet and agent tools are covered.
 - [x] Local backup/restore is built in; cross-device sync is still out of scope and the directory remains portable.
 - [x] AI summary and auto tags (optional, uses the DSH default model).
+- [x] Bulk AI summaries (up to 20 clips per batch with per-clip results).
 - [x] Reading progress and resume (percentage, character offset, anchor text, list progress bar).
 - [x] Tag sources (user / default / page extraction / AI), with AI tags marked and safely regenerated.
 - [x] Saved views for the agent (`reading_views` plus a `view` parameter).

@@ -465,6 +465,31 @@ test('enrich stores summary and replaces its own auto tags', async (t) => {
   assert.deepEqual(bundle.clips[0].meta.ai.tags, ['新标签'])
 })
 
+test('bulkEnrich summarizes selected clips and reports failures', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-bulk-ai-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  let calls = 0
+  const complete = async () => {
+    calls += 1
+    return {
+      text: `{"summary":"批量摘要 ${calls}","tags":["AI标签"]}`,
+      provider: 'fake',
+      model: 'fake-1',
+    }
+  }
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }), { complete })
+  const first = await inbox.saveText({ title: '批量 AI 一', text: '第一段正文。\n\n第二段正文。' })
+  const second = await inbox.saveText({ title: '批量 AI 二', text: '第一段正文。\n\n第二段正文。' })
+  const result = await inbox.bulkEnrich([first.id, second.id, 'missing-id'])
+  assert.equal(result.requested, 3)
+  assert.equal(result.enriched, 2)
+  assert.equal(result.failed, 1)
+  assert.equal(calls, 2)
+  const firstAfter = await inbox.get(first.id)
+  assert.match(firstAfter.summary, /批量摘要/)
+  assert.ok(firstAfter.tags.includes('AI标签'))
+})
+
 test('AI enrichment requires a configured model and imports its metadata', async (t) => {
   const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-ai-a-'))
   const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-ai-b-'))

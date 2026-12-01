@@ -418,6 +418,10 @@ test('bulk item API updates and trashes selected clips', async () => {
         count: ids.length,
       }
     },
+    async bulkEnrich(ids) {
+      calls.push(['bulkEnrich', ids])
+      return { requested: ids.length, enriched: ids.length, failed: 0, results: [] }
+    },
   }
   const [route] = createRoutes({ inbox, webDir: 'unused' })
 
@@ -442,6 +446,12 @@ test('bulk item API updates and trashes selected clips', async () => {
   assert.equal(trashed.status, 200)
   assert.equal(JSON.parse(trashed.body).trashed.length, 2)
   assert.deepEqual(calls.at(-1), ['bulkTrash', ['clip-1', 'clip-2']])
+
+  const enriched = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/items/bulk-enrich', 'POST', {
+    ids: ['clip-1', 'clip-2'],
+  }))
+  assert.equal(enriched.status, 200)
+  assert.deepEqual(calls.at(-1), ['bulkEnrich', ['clip-1', 'clip-2']])
 })
 
 test('fetch pending API forwards the limit', async () => {
