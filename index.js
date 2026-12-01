@@ -30,6 +30,20 @@ export function apply(ctx) {
 
   registerTools(ctx, { inbox })
 
+  try {
+    ctx.effect(() => {
+      const minutes = Number(config.refreshFeedsMinutes) || 0
+      if (minutes <= 0) return
+      const timer = setInterval(() => {
+        void inbox.refreshFeeds().catch(() => {})
+      }, minutes * 60_000)
+      timer.unref?.()
+      return () => clearInterval(timer)
+    }, 'dsh-reading-inbox: feed refresh timer')
+  } catch (error) {
+    console.warn(`[dsh-reading-inbox] feed refresh timer unavailable: ${error instanceof Error ? error.message : String(error)}`)
+  }
+
   const gate = createHostGate(ctx)
 
   ctx.effect(() => {

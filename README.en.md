@@ -41,7 +41,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **Trash** — deleting a clip moves it to the trash, where it can be restored at any time; only “delete permanently” or “empty trash” removes files. Trashed clips are excluded from search, collection counts and backup exports.
 - **Bulk actions** — switch the list into “Bulk” mode to select multiple clips (or select all) and change status, add tags, add to or remove from a collection, or move them to the trash at once; the agent can do the same with `reading_bulk`.
 - **RSS/Atom import** — click “RSS” and paste a feed URL to import its latest entries as placeholders with title, summary, author, date and source; fetch the full article from the detail view later. Duplicate URLs are skipped.
-- **RSS subscription management** — imported subscriptions are saved in `feeds.json`; the left panel shows feed chips, with one-click refresh for one feed or all feeds, unsubscribe without deleting already imported clips, and OPML import/export. The agent can use `reading_feeds`.
+- **RSS subscription management** — imported subscriptions are saved in `feeds.json`; the left panel shows feed chips, with one-click refresh for one feed or all feeds, unsubscribe without deleting already imported clips, OPML import/export, and optional periodic refresh via `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`. The agent can use `reading_feeds`.
 - **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. The agent can manage tags with `reading_tags`.
 - **List sorting** — sort by newest, oldest, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
 - **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
@@ -73,7 +73,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.41.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.42.0`.
 
 From GitHub:
 
@@ -180,12 +180,13 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.41 ...` | User-Agent for fetches |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.42 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
 | `DSH_READING_INBOX_AUTO_BACKUP_DAYS` | `0` | Set to `1` to create one automatic backup per day under `exports/auto-backup-<date>.json` at startup; 0 disables |
 | `DSH_READING_INBOX_AUTO_BACKUP_KEEP` | `7` | Number of automatic backups to retain |
+| `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES` | `0` | Refresh all RSS feeds every N minutes; 0 disables |
 
 ## Data layout
 
@@ -266,7 +267,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.41.0 is deliberately small:
+0.42.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -305,6 +306,7 @@ Layout:
 - [x] Markdown file batch import (multiple `.md` files).
 - [x] JSON backups include RSS subscriptions (export/restore).
 - [x] EPUB export (all clips, with table of contents and source links).
+- [x] Periodic RSS refresh (`DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
 

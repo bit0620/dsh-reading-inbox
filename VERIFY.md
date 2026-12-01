@@ -291,6 +291,12 @@ dsh --profile inbox-web --no-open --port 4191
 3. 导出文件应包含 `mimetype`（`application/epub+zip`）和 `OEBPS/content.opf`；`mimetype` 必须是未压缩存储。
 4. 无文章时导出应提示没有可导出的正文，而不是生成空文件。
 
+### 3.35 定时刷新 RSS
+
+1. 设置 `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES=1` 后重启 DSH。
+2. 等待一个间隔，订阅应自动刷新；观察日志无未处理异常。
+3. 设为 0 后重启，不应再自动刷新（手动“刷新订阅”仍可用）。
+
 ## 4. Agent 工具
 
 在对话里说：

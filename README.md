@@ -41,7 +41,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **回收站**：删除文章会先移入回收站，可以随时恢复；只有“彻底删除”或“清空回收站”才会移除文件。回收站内容不参与检索、合集计数和备份导出。
 - **批量操作**：列表进入“批量”模式后可多选文章或一键全选，一次修改状态、加标签、加入或移出合集、移入回收站；Agent 可用 `reading_bulk` 完成同样的批量更新/删除。
 - **RSS/Atom 订阅导入**：点“RSS”粘贴订阅地址，即可把最新条目导入收件箱；条目先保存标题、摘要、作者、日期和来源，详情页再按需抓取完整正文，重复 URL 自动跳过。
-- **RSS 订阅管理**：导入的订阅保存在 `feeds.json`，左侧显示订阅源，可一键刷新全部或单个订阅；退订只删除订阅，已导入文章保留。支持导入/导出 OPML 订阅列表，Agent 可用 `reading_feeds` 查看、刷新和退订。
+- **RSS 订阅管理**：导入的订阅保存在 `feeds.json`，左侧显示订阅源，可一键刷新全部或单个订阅；退订只删除订阅，已导入文章保留。支持导入/导出 OPML 订阅列表，也可设置 `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES` 定时刷新；Agent 可用 `reading_feeds` 查看、刷新和退订。
 - **标签管理**：标签筛选中可直接重命名或删除标签，重命名会合并到已有标签并同步所有文章、检索索引和来源记录；Agent 可用 `reading_tags` 查看/重命名/删除标签。
 - **列表排序**：支持按最新收藏、最早收藏、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
 - **阅读概览**：顶栏统计条显示总字数与批注数；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、合集、标签和主要来源。
@@ -73,7 +73,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.41.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.42.0`。
 
 直接从 GitHub 安装：
 
@@ -180,12 +180,13 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | 单篇最多本地化图片数 |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | AI 摘要最多送入模型的正文字符数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
-| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.41 ...` | 抓取时的 User-Agent |
+| `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.42 ...` | 抓取时的 User-Agent |
 | `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | 设为 `1` 时拒绝 Clash/Mihomo TUN 的 `198.18.0.0/15` fake-IP；更严格，但会让 fake-IP 环境无法剪藏 |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | 空 | 默认标签，逗号分隔；用户没给标签时生效 |
 | `DSH_READING_INBOX_AUTO_BACKUP_DAYS` | `0` | 设为 `1` 时启动时每天自动备份一次到 `exports/auto-backup-<日期>.json`；0 关闭 |
 | `DSH_READING_INBOX_AUTO_BACKUP_KEEP` | `7` | 自动备份保留份数 |
+| `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES` | `0` | 设为正整数时，按该分钟间隔自动刷新全部 RSS 订阅；0 关闭 |
 
 ## 数据目录
 
@@ -266,7 +267,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.41.0，刻意不做大而全：
+当前版本是 0.42.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -307,6 +308,7 @@ npm run verify         # 端到端自检
 - [x] Markdown 文件批量导入（多选 `.md`）。
 - [x] JSON 备份包含 RSS 订阅源（导出/恢复）。
 - [x] EPUB 导出（全部文章，带目录和来源链接）。
+- [x] 定时刷新 RSS 订阅（`DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`）。
 
 ## 许可
 
