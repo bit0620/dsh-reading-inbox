@@ -535,6 +535,65 @@ test('imports bookmarks as placeholders and fetches them on demand', async (t) =
   await assert.rejects(() => inbox.importBookmarks('<p>not bookmarks</p>'), /没有找到可导入的书签链接/)
 })
 
+test('collections group clips, filter search and survive export/import', async (t) => {
+  const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-collections-a-'))
+  const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-collections-b-'))
+  t.after(async () => {
+    await rm(dirA, { recursive: true, force: true })
+    await rm(dirB, { recursive: true, force: true })
+  })
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirA }))
+  const first = await inbox.saveText({ title: '合集文章一', text: '第一篇文章。' })
+  const second = await inbox.saveText({ title: '合集文章二', text: '第二篇文章。' })
+
+  const collection = await inbox.createCollection('阅读清单', '每周要读的文章')
+  assert.equal(collection.name, '阅读清单')
+  assert.equal(collection.description, '每周要读的文章')
+  assert.equal(collection.count, 0)
+  assert.equal((await inbox.listCollections()).length, 1)
+  await assert.rejects(() => inbox.createCollection('阅读清单'), /合集已存在/)
+
+  await inbox.addItemToCollection(collection.id, first.id)
+  const added = await inbox.addItemToCollection(collection.id, second.id)
+  assert.equal(added.collection.count, 2)
+  assert.deepEqual((await inbox.get(first.id)).collections, [{ id: collection.id, name: '阅读清单' }])
+  assert.deepEqual((await inbox.list({ collection: '阅读清单' })).items.map(item => item.id).sort(), [first.id, second.id].sort())
+  assert.equal((await inbox.list({ collection: collection.id })).total, 2)
+  assert.equal((await inbox.list({ q: 'collection:阅读清单' })).total, 2)
+  assert.equal((await inbox.list({ q: 'collection:不存在' })).total, 0)
+  await assert.rejects(() => inbox.list({ collection: '不存在' }), /找不到合集/)
+
+  const renamed = await inbox.updateCollection(collection.id, { name: '本周必读' })
+  assert.equal(renamed.name, '本周必读')
+  assert.equal((await inbox.list({ collection: '本周必读' })).total, 2)
+
+  await inbox.removeItemFromCollection(collection.id, second.id)
+  assert.equal((await inbox.listCollections())[0].count, 1)
+  assert.equal((await inbox.get(second.id)).collectionIds.length, 0)
+
+  const bundle = await inbox.exportBundle()
+  assert.equal(bundle.collections.length, 1)
+  assert.deepEqual(bundle.clips.find(item => item.meta.id === first.id).meta.collectionIds, [collection.id])
+
+  const target = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
+  const imported = await target.importBundle(bundle)
+  assert.equal(imported.imported, 2)
+  assert.equal(imported.collectionsImported, 1)
+  const importedCollections = await target.listCollections()
+  assert.equal(importedCollections[0].name, '本周必读')
+  assert.equal(importedCollections[0].count, 1)
+  assert.equal((await target.list({ collection: '本周必读' })).total, 1)
+
+  const deleted = await inbox.deleteCollection(collection.id)
+  assert.equal(deleted.affectedClips, 1)
+  assert.equal((await inbox.listCollections()).length, 0)
+  assert.equal((await inbox.get(first.id)).collectionIds.length, 0)
+  const reopened = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirA }))
+  await reopened.ready()
+  assert.equal((await reopened.listCollections()).length, 0)
+  assert.equal((await reopened.get(first.id)).collectionIds.length, 0)
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

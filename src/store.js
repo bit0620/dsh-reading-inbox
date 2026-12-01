@@ -20,6 +20,10 @@ const STATUSES = new Set(['unread', 'reading', 'read', 'archived'])
 const MAX_TAGS = 20
 const MAX_TAG_LENGTH = 40
 const MAX_ANNOTATIONS = 500
+const MAX_COLLECTIONS = 200
+const MAX_COLLECTION_NAME = 60
+const MAX_COLLECTION_DESCRIPTION = 200
+const MAX_COLLECTIONS_PER_CLIP = 50
 const ASSET_EXTENSIONS = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -49,6 +53,27 @@ function safeClipId(value) {
     && !value.includes('..')
     ? value
     : null
+}
+
+function normalizeCollectionName(value) {
+  return String(value ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_COLLECTION_NAME)
+}
+
+function normalizeCollectionIds(value) {
+  const seen = new Set()
+  const result = []
+  for (const raw of Array.isArray(value) ? value : []) {
+    const id = typeof raw === 'string' ? raw.trim() : ''
+    if (id === '' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(id) || id.includes('..')) continue
+    if (seen.has(id)) continue
+    seen.add(id)
+    result.push(id)
+    if (result.length >= MAX_COLLECTIONS_PER_CLIP) break
+  }
+  return result
 }
 
 function slugify(value) {
@@ -207,6 +232,7 @@ function publicMeta(meta) {
     aiTags: Array.isArray(meta.ai?.tags) ? meta.ai.tags : [],
     progress: publicProgress(meta.progress),
     bookmark: meta.bookmark === true,
+    collectionIds: normalizeCollectionIds(meta.collectionIds),
   }
 }
 
@@ -244,11 +270,13 @@ export class ReadingInbox {
     this.clipsDir = join(this.dir, 'clips')
     this.indexPath = join(this.dir, 'index.json')
     this.viewsPath = join(this.dir, 'views.json')
+    this.collectionsPath = join(this.dir, 'collections.json')
     this.warnings = []
     this._ready = null
     this._clips = []
     this._byId = new Map()
     this._byUrl = new Map()
+    this._collections = []
     this._search = null
     this._writeChain = Promise.resolve()
     this._mutationChain = Promise.resolve()
@@ -303,6 +331,7 @@ export class ReadingInbox {
         )
       }
     }
+    this._collections = await this.readCollections()
     return this
   }
 
@@ -578,6 +607,177 @@ export class ReadingInbox {
       if (next.length === views.length) throw new Error(`找不到视图：${id}`)
       await writeJsonAtomic(this.viewsPath, { version: 1, views: next })
       return { count: next.length }
+    })
+  }
+
+  async readCollections() {
+    try {
+      const raw = await readFile(this.collectionsPath, 'utf8')
+      const parsed = JSON.parse(raw)
+      const source = Array.isArray(parsed?.collections) ? parsed.collections : []
+      const seenIds = new Set()
+      const seenNames = new Set()
+      const result = []
+      for (const item of source) {
+        if (item === null || typeof item !== 'object') continue
+        const id = typeof item.id === 'string' ? item.id.trim() : ''
+        const name = normalizeCollectionName(item.name)
+        if (id === '' || name === '' || id.includes('..')) continue
+        if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(id)) continue
+        if (seenIds.has(id) || seenNames.has(name.toLowerCase())) continue
+        seenIds.add(id)
+        seenNames.add(name.toLowerCase())
+        result.push({
+          id,
+          name,
+          description: String(item.description ?? '').trim().slice(0, MAX_COLLECTION_DESCRIPTION),
+          createdAt: typeof item.createdAt === 'string' && !Number.isNaN(Date.parse(item.createdAt))
+            ? item.createdAt
+            : nowIso(),
+          updatedAt: typeof item.updatedAt === 'string' && !Number.isNaN(Date.parse(item.updatedAt))
+            ? item.updatedAt
+            : nowIso(),
+        })
+        if (result.length >= MAX_COLLECTIONS) break
+      }
+      return result
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        this.warnings.push(`合集读取失败：${error instanceof Error ? error.message : String(error)}`)
+      }
+      return []
+    }
+  }
+
+  async writeCollections() {
+    await writeJsonAtomic(this.collectionsPath, { version: 1, collections: this._collections })
+  }
+
+  findCollection(value) {
+    const needle = String(value ?? '').trim().toLowerCase()
+    if (needle === '') return undefined
+    return this._collections.find(collection => collection.id === value)
+      ?? this._collections.find(collection => collection.name.toLowerCase() === needle)
+  }
+
+  collectionCount(collectionId) {
+    return this._clips.filter(item => normalizeCollectionIds(item.collectionIds).includes(collectionId)).length
+  }
+
+  publicCollection(collection) {
+    return { ...collection, count: this.collectionCount(collection.id) }
+  }
+
+  async listCollections() {
+    await this.ready()
+    return this._collections.map(collection => this.publicCollection(collection))
+  }
+
+  async createCollection(name, description = '') {
+    await this.ready()
+    return this._withMutation(async () => {
+      const label = normalizeCollectionName(name)
+      if (label === '') throw new Error('合集名称不能为空')
+      if (this._collections.length >= MAX_COLLECTIONS) throw new Error(`合集数量不能超过 ${MAX_COLLECTIONS}`)
+      if (this._collections.some(collection => collection.name.toLowerCase() === label.toLowerCase())) {
+        throw new Error(`合集已存在：${label}`)
+      }
+      const now = nowIso()
+      let id = `col-${digest(`${label}\n${now}`, 10)}`
+      let counter = 2
+      while (this._collections.some(collection => collection.id === id)) {
+        id = `col-${digest(`${label}\n${now}\n${counter}`, 10)}`
+        counter += 1
+      }
+      const collection = {
+        id,
+        name: label,
+        description: String(description ?? '').trim().slice(0, MAX_COLLECTION_DESCRIPTION),
+        createdAt: now,
+        updatedAt: now,
+      }
+      this._collections.push(collection)
+      await this.writeCollections()
+      return this.publicCollection(collection)
+    })
+  }
+
+  async updateCollection(id, patch = {}) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const collection = this._collections.find(item => item.id === String(id))
+      if (collection === undefined) throw new Error(`找不到合集：${id}`)
+      if (patch.name !== undefined) {
+        const label = normalizeCollectionName(patch.name)
+        if (label === '') throw new Error('合集名称不能为空')
+        if (this._collections.some(item => item !== collection && item.name.toLowerCase() === label.toLowerCase())) {
+          throw new Error(`合集已存在：${label}`)
+        }
+        collection.name = label
+      }
+      if (patch.description !== undefined) {
+        collection.description = String(patch.description ?? '').trim().slice(0, MAX_COLLECTION_DESCRIPTION)
+      }
+      collection.updatedAt = nowIso()
+      await this.writeCollections()
+      return this.publicCollection(collection)
+    })
+  }
+
+  async deleteCollection(id) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const collection = this._collections.find(item => item.id === String(id))
+      if (collection === undefined) throw new Error(`找不到合集：${id}`)
+      this._collections = this._collections.filter(item => item !== collection)
+      let affectedClips = 0
+      for (const meta of this._clips) {
+        const current = normalizeCollectionIds(meta.collectionIds)
+        if (!current.includes(collection.id)) continue
+        meta.collectionIds = current.filter(value => value !== collection.id)
+        await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+        affectedClips += 1
+      }
+      await this.writeCollections()
+      if (affectedClips > 0) await this.persist()
+      return { deleted: true, id: collection.id, name: collection.name, affectedClips }
+    })
+  }
+
+  async addItemToCollection(collectionId, itemId) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const collection = this._collections.find(item => item.id === String(collectionId))
+      if (collection === undefined) throw new Error(`找不到合集：${collectionId}`)
+      const meta = this._byId.get(String(itemId))
+      if (meta === undefined) throw new Error(`找不到文章：${itemId}`)
+      const current = normalizeCollectionIds(meta.collectionIds)
+      if (!current.includes(collection.id)) {
+        if (current.length >= MAX_COLLECTIONS_PER_CLIP) {
+          throw new Error(`一篇文章最多加入 ${MAX_COLLECTIONS_PER_CLIP} 个合集`)
+        }
+        meta.collectionIds = [...current, collection.id]
+        await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+        await this.persist()
+      }
+      return { collection: this.publicCollection(collection), item: publicMeta(meta) }
+    })
+  }
+
+  async removeItemFromCollection(collectionId, itemId) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const collection = this._collections.find(item => item.id === String(collectionId))
+      if (collection === undefined) throw new Error(`找不到合集：${collectionId}`)
+      const meta = this._byId.get(String(itemId))
+      if (meta === undefined) throw new Error(`找不到文章：${itemId}`)
+      const current = normalizeCollectionIds(meta.collectionIds)
+      if (current.includes(collection.id)) {
+        meta.collectionIds = current.filter(value => value !== collection.id)
+        await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+        await this.persist()
+      }
+      return { collection: this.publicCollection(collection), item: publicMeta(meta) }
     })
   }
 
@@ -1053,6 +1253,16 @@ export class ReadingInbox {
     const status = options.status ?? 'all'
     const tag = String(options.tag ?? '').trim().toLowerCase()
     const tags = [tag, ...parsed.tags].filter(value => value !== '')
+    const collectionFilter = String(options.collection ?? '').trim()
+    let selectedCollectionIds = []
+    if (collectionFilter !== '') {
+      const selected = this.findCollection(collectionFilter)
+      if (selected === undefined) {
+        const names = this._collections.map(item => item.name).slice(0, 20).join('、') || '（没有合集）'
+        throw new Error(`找不到合集：${collectionFilter}；可用合集：${names}`)
+      }
+      selectedCollectionIds = [selected.id]
+    }
     const limit = Math.max(1, Math.min(200, Number(options.limit) || 50))
     const offset = Math.max(0, Number(options.offset) || 0)
 
@@ -1077,6 +1287,14 @@ export class ReadingInbox {
       if (parsed.statuses.length > 0 && !parsed.statuses.includes(item.status)) return false
       const itemTags = (item.tags ?? []).map(value => String(value).toLowerCase())
       if (tags.some(value => !itemTags.includes(value))) return false
+      const itemCollections = normalizeCollectionIds(item.collectionIds)
+      if (selectedCollectionIds.some(id => !itemCollections.includes(id))) return false
+      if (parsed.collections.length > 0) {
+        for (const value of parsed.collections) {
+          const selected = this.findCollection(value)
+          if (selected === undefined || !itemCollections.includes(selected.id)) return false
+        }
+      }
       if (parsed.sites.length > 0) {
         const site = String(item.site ?? '').toLowerCase()
         let host = ''
@@ -1117,9 +1335,13 @@ export class ReadingInbox {
     if (meta === undefined) throw new Error(`找不到文章：${id}`)
     const body = await this.readBody(meta.id)
     const annotations = await this.listAnnotations(meta.id, body)
+    const collectionIds = normalizeCollectionIds(meta.collectionIds)
     return {
       ...publicMeta(meta),
       tagSources: publicTagSources(meta),
+      collections: this._collections
+        .filter(collection => collectionIds.includes(collection.id))
+        .map(collection => ({ id: collection.id, name: collection.name })),
       annotationCount: annotations.length,
       content: body,
       html: renderMarkdown(body),
@@ -1212,7 +1434,13 @@ export class ReadingInbox {
       }
       clips.push(item)
     }
-    return { version: 1, exportedAt: nowIso(), clips, views: await this.readViews() }
+    return {
+      version: 1,
+      exportedAt: nowIso(),
+      clips,
+      views: await this.readViews(),
+      collections: this._collections.map(collection => ({ ...collection })),
+    }
   }
 
   async exportAllMarkdown() {
@@ -1235,7 +1463,47 @@ export class ReadingInbox {
     return this._withMutation(async () => {
       let imported = 0
       let skipped = 0
+      let collectionsImported = 0
       const errors = []
+      const collectionIdMap = new Map()
+      if (Array.isArray(bundle.collections) && bundle.collections.length > 0) {
+        for (const raw of bundle.collections) {
+          if (raw === null || typeof raw !== 'object') continue
+          const name = normalizeCollectionName(raw.name)
+          if (name === '') continue
+          const existing = this._collections.find(collection => collection.name.toLowerCase() === name.toLowerCase())
+          if (existing !== undefined) {
+            if (typeof raw.id === 'string' && raw.id !== '') collectionIdMap.set(raw.id, existing.id)
+            continue
+          }
+          const now = nowIso()
+          const safeId = typeof raw.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(raw.id) && !raw.id.includes('..')
+            ? raw.id
+            : ''
+          let id = safeId !== '' && !this._collections.some(collection => collection.id === safeId)
+            ? safeId
+            : `col-${digest(`${name}\n${now}`, 10)}`
+          let counter = 2
+          while (this._collections.some(collection => collection.id === id)) {
+            id = `col-${digest(`${name}\n${now}\n${counter}`, 10)}`
+            counter += 1
+          }
+          const collection = {
+            id,
+            name,
+            description: String(raw.description ?? '').trim().slice(0, MAX_COLLECTION_DESCRIPTION),
+            createdAt: typeof raw.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt))
+              ? raw.createdAt
+              : now,
+            updatedAt: now,
+          }
+          this._collections.push(collection)
+          if (typeof raw.id === 'string' && raw.id !== '') collectionIdMap.set(raw.id, id)
+          collectionsImported += 1
+          if (this._collections.length >= MAX_COLLECTIONS) break
+        }
+        if (collectionsImported > 0) await this.writeCollections()
+      }
       for (let index = 0; index < bundle.clips.length; index += 1) {
         const raw = bundle.clips[index]
         try {
@@ -1316,6 +1584,11 @@ export class ReadingInbox {
             contentHash: digest(article, 16),
             manual: metaIn.manual === true,
             bookmark: metaIn.bookmark === true,
+            collectionIds: normalizeCollectionIds(metaIn.collectionIds)
+              .map(collectionId => collectionIdMap.get(collectionId) ?? (
+                this._collections.some(collection => collection.id === collectionId) ? collectionId : null
+              ))
+              .filter(value => value !== null),
             articlePath: `clips/${id}/article.md`,
             htmlPath: `clips/${id}/original.html`,
             metaPath: `clips/${id}/meta.json`,
@@ -1384,7 +1657,7 @@ export class ReadingInbox {
       }
 
       if (imported > 0) await this.persist()
-      return { imported, skipped, viewsImported, errors }
+      return { imported, skipped, viewsImported, collectionsImported, errors }
     })
   }
 

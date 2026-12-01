@@ -201,6 +201,55 @@ async function handleApi(req, res, url, inbox) {
     return writeError(res, 405, 'method not allowed')
   }
 
+  if (segments[0] === 'collections') {
+    if (segments.length === 1) {
+      if (method === 'GET') {
+        return writeJson(res, 200, { ok: true, collections: await inbox.listCollections() })
+      }
+      if (method === 'POST') {
+        const body = await readJsonBody(req)
+        if (typeof body.name !== 'string' || body.name.trim() === '') {
+          return writeError(res, 400, '缺少 name')
+        }
+        const collection = await inbox.createCollection(body.name, body.description)
+        return writeJson(res, 200, { ok: true, collection })
+      }
+      return writeError(res, 405, 'method not allowed')
+    }
+    if (segments.length === 2) {
+      const collectionId = decodeSegment(segments[1])
+      if (method === 'PATCH') {
+        const body = await readJsonBody(req)
+        const patch = {}
+        if (body.name !== undefined) patch.name = body.name
+        if (body.description !== undefined) patch.description = body.description
+        const collection = await inbox.updateCollection(collectionId, patch)
+        return writeJson(res, 200, { ok: true, collection })
+      }
+      if (method === 'DELETE') {
+        const result = await inbox.deleteCollection(collectionId)
+        return writeJson(res, 200, { ok: true, ...result })
+      }
+      return writeError(res, 405, 'method not allowed')
+    }
+    if (segments.length === 3 && segments[2] === 'items' && method === 'POST') {
+      const body = await readJsonBody(req)
+      if (typeof body.itemId !== 'string' || body.itemId.trim() === '') {
+        return writeError(res, 400, '缺少 itemId')
+      }
+      const result = await inbox.addItemToCollection(decodeSegment(segments[1]), body.itemId)
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+    if (segments.length === 4 && segments[2] === 'items' && method === 'DELETE') {
+      const result = await inbox.removeItemFromCollection(
+        decodeSegment(segments[1]),
+        decodeSegment(segments[3]),
+      )
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+    return writeError(res, 405, 'method not allowed')
+  }
+
   if (segments[0] === 'clip' && segments.length === 1) {
     if (method !== 'POST') return writeError(res, 405, 'method not allowed')
     const body = await readJsonBody(req)
@@ -223,6 +272,7 @@ async function handleApi(req, res, url, inbox) {
           q: url.searchParams.get('q') ?? '',
           status: url.searchParams.get('status') ?? 'all',
           tag: url.searchParams.get('tag') ?? '',
+          collection: url.searchParams.get('collection') ?? '',
           limit: url.searchParams.get('limit') ?? undefined,
           offset: url.searchParams.get('offset') ?? undefined,
           includeTagSources: true,

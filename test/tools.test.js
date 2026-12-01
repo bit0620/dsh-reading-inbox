@@ -95,6 +95,86 @@ test('reading_views lists views and search/list forward view filters', async () 
   assert.deepEqual(result.views, views)
 })
 
+test('reading_collections covers CRUD and membership actions', async () => {
+  const collections = [{
+    id: 'col-1',
+    name: '阅读清单',
+    description: '',
+    count: 1,
+    createdAt: '2026-11-29T00:00:00.000Z',
+    updatedAt: '2026-11-29T00:00:00.000Z',
+  }]
+  const calls = []
+  const tools = new Map()
+  registerTools({
+    tools: {
+      register(definition) {
+        tools.set(definition.name, definition)
+      },
+    },
+  }, {
+    inbox: {
+      async listCollections() { return collections },
+      async createCollection(name, description) {
+        calls.push(['create', name, description])
+        return collections[0]
+      },
+      async updateCollection(id, patch) {
+        calls.push(['update', id, patch])
+        return { ...collections[0], ...patch }
+      },
+      async deleteCollection(id) {
+        calls.push(['delete', id])
+        return { affectedClips: 1 }
+      },
+      async addItemToCollection(id, itemId) {
+        calls.push(['add', id, itemId])
+        return { collection: collections[0], item: { id: itemId } }
+      },
+      async removeItemFromCollection(id, itemId) {
+        calls.push(['remove', id, itemId])
+        return { collection: collections[0], item: { id: itemId } }
+      },
+      async list(options) {
+        calls.push(['list', options])
+        return { total: 0, offset: 0, limit: 20, items: [] }
+      },
+    },
+  })
+
+  const tool = tools.get('reading_collections')
+  assert.ok(tool)
+  assert.deepEqual(tool.parameters.required, ['action'])
+  assert.deepEqual(tool.parameters.properties.action.enum, ['list', 'create', 'update', 'delete', 'add', 'remove'])
+
+  const listed = await tool.execute({ action: 'list' }, {})
+  assert.equal(listed.count, 1)
+  assert.equal(listed.collections[0].name, '阅读清单')
+
+  await tool.execute({ action: 'create', name: '新合集', description: '说明' }, {})
+  assert.deepEqual(calls.at(-1), ['create', '新合集', '说明'])
+
+  const added = await tool.execute({ action: 'add', id: 'col-1', itemId: 'clip-1' }, {})
+  assert.equal(added.ok, true)
+  assert.equal(added.collection.id, 'col-1')
+  assert.deepEqual(calls.at(-1), ['add', 'col-1', 'clip-1'])
+
+  await tool.execute({ action: 'remove', id: 'col-1', itemId: 'clip-1' }, {})
+  assert.deepEqual(calls.at(-1), ['remove', 'col-1', 'clip-1'])
+
+  const deleted = await tool.execute({ action: 'delete', id: 'col-1' }, {})
+  assert.equal(deleted.affectedClips, 1)
+
+  const search = tools.get('reading_search')
+  await search.execute({ query: '', collection: '阅读清单' }, {})
+  assert.equal(calls.at(-1)[1].collection, '阅读清单')
+  const list = tools.get('reading_list')
+  await list.execute({ collection: 'col-1' }, {})
+  assert.equal(calls.at(-1)[1].collection, 'col-1')
+
+  await assert.rejects(() => tool.execute({ action: 'create' }, {}), /requires `name`/)
+})
+
 test('reading_highlight exposes a single action-based tool with a stable output shape', async () => {
   const tools = collectTools()
   const tool = tools.get('reading_highlight')

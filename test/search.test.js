@@ -13,6 +13,12 @@ test('parseQuery separates field filters from free text', () => {
   assert.equal(parsed.hasHighlight, true)
 })
 
+test('parseQuery recognizes collection filters', () => {
+  const parsed = parseQuery('collection:"AI 论文" col:阅读清单 主体正文')
+  assert.deepEqual(parsed.collections, ['AI 论文', '阅读清单'])
+  assert.equal(parsed.text, '主体正文')
+})
+
 test('parseQuery keeps unknown colon tokens as free text', () => {
   const parsed = parseQuery('https://example.com/a?x=1 tag:阅读')
   assert.equal(parsed.text, 'https://example.com/a?x=1')

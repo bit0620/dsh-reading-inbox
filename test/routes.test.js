@@ -231,6 +231,82 @@ test('health reports AI availability and enrich API forwards the clip id', async
   assert.equal(rejected.status, 405)
 })
 
+test('collections API covers CRUD and membership', async () => {
+  const calls = []
+  const collection = {
+    id: 'col-1',
+    name: '阅读清单',
+    description: '',
+    count: 0,
+    createdAt: '2026-11-29T00:00:00.000Z',
+    updatedAt: '2026-11-29T00:00:00.000Z',
+  }
+  const inbox = {
+    async listCollections() { return [collection] },
+    async createCollection(name, description) {
+      calls.push(['create', name, description])
+      return collection
+    },
+    async updateCollection(id, patch) {
+      calls.push(['update', id, patch])
+      return { ...collection, ...patch }
+    },
+    async deleteCollection(id) {
+      calls.push(['delete', id])
+      return { deleted: true, id, affectedClips: 2 }
+    },
+    async addItemToCollection(id, itemId) {
+      calls.push(['add', id, itemId])
+      return { collection, item: { id: itemId } }
+    },
+    async removeItemFromCollection(id, itemId) {
+      calls.push(['remove', id, itemId])
+      return { collection, item: { id: itemId } }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+
+  const listed = await call(route.handler, request('/dsh-reading-inbox/api/collections'))
+  assert.equal(listed.status, 200)
+  assert.equal(JSON.parse(listed.body).collections[0].id, 'col-1')
+
+  const created = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/collections',
+    'POST',
+    { name: '阅读清单', description: '说明' },
+  ))
+  assert.equal(created.status, 200)
+  assert.deepEqual(calls.at(-1), ['create', '阅读清单', '说明'])
+
+  const updated = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/collections/col-1',
+    'PATCH',
+    { name: '新名字' },
+  ))
+  assert.equal(updated.status, 200)
+  assert.equal(JSON.parse(updated.body).collection.name, '新名字')
+
+  const added = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/collections/col-1/items',
+    'POST',
+    { itemId: 'clip-1' },
+  ))
+  assert.equal(added.status, 200)
+  assert.deepEqual(calls.at(-1), ['add', 'col-1', 'clip-1'])
+
+  const removed = await call(route.handler, request('/dsh-reading-inbox/api/collections/col-1/items/clip-1', {
+    method: 'DELETE',
+  }))
+  assert.equal(removed.status, 200)
+  assert.deepEqual(calls.at(-1), ['remove', 'col-1', 'clip-1'])
+
+  const deleted = await call(route.handler, request('/dsh-reading-inbox/api/collections/col-1', {
+    method: 'DELETE',
+  }))
+  assert.equal(deleted.status, 200)
+  assert.equal(JSON.parse(deleted.body).affectedClips, 2)
+})
+
 test('views API lists and saves views', async () => {
   let received
   const inbox = {

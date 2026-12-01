@@ -31,13 +31,28 @@ const metaProperties = {
   aiTags: { type: 'array', items: { type: 'string' } },
   progress: progressSchema,
   bookmark: { type: 'boolean' },
+  collectionIds: { type: 'array', items: { type: 'string' } },
 }
 
 const metaRequired = [
   'id', 'title', 'url', 'site', 'author', 'published', 'clippedAt',
   'tags', 'status', 'excerpt', 'wordCount', 'charCount', 'lang', 'images', 'truncated',
-  'annotationCount', 'summary', 'aiTags', 'progress', 'bookmark',
+  'annotationCount', 'summary', 'aiTags', 'progress', 'bookmark', 'collectionIds',
 ]
+
+const collectionSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    id: { type: 'string' },
+    name: { type: 'string' },
+    description: { type: 'string' },
+    count: { type: 'integer' },
+    createdAt: { type: 'string' },
+    updatedAt: { type: 'string' },
+  },
+  required: ['id', 'name', 'description', 'count', 'createdAt', 'updatedAt'],
+}
 
 const annotationProperties = {
   annotationId: { type: 'string' },
@@ -236,8 +251,8 @@ export function registerTools(ctx, { inbox }) {
   ctx.tools.register({
     name: 'reading_search',
     description:
-      'Search the local reading inbox by full-text query, status, and/or tag. ' +
-      'Query filters: tag:security, is:unread, site:example.com, after:2026-01-01, ' +
+      'Search the local reading inbox by full-text query, status, tag, and/or collection. ' +
+      'Query filters: tag:security, is:unread, collection:AI-论文, site:example.com, after:2026-01-01, ' +
       'before:2026-12-31, has:highlight. Returns clip metadata plus a short snippet, not full bodies. ' +
       'Use reading_read to load an article.',
     parameters: {
@@ -252,6 +267,7 @@ export function registerTools(ctx, { inbox }) {
           description: 'Filter by reading status.',
         },
         tag: { type: 'string', description: 'Filter by one tag (case-insensitive).' },
+        collection: { type: 'string', description: 'Filter by one collection name or id.' },
         limit: { type: 'integer', description: '1-200, default 20.' },
         offset: { type: 'integer', description: 'Pagination offset, default 0.' },
       },
@@ -278,6 +294,7 @@ export function registerTools(ctx, { inbox }) {
         view: args?.view,
         status: args?.status ?? 'all',
         tag: args?.tag ?? '',
+        collection: args?.collection ?? '',
         limit: args?.limit ?? 20,
         offset: args?.offset ?? 0,
       })
@@ -287,7 +304,7 @@ export function registerTools(ctx, { inbox }) {
   ctx.tools.register({
     name: 'reading_list',
     description:
-      'List clips in the local reading inbox by status/tag, newest first. ' +
+      'List clips in the local reading inbox by status/tag/collection, newest first. ' +
       'Use reading_search when you need full-text relevance.',
     parameters: {
       type: 'object',
@@ -299,6 +316,7 @@ export function registerTools(ctx, { inbox }) {
           enum: ['all', 'unread', 'reading', 'read', 'archived'],
         },
         tag: { type: 'string' },
+        collection: { type: 'string', description: 'Filter by one collection name or id.' },
         limit: { type: 'integer', description: '1-200, default 50.' },
         offset: { type: 'integer', description: 'Pagination offset, default 0.' },
       },
@@ -321,6 +339,7 @@ export function registerTools(ctx, { inbox }) {
         view: args?.view,
         status: args?.status ?? 'all',
         tag: args?.tag ?? '',
+        collection: args?.collection ?? '',
         limit: args?.limit ?? 50,
         offset: args?.offset ?? 0,
       })
@@ -374,6 +393,105 @@ export function registerTools(ctx, { inbox }) {
     isConcurrencySafe: () => true,
     async execute() {
       return { views: await inbox.listViews() }
+    },
+  })
+
+  ctx.tools.register({
+    name: 'reading_collections',
+    description:
+      'Manage collections (user-defined lists of clips) in the reading inbox. ' +
+      'Actions: list all collections, create a collection, update its name/description, delete it, ' +
+      'or add/remove a clip by itemId. Use this when the user asks to group articles into lists, ' +
+      'reading queues, projects, or folders.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['list', 'create', 'update', 'delete', 'add', 'remove'] },
+        id: { type: 'string', description: 'Collection id (update/delete/add/remove).' },
+        name: { type: 'string', description: 'Collection name (create/update), max 60 characters.' },
+        description: { type: 'string', description: 'Optional description, max 200 characters.' },
+        itemId: { type: 'string', description: 'Clip id (add/remove).' },
+      },
+      required: ['action'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          collections: { type: 'array', items: collectionSchema },
+          collection: collectionSchema,
+          count: { type: 'integer' },
+          affectedClips: { type: 'integer' },
+        },
+        required: ['ok', 'count'],
+      },
+      render: (_args, value) => {
+        if (Array.isArray(value.collections)) {
+          if (value.collections.length === 0) return text('还没有合集。')
+          const lines = [`合集：${value.collections.length} 个`, '']
+          for (const collection of value.collections) {
+            lines.push(`- [${collection.id}] ${collection.name}（${collection.count} 篇）`)
+            if (collection.description) lines.push(`  ${collection.description}`)
+          }
+          return text(lines.join('\n'))
+        }
+        if (value.collection) {
+          return text(`合集已更新：${value.collection.name}（${value.collection.count} 篇，${value.collection.id}）`)
+        }
+        if (value.affectedClips !== undefined) {
+          return text(`合集已删除；${value.affectedClips} 篇文章已移出。剩余合集：${value.count} 个`)
+        }
+        return text(`操作完成；剩余合集：${value.count} 个`)
+      },
+    },
+    timeoutMs: 15_000,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      const action = args?.action
+      if (action === 'list') {
+        const collections = await inbox.listCollections()
+        return { ok: true, collections, count: collections.length }
+      }
+      if (action === 'create') {
+        if (typeof args?.name !== 'string' || args.name.trim() === '') {
+          throw new Error('reading_collections create requires `name`')
+        }
+        const collection = await inbox.createCollection(args.name, args.description)
+        return { ok: true, collection, count: (await inbox.listCollections()).length }
+      }
+      if (action === 'update') {
+        if (typeof args?.id !== 'string' || args.id.trim() === '') {
+          throw new Error('reading_collections update requires `id`')
+        }
+        const collection = await inbox.updateCollection(args.id, {
+          name: args.name,
+          description: args.description,
+        })
+        return { ok: true, collection, count: (await inbox.listCollections()).length }
+      }
+      if (action === 'delete') {
+        if (typeof args?.id !== 'string' || args.id.trim() === '') {
+          throw new Error('reading_collections delete requires `id`')
+        }
+        const result = await inbox.deleteCollection(args.id)
+        return { ok: true, count: (await inbox.listCollections()).length, affectedClips: result.affectedClips }
+      }
+      if (action === 'add' || action === 'remove') {
+        if (typeof args?.id !== 'string' || args.id.trim() === '') {
+          throw new Error(`reading_collections ${action} requires \`id\``)
+        }
+        if (typeof args?.itemId !== 'string' || args.itemId.trim() === '') {
+          throw new Error(`reading_collections ${action} requires \`itemId\``)
+        }
+        const result = action === 'add'
+          ? await inbox.addItemToCollection(args.id, args.itemId)
+          : await inbox.removeItemFromCollection(args.id, args.itemId)
+        return { ok: true, collection: result.collection, count: (await inbox.listCollections()).length }
+      }
+      throw new Error(`未知 action：${action}`)
     },
   })
 

@@ -112,6 +112,16 @@ dsh --profile inbox-web --no-open --port 4191
 6. 再次导入同一个文件，应全部跳过（重复 URL）。
 7. 导入一个普通 HTML（不是书签文件），应报“没有找到可导入的书签链接”。
 
+### 3.9 合集
+
+1. 点左侧“＋ 合集”，输入“本周必读”并新建；应出现带文章数的合集 chip。
+2. 打开一篇文章，在详情页底部的合集下拉里选择“本周必读”，点“加入”；chip 计数加 1，详情出现合集标签。
+3. 点左侧“本周必读”chip，列表应只显示该合集文章，并出现“合集：本周必读 清除”提示；点“清除”恢复全部。
+4. 在详情里点合集标签上的 ×，应移出合集，计数减 1。
+5. 搜索 `collection:本周必读`，应只返回该合集文章；`/api/items?collection=<id>` 同样只返回该合集。
+6. 删除合集（chip 上的 ×）应提示确认；确认后合集消失，但文章仍在收件箱里。
+7. 打开 `collections.json`，应能看到合集定义；`meta.json` 的 `collectionIds` 应记录文章归属。
+
 ## 4. Agent 工具
 
 在对话里说：
@@ -137,6 +147,14 @@ dsh --profile inbox-web --no-open --port 4191
 ```
 
 期望：模型先调用 `reading_views` 找到视图，再调用 `reading_list` / `reading_search` 并传 `view`，返回该视图的查询结果。
+
+再问：
+
+```text
+把刚才那篇加入合集“测试清单”，然后再列出这个合集里的文章
+```
+
+期望：模型调用 `reading_collections`（`create` 或 `add`），再调用 `reading_list` / `reading_search` 并传 `collection`，返回该合集内的文章。
 
 再问：
 

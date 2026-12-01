@@ -345,6 +345,31 @@ button.primary:disabled { opacity: .55; cursor: default; }
 
 .tag:hover { color: var(--text); background: var(--panel-3); }
 
+.collection-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent-text);
+  font-size: 11px;
+  line-height: 1.8;
+  white-space: nowrap;
+}
+
+.collection-chip .collection-remove {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
+}
+
+.collection-chip .collection-remove:hover { color: var(--text); }
+
 .bookmark-chip {
   padding: 1px 6px;
   border: 1px solid var(--border);
@@ -472,6 +497,35 @@ button.primary:disabled { opacity: .55; cursor: default; }
 }
 
 .detail-tags .button { flex: none; }
+
+.detail-collections {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.detail-collections-label { color: var(--muted); }
+
+.detail-collections-empty { color: var(--muted); }
+
+.detail-collections select {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+  max-width: 180px;
+}
+
+.collection-chip.active {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  color: var(--text);
+}
 
 .detail-head h2 { overflow-wrap: anywhere; }
 

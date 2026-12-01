@@ -60,6 +60,19 @@
             <button type="submit" class="button small primary">保存</button>
             <button type="button" id="view-cancel" class="button small">取消</button>
           </form>
+          <div class="views-bar collections-bar">
+            <div id="collections" class="views" aria-label="合集"></div>
+            <button type="button" id="create-collection" class="view-save" title="新建合集">＋ 合集</button>
+          </div>
+          <form id="collection-form" class="view-form" hidden>
+            <input id="collection-name" type="text" maxlength="60" placeholder="合集名称">
+            <button type="submit" class="button small primary">新建</button>
+            <button type="button" id="collection-cancel" class="button small">取消</button>
+          </form>
+          <div id="collection-filter" class="tag-filter" hidden>
+            合集：<span id="collection-filter-name"></span>
+            <button type="button" id="collection-clear">清除</button>
+          </div>
           <div class="tabs" id="tabs" role="tablist">
             <button type="button" class="tab active" data-status="all" role="tab">全部 <span id="count-all">0</span></button>
             <button type="button" class="tab" data-status="unread" role="tab">未读 <span id="count-unread">0</span></button>

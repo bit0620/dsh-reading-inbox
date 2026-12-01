@@ -4,6 +4,7 @@ const state = {
   q: '',
   status: 'all',
   tag: '',
+  collection: '',
   items: [],
   total: 0,
   selected: null,
@@ -12,6 +13,7 @@ const state = {
   selection: null,
   selectionColor: 'yellow',
   views: [],
+  collections: [],
   aiEnabled: false,
 }
 
@@ -51,6 +53,14 @@ const els = {
   viewForm: $('#view-form'),
   viewName: $('#view-name'),
   viewCancel: $('#view-cancel'),
+  collections: $('#collections'),
+  createCollection: $('#create-collection'),
+  collectionForm: $('#collection-form'),
+  collectionName: $('#collection-name'),
+  collectionCancel: $('#collection-cancel'),
+  collectionFilter: $('#collection-filter'),
+  collectionFilterName: $('#collection-filter-name'),
+  collectionClear: $('#collection-clear'),
   toast: $('#toast'),
 }
 
@@ -146,6 +156,11 @@ function tagButton(tag, source = '') {
   return `<button type="button" class="tag" data-tag="${escapeAttr(tag)}"${title}>${escapeHtml(tag)}${badge}</button>`
 }
 
+function itemCollectionNames(item) {
+  const ids = Array.isArray(item.collectionIds) ? item.collectionIds : []
+  return state.collections.filter(collection => ids.includes(collection.id)).map(collection => collection.name)
+}
+
 function updateTabs() {
   for (const tab of els.tabs.querySelectorAll('[data-status]')) {
     tab.classList.toggle('active', tab.dataset.status === state.status)
@@ -186,6 +201,10 @@ function currentViewQuery() {
   if (state.q.trim() !== '') parts.push(state.q.trim())
   if (state.status !== 'all') parts.push(`is:${state.status}`)
   if (state.tag !== '') parts.push(`tag:${state.tag}`)
+  if (state.collection !== '') {
+    const collection = state.collections.find(item => item.id === state.collection)
+    if (collection !== undefined) parts.push(`collection:${collection.name}`)
+  }
   return parts.join(' ')
 }
 
@@ -263,8 +282,11 @@ async function applyView(query) {
   state.q = query.trim()
   state.status = 'all'
   state.tag = ''
+  state.collection = ''
   els.tagFilter.hidden = true
+  els.collectionFilter.hidden = true
   updateTabs()
+  renderCollections()
   hideViewForm()
   await loadList()
 }
@@ -279,6 +301,112 @@ async function removeView(id) {
   }
 }
 
+function hideCollectionForm() {
+  if (!els.collectionForm) return
+  els.collectionForm.hidden = true
+  els.collectionName.value = ''
+}
+
+function showCollectionForm() {
+  if (!els.collectionForm) return
+  els.collectionForm.hidden = false
+  els.collectionName.value = ''
+  els.collectionName.focus()
+}
+
+function renderCollections() {
+  if (!els.collections) return
+  const fragment = document.createDocumentFragment()
+  for (const collection of state.collections) {
+    const chip = document.createElement('span')
+    chip.className = 'view-chip collection-chip'
+    if (state.collection === collection.id) chip.classList.add('active')
+    const apply = document.createElement('button')
+    apply.type = 'button'
+    apply.className = 'view-name'
+    apply.textContent = `${collection.name} ${collection.count}`
+    apply.title = collection.description || `合集：${collection.name}`
+    apply.dataset.collectionId = collection.id
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.className = 'view-remove'
+    remove.textContent = '×'
+    remove.title = '删除合集（不会删除文章）'
+    remove.dataset.removeCollection = collection.id
+    chip.append(apply, remove)
+    fragment.append(chip)
+  }
+  els.collections.replaceChildren(fragment)
+}
+
+async function loadCollections() {
+  if (!els.collections) return
+  try {
+    const data = await api('/collections')
+    state.collections = Array.isArray(data.collections) ? data.collections : []
+    if (state.collection !== '' && !state.collections.some(item => item.id === state.collection)) {
+      state.collection = ''
+      els.collectionFilter.hidden = true
+    }
+    renderCollections()
+    if (state.items.length > 0) renderList()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function createCollection() {
+  const name = els.collectionName.value.trim()
+  if (name === '') {
+    els.collectionName.focus()
+    return
+  }
+  try {
+    await api('/collections', { method: 'POST', body: JSON.stringify({ name }) })
+    hideCollectionForm()
+    await loadCollections()
+    toast('合集已创建')
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function deleteCollection(id) {
+  const collection = state.collections.find(item => item.id === id)
+  if (collection === undefined) return
+  if (!window.confirm(`删除合集“${collection.name}”？文章不会被删除，只会移出这个合集。`)) return
+  try {
+    await api(`/collections/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    if (state.collection === id) clearCollection()
+    await loadCollections()
+    await loadStats()
+    await loadList()
+    toast('合集已删除')
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+function setCollection(id) {
+  state.collection = id
+  const collection = state.collections.find(item => item.id === id)
+  els.collectionFilterName.textContent = collection?.name ?? ''
+  els.collectionFilter.hidden = false
+  if (state.status !== 'all') {
+    state.status = 'all'
+    updateTabs()
+  }
+  renderCollections()
+  loadList()
+}
+
+function clearCollection() {
+  state.collection = ''
+  els.collectionFilter.hidden = true
+  renderCollections()
+  loadList()
+}
+
 function renderListLoading() {
   els.list.replaceChildren(...Array.from({ length: 4 }, () => {
     const skeleton = document.createElement('div')
@@ -290,6 +418,10 @@ function renderListLoading() {
 function emptyListMessage() {
   if (state.q !== '') return `没有找到包含“${state.q}”的文章。`
   if (state.tag !== '') return `没有标签为“${state.tag}”的文章。`
+  if (state.collection !== '') {
+    const collection = state.collections.find(item => item.id === state.collection)
+    return `合集“${collection?.name ?? ''}”里还没有文章。打开一篇文章，在详情里加入合集。`
+  }
   if (state.status === 'unread') return '收件箱是空的。把网页链接粘贴到上方开始收藏。'
   if (state.status === 'reading') return '没有正在读的文章。'
   if (state.status === 'archived') return '还没有归档的文章。'
@@ -314,6 +446,7 @@ function renderList() {
     article.tabIndex = 0
     article.setAttribute('role', 'button')
     const percent = Math.max(0, Math.min(100, Math.round(Number(item.progress?.percent) || 0)))
+    const collectionNames = itemCollectionNames(item)
     article.innerHTML = `
       <div class="item-top">
         <span class="site">${escapeHtml(item.site || item.url)}</span>
@@ -329,6 +462,7 @@ function renderList() {
         ${item.annotationCount > 0 ? `<span>·</span><span>${item.annotationCount} 批注</span>` : ''}
         ${percent > 0 ? `<span>·</span><span class="item-progress-label">${percent}%</span>` : ''}
         ${item.bookmark ? '<span class="bookmark-chip">书签</span>' : ''}
+        ${collectionNames.length > 0 ? `<span class="collection-chip">📁 ${escapeHtml(collectionNames[0])}${collectionNames.length > 1 ? ` +${collectionNames.length - 1}` : ''}</span>` : ''}
         ${item.tags.slice(0, 3).map(tag => tagButton(
           tag,
           item.tagSources?.[tag] ?? (item.aiTags?.includes(tag) ? 'ai' : ''),
@@ -347,6 +481,7 @@ async function loadList() {
   const params = new URLSearchParams({ status: state.status, limit: '100' })
   if (state.q !== '') params.set('q', state.q)
   if (state.tag !== '') params.set('tag', state.tag)
+  if (state.collection !== '') params.set('collection', state.collection)
 
   try {
     const data = await api(`/items?${params.toString()}`)
@@ -617,6 +752,16 @@ function renderDetail() {
   const fetchButton = item.bookmark && item.url
     ? '<button type="button" class="button primary" data-action="fetch">抓取正文</button>'
     : ''
+  const itemCollectionIds = Array.isArray(item.collectionIds) ? item.collectionIds : []
+  const itemCollections = state.collections.filter(collection => itemCollectionIds.includes(collection.id))
+  const availableCollections = state.collections.filter(collection => !itemCollectionIds.includes(collection.id))
+  const collectionChips = itemCollections.map(collection => `
+    <span class="collection-chip">${escapeHtml(collection.name)}<button type="button" class="collection-remove" data-remove-from-collection="${escapeAttr(collection.id)}" title="移出合集">×</button></span>
+  `).join('')
+  const collectionPicker = availableCollections.length > 0
+    ? `<select id="collection-select" aria-label="选择要加入的合集">${availableCollections.map(collection => `<option value="${escapeAttr(collection.id)}">${escapeHtml(collection.name)}</option>`).join('')}</select>
+       <button type="button" class="button small" data-action="add-to-collection">加入</button>`
+    : ''
 
   els.detail.innerHTML = `
     <div class="detail-head">
@@ -643,6 +788,11 @@ function renderDetail() {
         ${tags}
         <input id="tag-edit" type="text" placeholder="编辑标签…" value="${escapeAttr(item.tags.join(', '))}" aria-label="编辑标签">
         <button type="button" class="button" data-action="save-tags">保存标签</button>
+      </div>
+      <div class="detail-collections">
+        <span class="detail-collections-label">合集：</span>
+        ${collectionChips || '<span class="detail-collections-empty">尚未加入</span>'}
+        ${collectionPicker}
       </div>
     </div>
     ${bookmarkNote}
@@ -1060,6 +1210,7 @@ if (els.importToggle && els.importFile) {
       await loadStats()
       await loadList()
       await loadViews()
+      await loadCollections()
     } catch (error) {
       toast(error.message, true)
     } finally {
@@ -1097,6 +1248,28 @@ if (els.views) {
   })
 }
 
+if (els.createCollection) els.createCollection.addEventListener('click', showCollectionForm)
+if (els.collectionCancel) els.collectionCancel.addEventListener('click', hideCollectionForm)
+if (els.collectionForm) {
+  els.collectionForm.addEventListener('submit', event => {
+    event.preventDefault()
+    createCollection()
+  })
+}
+if (els.collections) {
+  els.collections.addEventListener('click', event => {
+    const remove = event.target.closest('[data-remove-collection]')
+    if (remove !== null) {
+      event.stopPropagation()
+      deleteCollection(remove.dataset.removeCollection)
+      return
+    }
+    const apply = event.target.closest('[data-collection-id]')
+    if (apply !== null) setCollection(apply.dataset.collectionId)
+  })
+}
+if (els.collectionClear) els.collectionClear.addEventListener('click', clearCollection)
+
 els.tabs.addEventListener('click', event => {
   const tab = event.target.closest('[data-status]')
   if (tab === null) return
@@ -1127,6 +1300,23 @@ els.list.addEventListener('keydown', event => {
 })
 
 els.detail.addEventListener('click', async event => {
+  const removeFromCollection = event.target.closest('[data-remove-from-collection]')
+  if (removeFromCollection !== null) {
+    const item = state.selected
+    if (item === null) return
+    try {
+      await api(`/collections/${encodeURIComponent(removeFromCollection.dataset.removeFromCollection)}/items/${encodeURIComponent(item.id)}`, {
+        method: 'DELETE',
+      })
+      toast('已移出合集')
+      await loadCollections()
+      await select(item.id)
+      await loadList()
+    } catch (error) {
+      toast(error.message, true)
+    }
+    return
+  }
   const tag = event.target.closest('[data-tag]')
   if (tag !== null) {
     setTag(tag.dataset.tag)
@@ -1215,6 +1405,24 @@ els.detail.addEventListener('click', async event => {
     const input = $('#tag-edit')
     const tags = (input?.value ?? '').split(/[,，]/).map(value => value.trim()).filter(Boolean)
     await updateItem(item.id, { tags })
+    return
+  }
+  if (action === 'add-to-collection') {
+    const picker = $('#collection-select')
+    const collectionId = picker?.value ?? ''
+    if (collectionId === '') return
+    try {
+      await api(`/collections/${encodeURIComponent(collectionId)}/items`, {
+        method: 'POST',
+        body: JSON.stringify({ itemId: item.id }),
+      })
+      toast('已加入合集')
+      await loadCollections()
+      await select(item.id)
+      await loadList()
+    } catch (error) {
+      toast(error.message, true)
+    }
     return
   }
   if (action === 'jump-annotation') {
@@ -1344,4 +1552,5 @@ updateTabs()
 loadHealth()
 loadStats()
 loadViews()
+loadCollections()
 loadList()

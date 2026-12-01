@@ -33,11 +33,12 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；摘要与标签都会进入检索，Agent 可调用 `reading_enrich`。没有配置默认模型时按钮隐藏，其余功能不受影响。
 - **阅读进度与续读**：滚动时自动记录百分比、字符偏移和最多 80 字的引文锚点；重新打开文章会回到上次位置，列表显示进度条和百分比。
 - **标签来源**：标签会记录是手动添加、默认标签、网页自动提取还是 AI 生成；详情和列表里 AI 标签带 AI 徽标，鼠标悬停可看来源。重新生成摘要时只替换 AI 来源的标签，手动标签不会被覆盖。
-- **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、详情阅读、复制链接、导出 Markdown。
+- **合集**：把文章加入自定义合集/清单/阅读队列；左侧合集栏一键筛选，详情页可加入或移出，删除合集不会删除文章。Agent 可用 `reading_collections` 管理合集，检索支持 `collection:合集名`。
+- **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、详情阅读、复制链接、导出 Markdown。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题和标签权重更高。纯本地，不调用模型。
-- **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`site:example.com`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`；结果带命中 snippet；常用查询可存成视图，Agent 可先调用 `reading_views` 查看名称，再把 `view` 传给 `reading_search` / `reading_list` 复用。
-- **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_read`、`reading_update`、`reading_highlight`、`reading_enrich`。
+- **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`collection:阅读清单`、`site:example.com`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`；结果带命中 snippet；常用查询可存成视图，Agent 可先调用 `reading_views` 查看名称，再把 `view` 传给 `reading_search` / `reading_list` 复用。
+- **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_collections`、`reading_read`、`reading_update`、`reading_highlight`、`reading_enrich`。
 - **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
 - **中文网页友好**：自动识别 GBK / GB2312 / UTF-8 / Big5 编码，避免乱码。
 - **安全默认**：只允许 http/https；逐跳校验重定向；DNS 解析结果在连接时再校验一次（防 DNS rebinding）；拒绝本机/内网/云元数据地址；5 MB、20 秒、5 次重定向的硬上限。
@@ -54,7 +55,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.10.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.11.0`。
 
 直接从 GitHub 安装：
 
@@ -79,12 +80,13 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 1. 把网页链接粘贴到顶部的输入框，回车；没有链接的内容用“粘贴文本”保存。
 2. 顶部“导出”下载全部 JSON；“导入”可以恢复之前导出的 JSON，也可以直接选择浏览器导出的 HTML 书签文件。左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、编辑标签。
 3. 选中正文文字，会浮出高亮工具栏：选颜色、写批注（可选），点“保存高亮”。
-4. 搜索框支持标题、正文、标签、来源；输入即搜。也可以用 `tag:`、`is:`、`site:`、`after:`、`has:highlight` 组合查询。
+4. 搜索框支持标题、正文、标签、来源、合集；输入即搜。也可以用 `tag:`、`is:`、`collection:`、`site:`、`after:`、`has:highlight` 组合查询。
 5. 搜索框下方可以把当前查询存成“视图”，下次点一下就能回到同一组筛选。
-6. 点标签可以按标签筛选；点正文里的高亮或批注列表里的“定位”可以回到原文。
-7. 详情页点“AI 摘要”生成摘要和自动标签；再次点击可重新生成并替换上一轮的自动标签，手动标签会保留。
-8. 阅读时不用手动保存进度：滚动停止约 1 秒后会记录位置，下次打开自动回到上次阅读处；列表里的百分比和进度条可以快速找到读了一半的文章。
-9. 标签会显示来源：AI 生成的标签带“AI”徽标，手动、默认和自动提取的标签可在悬停提示里区分；再次生成摘要只会替换 AI 标签。
+6. 左侧“＋ 合集”新建清单；打开文章后，在详情页底部把文章加入合集，点合集名即可只看该合集，× 只会删除合集不会删除文章。
+7. 点标签可以按标签筛选；点正文里的高亮或批注列表里的“定位”可以回到原文。
+8. 详情页点“AI 摘要”生成摘要和自动标签；再次点击可重新生成并替换上一轮的自动标签，手动标签会保留。
+9. 阅读时不用手动保存进度：滚动停止约 1 秒后会记录位置，下次打开自动回到上次阅读处；列表里的百分比和进度条可以快速找到读了一半的文章。
+10. 标签会显示来源：AI 生成的标签带“AI”徽标，手动、默认和自动提取的标签可在悬停提示里区分；再次生成摘要只会替换 AI 标签。
 
 ### 让 Agent 帮你
 
@@ -115,9 +117,10 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | 工具 | 作用 |
 | --- | --- |
 | `reading_clip` | 抓取 URL，提取正文，保存 Markdown + 原文 HTML，写入索引。重复 URL 默认返回已有条目；`force: true` 重新抓取；`assets: 'local'` 下载正文图片。 |
-| `reading_search` | 全文搜索，支持 `tag:` / `is:` / `site:` / `after:` / `before:` / `has:highlight` 查询语法、状态/标签过滤和分页；也可传 `view` 复用保存视图。返回元数据 + 命中 snippet，不返回全文。 |
-| `reading_list` | 按时间列出，支持状态/标签过滤和 `view` 保存视图。 |
+| `reading_search` | 全文搜索，支持 `tag:` / `is:` / `collection:` / `site:` / `after:` / `before:` / `has:highlight` 查询语法、状态/标签/合集过滤和分页；也可传 `view` 复用保存视图。返回元数据 + 命中 snippet，不返回全文。 |
+| `reading_list` | 按时间列出，支持状态/标签/合集过滤和 `view` 保存视图。 |
 | `reading_views` | 列出保存的检索视图（名称、查询、id），供 Agent 选择后再传给 `reading_search` / `reading_list`。 |
+| `reading_collections` | 管理合集（自定义清单）：`list` / `create` / `update` / `delete` / `add` / `remove`；`add`、`remove` 传合集 id 和 clip id。删除合集只移除归属，不删除文章。 |
 | `reading_read` | 按 id 读取 Markdown 切片；用 `offset` / `nextOffset` 翻长文，`hasMore` 判断是否读完。 |
 | `reading_update` | 修改阅读状态或标签。状态：`unread` / `reading` / `read` / `archived`；传入的标签会记为手动来源。 |
 | `reading_highlight` | 对文章做划线/批注：`action` 为 `create` / `list` / `update` / `delete`；`create` 传原文里的 `quote`（纯文本或 Markdown，服务端会去掉格式；也可传 `startOffset`/`endOffset`），可选 `note` 和 `color`。 |
@@ -151,13 +154,14 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 ~/.dsh-reading-inbox/
 ├── index.json                  # 元数据 + 全文检索的源数据
 ├── views.json                  # 保存的检索视图
+├── collections.json            # 合集定义
 └── clips/
     └── <id>/
         ├── article.md          # 干净正文（Markdown）
         ├── original.html       # 原始 HTML 快照（只存档，不渲染）
         ├── assets/             # 可选：本地化后的正文图片
         ├── annotations.json    # 划线/批注（首次批注时生成）
-        └── meta.json           # 标题、URL、作者、日期、标签及来源、状态、批注数、AI 摘要、阅读进度、书签占位标记
+        └── meta.json           # 标题、URL、作者、日期、标签及来源、状态、批注数、AI 摘要、阅读进度、书签占位标记、所属合集
 ```
 
 `index.json` 是唯一索引；可以直接备份整个目录，或只同步 `clips/` 和 `index.json`。
@@ -199,7 +203,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 57 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、图片本地化、AI 解析与富化、阅读进度、标签来源、书签导入、Agent 视图、客户端 bundle
+npm test               # 61 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索、路由、图片本地化、AI 解析与富化、阅读进度、标签来源、书签导入、Agent 视图、合集、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -216,7 +220,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.10.0，刻意不做大而全：
+当前版本是 0.11.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -228,6 +232,7 @@ npm run verify         # 端到端自检
 - [x] 阅读进度与续读（百分比 + 字符偏移 + 引文锚点，列表进度条）。
 - [x] 标签来源（手动 / 默认 / 自动提取 / AI），AI 标签单独标记并可安全重生成。
 - [x] 保存视图可供 Agent 复用（`reading_views` + `view` 参数）。
+- [x] 合集/清单（`reading_collections`、`collection:` 检索、左侧合集栏）。
 - [ ] 检索是本地 BM25 风格排序；下一步加标题/正文分块与搜索结果高亮。
 
 ## 许可

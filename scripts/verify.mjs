@@ -35,12 +35,16 @@ try {
   })
   const annotations = await inbox.listAnnotations(clip.id)
   const exported = await inbox.export(clip.id)
+  const collection = await inbox.createCollection('verify-list')
+  await inbox.addItemToCollection(collection.id, clip.id)
+  const collectionList = await inbox.list({ collection: 'verify-list' })
   const checks = {
     clip: clip.duplicate === false && clip.title.length > 0,
     search: list.total === 1 && list.items[0].id === clip.id,
     read: read.content.length > 0 && read.totalChars >= read.content.length,
     highlight: annotation.status === 'active' && annotations.length === 1,
     export: exported.markdown.startsWith('---\n') && exported.markdown.includes('## 批注'),
+    collection: collectionList.total === 1 && collectionList.items[0].id === clip.id,
   }
   const result = {
     ok: Object.values(checks).every(Boolean),

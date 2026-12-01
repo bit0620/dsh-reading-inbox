@@ -18,6 +18,7 @@ export function parseQuery(raw) {
     text: '',
     statuses: [],
     tags: [],
+    collections: [],
     sites: [],
     after: '',
     before: '',
@@ -31,6 +32,12 @@ export function parseQuery(raw) {
     if (tag !== null) {
       const value = cleanValue(tag[1]).toLowerCase()
       if (value !== '') parsed.tags.push(value)
+      continue
+    }
+    const collection = /^(?:collection|col):(.+)$/i.exec(token)
+    if (collection !== null) {
+      const value = cleanValue(collection[1])
+      if (value !== '') parsed.collections.push(value)
       continue
     }
     const is = /^is:(.+)$/i.exec(token)
