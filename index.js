@@ -28,6 +28,12 @@ export function apply(ctx) {
       console.error(`[dsh-reading-inbox] 初始化失败：${error instanceof Error ? error.message : String(error)}`)
     })
 
+  void inbox.ready()
+    .then(() => inbox.purgeExpiredTrash())
+    .catch(error => {
+      console.error(`[dsh-reading-inbox] 回收站清理失败：${error instanceof Error ? error.message : String(error)}`)
+    })
+
   registerTools(ctx, { inbox })
 
   try {

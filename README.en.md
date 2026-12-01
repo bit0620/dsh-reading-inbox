@@ -38,7 +38,7 @@ This plugin is the small implementation of those three things. Everything stays 
 - **One-click local backup** — the “Backup” button writes a snapshot into the data directory’s `exports/` and reports path, clip count and sha256; useful before migrations or bulk changes.
 - **Automatic daily backup** — set `DSH_READING_INBOX_AUTO_BACKUP_DAYS` to create one `exports/auto-backup-<date>.json` snapshot per day at startup, keeping the latest `DSH_READING_INBOX_AUTO_BACKUP_KEEP` files.
 - **Archive integrity** — the first `original.html` is immutable; a re-clip stores the previous snapshot under `originals/` and records it in `meta.originalVersions`. `reading_repair` checks missing local images, downloads them again from their recorded source URLs and localizes any remaining remote images; `dryRun` reports without writing.
-- **Trash** — deleting a clip moves it to the trash, where it can be restored at any time; only “delete permanently” or “empty trash” removes files. Trashed clips are excluded from search, collection counts and backup exports.
+- **Trash** — deleting a clip moves it to the trash, where it can be restored at any time; only “delete permanently” or “empty trash” removes files. Set `DSH_READING_INBOX_TRASH_RETENTION_DAYS` to purge entries older than the retention window at startup. Trashed clips are excluded from search, collection counts and backup exports.
 - **Bulk actions** — switch the list into “Bulk” mode to select multiple clips (or select all) and change status, add or remove tags, add to or remove from a collection, export the selected clips, or move them to the trash at once; the agent can do the same with `reading_bulk`.
 - **RSS/Atom import** — click “RSS” and paste a feed URL to import its latest entries as placeholders with title, summary, author, date and source; fetch the full article from the detail view later. Duplicate URLs are skipped.
 - **RSS subscription management** — imported subscriptions are saved in `feeds.json`; the left panel shows feed chips, with one-click refresh for one feed or all feeds, a “Fetch articles” action that fills bookmark/RSS placeholder bodies in bulk, unsubscribe without deleting already imported clips, OPML import/export, and optional periodic refresh via `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`. The agent can use `reading_feeds`.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.50.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.51.0`.
 
 From GitHub:
 
@@ -189,6 +189,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_AUTO_BACKUP_DAYS` | `0` | Set to `1` to create one automatic backup per day under `exports/auto-backup-<date>.json` at startup; 0 disables |
 | `DSH_READING_INBOX_AUTO_BACKUP_KEEP` | `7` | Number of automatic backups to retain |
 | `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES` | `0` | Refresh all RSS feeds every N minutes; 0 disables |
+| `DSH_READING_INBOX_TRASH_RETENTION_DAYS` | `0` | Trash retention in days; when > 0, expired entries are purged at startup; 0 disables |
 
 ## Data layout
 
@@ -252,7 +253,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 117 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 118 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -269,7 +270,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.50.0 is deliberately small:
+0.51.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -310,6 +311,7 @@ Layout:
 - [x] EPUB export (all clips, with table of contents and source links).
 - [x] Periodic RSS refresh (`DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`).
 - [x] Bulk placeholder fetch (fills bookmark/RSS placeholder bodies, up to 50 at a time).
+- [x] Automatic trash retention (purges entries past the configured retention window at startup).
 - [x] Bulk export selected clips (“Export” in the bulk bar, in JSON, Markdown or EPUB).
 - [x] Bulk tag removal (“Remove tags” in the bulk bar removes tags from many clips at once).
 - [x] Global highlight library (“Highlights” in the top bar lists annotations across clips, with search, color filters, click-to-locate and Markdown export).

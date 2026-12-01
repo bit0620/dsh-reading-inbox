@@ -38,7 +38,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **本地一键备份**：顶栏“备份”把当前收件箱写入数据目录 `exports/`，返回备份路径、篇数与 sha256，适合在迁移或批量操作前留快照。
 - **自动每日备份**：设置 `DSH_READING_INBOX_AUTO_BACKUP_DAYS` 后，启动时每天自动在 `exports/auto-backup-<日期>.json` 生成一次快照，并按 `DSH_READING_INBOX_AUTO_BACKUP_KEEP` 保留最近几份。
 - **归档完整性**：首次抓取的 `original.html` 不可变；重新抓取会把旧快照存进 `originals/` 并记入 `meta.originalVersions`。`reading_repair` 可检查缺失的本地图片，按记录的源地址重新下载，并把剩余远程图片本地化；`dryRun` 只报告不写入。
-- **回收站**：删除文章会先移入回收站，可以随时恢复；只有“彻底删除”或“清空回收站”才会移除文件。回收站内容不参与检索、合集计数和备份导出。
+- **回收站**：删除文章会先移入回收站，可以随时恢复；只有“彻底删除”或“清空回收站”才会移除文件。设置 `DSH_READING_INBOX_TRASH_RETENTION_DAYS` 后，启动时会自动清理超过保留天数的条目。回收站内容不参与检索、合集计数和备份导出。
 - **批量操作**：列表进入“批量”模式后可多选文章或一键全选，一次修改状态、加标签或移除标签、加入或移出合集、导出选中文章或移入回收站；Agent 可用 `reading_bulk` 完成同样的批量更新/删除。
 - **RSS/Atom 订阅导入**：点“RSS”粘贴订阅地址，即可把最新条目导入收件箱；条目先保存标题、摘要、作者、日期和来源，详情页再按需抓取完整正文，重复 URL 自动跳过。
 - **RSS 订阅管理**：导入的订阅保存在 `feeds.json`，左侧显示订阅源，可一键刷新全部或单个订阅；“抓取正文”可把书签/RSS 占位文章批量补全为完整正文；退订只删除订阅，已导入文章保留。支持导入/导出 OPML 订阅列表，也可设置 `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES` 定时刷新；Agent 可用 `reading_feeds` 查看、刷新和退订。
@@ -75,7 +75,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.50.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.51.0`。
 
 直接从 GitHub 安装：
 
@@ -189,6 +189,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `DSH_READING_INBOX_AUTO_BACKUP_DAYS` | `0` | 设为 `1` 时启动时每天自动备份一次到 `exports/auto-backup-<日期>.json`；0 关闭 |
 | `DSH_READING_INBOX_AUTO_BACKUP_KEEP` | `7` | 自动备份保留份数 |
 | `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES` | `0` | 设为正整数时，按该分钟间隔自动刷新全部 RSS 订阅；0 关闭 |
+| `DSH_READING_INBOX_TRASH_RETENTION_DAYS` | `0` | 回收站保留天数；大于 0 时启动自动清理超期条目，0 关闭 |
 
 ## 数据目录
 
@@ -252,7 +253,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 117 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/OPML、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 118 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/OPML、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -269,7 +270,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.50.0，刻意不做大而全：
+当前版本是 0.51.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -313,6 +314,7 @@ npm run verify         # 端到端自检
 - [x] EPUB 导出（全部文章，带目录和来源链接）。
 - [x] 定时刷新 RSS 订阅（`DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`）。
 - [x] 批量抓取占位文章正文（书签/RSS 占位条目一键补全，单次最多 50 篇）。
+- [x] 回收站自动清理（按保留天数在启动时清理超期条目）。
 - [x] 批量导出选中文章（批量栏“导出”，支持 JSON / Markdown / EPUB）。
 - [x] 批量移除标签（批量栏“去标签”，一次从多篇移除指定标签）。
 - [x] 全局高亮库（顶栏“高亮”跨文章浏览批注，支持搜索、按颜色筛选、点击定位和导出 Markdown）。

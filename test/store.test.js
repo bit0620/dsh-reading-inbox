@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -753,6 +753,34 @@ test('trash keeps clips recoverable and excludes them from search', async (t) =>
   const reopened = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
   await reopened.ready()
   assert.equal((await reopened.listTrash()).length, 0)
+})
+
+test('purgeExpiredTrash removes only entries past retention', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-purge-trash-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const oldClip = await inbox.saveText({ title: '旧回收站', text: '旧文章' })
+  const freshClip = await inbox.saveText({ title: '新回收站', text: '新文章' })
+  await inbox.trashClip(oldClip.id)
+  await inbox.trashClip(freshClip.id)
+
+  const trash = JSON.parse(await readFile(join(dir, 'trash.json'), 'utf8'))
+  const oldEntry = trash.items.find(item => item.id === oldClip.id)
+  oldEntry.deletedAt = '2020-01-01T00:00:00.000Z'
+  await writeFile(join(dir, 'trash.json'), JSON.stringify(trash), 'utf8')
+
+  const reopened = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  await reopened.ready()
+  const disabled = await reopened.purgeExpiredTrash({ days: 0 })
+  assert.equal(disabled.purged, 0)
+  assert.equal(disabled.reason, 'disabled')
+
+  const result = await reopened.purgeExpiredTrash({ days: 30 })
+  assert.equal(result.purged, 1)
+  assert.equal(result.remaining, 1)
+  const remaining = await reopened.listTrash()
+  assert.equal(remaining.length, 1)
+  assert.equal(remaining[0].id, freshClip.id)
 })
 
 test('bulk update and trash multiple clips', async (t) => {

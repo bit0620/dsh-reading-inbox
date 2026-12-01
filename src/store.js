@@ -1362,6 +1362,28 @@ export class ReadingInbox {
     })
   }
 
+  async purgeExpiredTrash(options = {}) {
+    await this.ready()
+    const days = Number(options.days ?? this.config.trashRetentionDays) || 0
+    if (days <= 0) return { purged: 0, remaining: this._trash.length, reason: 'disabled' }
+    const cutoff = Date.now() - days * 86_400_000
+    const expired = this._trash.filter(entry => {
+      const timestamp = Date.parse(entry.deletedAt)
+      return !Number.isNaN(timestamp) && timestamp < cutoff
+    })
+    if (expired.length === 0) return { purged: 0, remaining: this._trash.length }
+    return this._withMutation(async () => {
+      const expiredIds = new Set(expired.map(entry => entry.id))
+      for (const entry of expired) {
+        await rm(join(this.trashDir, entry.id), { recursive: true, force: true })
+      }
+      this._trash = this._trash.filter(entry => !expiredIds.has(entry.id))
+      for (const id of expiredIds) this._trashIds.delete(id)
+      await this.writeTrash()
+      return { purged: expired.length, remaining: this._trash.length }
+    })
+  }
+
   async enrich(id, options = {}) {
     await this.ready()
     if (!this.aiEnabled) throw new Error('AI 摘要不可用：当前 DSH profile 没有默认模型')
