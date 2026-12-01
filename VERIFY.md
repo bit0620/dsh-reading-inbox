@@ -409,6 +409,11 @@ dsh --profile inbox-web --no-open --port 4191
 1. 详情页“阅读设置”选择浅色/护眼/深色，界面颜色应立即切换。
 2. 选“跟随系统”应恢复系统配色；刷新页面后主题保持。
 
+### 3.53 Markdown frontmatter
+
+1. 导入一个开头为 `---` 的 Markdown 文件，frontmatter 含 `title`、`tags`、`url`。
+2. 导入后文章标题、标签和来源 URL 应取自 frontmatter，正文不包含 frontmatter 块。
+
 ## 4. Agent 工具
 
 在对话里说：

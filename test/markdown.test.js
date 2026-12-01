@@ -1,9 +1,24 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { exportMarkdown, parseArticle, renderMarkdown } from '../src/markdown.js'
+import { exportMarkdown, parseArticle, parseFrontmatter, renderMarkdown } from '../src/markdown.js'
 
 const fixture = await readFile(new URL('./fixtures/article.html', import.meta.url), 'utf8')
+
+test('parseFrontmatter reads scalar and inline-array fields', () => {
+  const parsed = parseFrontmatter(`---
+title: "笔记标题"
+tags: [阅读, "技术"]
+url: https://example.com/a
+---
+
+正文`)
+  assert.equal(parsed.data.title, '笔记标题')
+  assert.deepEqual(parsed.data.tags, ['阅读', '技术'])
+  assert.equal(parsed.data.url, 'https://example.com/a')
+  assert.equal(parsed.body, '正文')
+  assert.deepEqual(parseFrontmatter('没有 frontmatter').data, {})
+})
 
 test('parseArticle extracts metadata and clean Markdown', () => {
   const article = parseArticle(fixture, { url: 'https://example.com/articles/reading-inbox' })

@@ -282,6 +282,25 @@ test('saveText stores pasted text and HTML without a URL', async (t) => {
   assert.equal(duplicate.id, linked.id)
 })
 
+test('saveText parses Markdown frontmatter title, tags and URL', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-frontmatter-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const clip = await inbox.saveText({
+    markdown: `---
+title: Frontmatter 标题
+tags: [阅读, 技术]
+url: https://example.com/frontmatter
+---
+
+正文内容。`,
+  })
+  assert.equal(clip.title, 'Frontmatter 标题')
+  assert.equal(clip.url, 'https://example.com/frontmatter')
+  assert.deepEqual(clip.tags, ['阅读', '技术'])
+  assert.doesNotMatch((await inbox.get(clip.id)).content, /title: Frontmatter/)
+})
+
 test('export and import a bundle round-trips clips, annotations and views', async (t) => {
   const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-a-'))
   const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-b-'))

@@ -87,6 +87,30 @@ function makeTurndown(baseUrl) {
   return turndown
 }
 
+/**
+ * Parse a simple YAML-style frontmatter block at the top of a Markdown note.
+ * Supports scalar strings and inline arrays; unknown keys are ignored.
+ */
+export function parseFrontmatter(source) {
+  const text = String(source ?? '')
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
+  if (match === null) return { data: {}, body: text }
+  const data = {}
+  for (const line of match[1].split(/\r?\n/)) {
+    const pair = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line.trim())
+    if (pair === null) continue
+    let value = pair[2].trim()
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1)
+    }
+    if (value.startsWith('[') && value.endsWith(']')) {
+      value = value.slice(1, -1).split(',').map(item => item.trim().replace(/^["']|["']$/g, '')).filter(Boolean)
+    }
+    data[pair[1].toLowerCase()] = value
+  }
+  return { data, body: text.slice(match[0].length).trimStart() }
+}
+
 export function countWords(text) {
   const cjk = (text.match(/[぀-ヿ㐀-䶿一-鿿가-힯]/g) || []).length
   const latin = (text.replace(/[぀-ヿ㐀-䶿一-鿿가-힯]/g, ' ').match(/[A-Za-z0-9_]+/g) || []).length

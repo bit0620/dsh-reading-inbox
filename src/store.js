@@ -15,7 +15,7 @@ import { parseBookmarksHtml } from './bookmarks.js'
 import { buildOpml, discoverFeedUrl, parseFeed, parseOpml } from './feed.js'
 import { buildEpub } from './epub.js'
 import { fetchBinary, fetchHtml } from './fetch.js'
-import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, renderMarkdown, renderedText } from './markdown.js'
+import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, parseFrontmatter, renderMarkdown, renderedText } from './markdown.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
 
 const INDEX_VERSION = 1
@@ -1554,9 +1554,15 @@ export class ReadingInbox {
     if (rawMarkdown === '' && rawHtml === '' && rawText === '') {
       throw new Error('需要 text、markdown 或 html')
     }
+    const front = rawMarkdown === '' ? { data: {}, body: '' } : parseFrontmatter(rawMarkdown)
+    const frontmatter = front.data
+    const preparedMarkdown = rawMarkdown === '' ? '' : front.body
+    const frontUrl = typeof frontmatter.url === 'string' ? frontmatter.url.trim() : ''
     const url = typeof input.url === 'string' && input.url.trim() !== ''
       ? normalizeUrl(input.url)
-      : ''
+      : frontUrl !== ''
+        ? normalizeUrl(frontUrl)
+        : ''
     const existing = url === '' ? undefined : this._byUrl.get(url)
     if (existing !== undefined) {
       const body = await this.readBody(existing.id).catch(() => '')
@@ -1570,7 +1576,7 @@ export class ReadingInbox {
         return { ...publicMeta(current), duplicate: true, preview: body.slice(0, 500) }
       }
 
-      let markdown = rawMarkdown || (rawHtml !== '' ? htmlToMarkdown(rawHtml, url) : rawText)
+      let markdown = preparedMarkdown || (rawHtml !== '' ? htmlToMarkdown(rawHtml, url) : rawText)
       markdown = markdown.trim()
       if (markdown === '') throw new Error('内容为空')
       let truncated = false
@@ -1582,12 +1588,16 @@ export class ReadingInbox {
       const plain = renderedText(markdown)
       const counts = countWords(plain)
       const firstLine = plain.split(/\r?\n/).map(line => line.trim()).find(line => line !== '')
-      const titleSource = String(input.title ?? '').trim()
+      const frontTitle = typeof frontmatter.title === 'string' ? frontmatter.title.trim() : ''
+      const titleSource = frontTitle || String(input.title ?? '').trim()
         || firstLine
         || (url === '' ? '未命名笔记' : (() => { try { return new URL(url).hostname } catch { return '未命名笔记' } })())
       const title = titleSource.replace(/\s+/g, ' ').slice(0, 300)
       const id = this.uniqueId(title, url || `text:${digest(markdown, 12)}`)
-      const userTags = normalizeTags(Array.isArray(input.tags) ? input.tags : [])
+      const frontTags = Array.isArray(frontmatter.tags)
+        ? frontmatter.tags
+        : (typeof frontmatter.tags === 'string' ? [frontmatter.tags] : [])
+      const userTags = normalizeTags([...(Array.isArray(input.tags) ? input.tags : []), ...frontTags])
       const defaultTags = normalizeTags(this.config.defaultTags ?? [])
       const pageTags = normalizeTags((plain.match(/#[^\s#]+/g) ?? []).slice(0, 3).map(tag => tag.slice(1)))
       const explicitTags = normalizeTags([...userTags, ...defaultTags])
