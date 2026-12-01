@@ -1483,4 +1483,38 @@ export function registerTools(ctx, { inbox }) {
       throw new Error(`未知 action：${action}`)
     },
   })
+  ctx.tools.register({
+    name: 'reading_digest',
+    description:
+      'Generate an AI reading digest (Markdown) for unread clips or explicit ids. ' +
+      'Requires the DSH default model; returns the Markdown brief and the article list used.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        ids: { type: 'array', items: { type: 'string' }, description: 'Optional clip ids; defaults to unread clips.' },
+        limit: { type: 'integer', minimum: 1, maximum: 20 },
+      },
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          markdown: { type: 'string' },
+          articles: { type: 'array', items: { type: 'object', additionalProperties: true, properties: { id: { type: 'string' }, title: { type: 'string' } }, required: ['id', 'title'] } },
+          provider: { type: 'string' },
+          model: { type: 'string' },
+        },
+        required: ['markdown', 'articles', 'provider', 'model'],
+      },
+      render: (_args, value) => text(value.markdown || '（简报为空）'),
+    },
+    timeoutMs: 60_000,
+    isConcurrencySafe: () => true,
+    async execute(args = {}) {
+      return inbox.digest({ ids: args.ids, limit: args.limit })
+    },
+  })
+
 }

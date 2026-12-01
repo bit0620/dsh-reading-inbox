@@ -36,6 +36,9 @@ function collectTools() {
       async enrich(id) {
         return { id, summary: '摘要', aiTags: ['AI标签'], provider: 'fake', model: 'fake-1' }
       },
+      async digest(options) {
+        return { markdown: '# 简报', articles: [{ id: 'clip-1', title: '文章' }], provider: 'fake', model: 'fake-1', options }
+      },
       async repairClip(id, options) {
         return {
           ok: true,
@@ -168,6 +171,16 @@ test('reading_enrich requires an id and forwards the execution signal', async ()
   assert.equal(result.summary, '摘要')
   assert.deepEqual(result.aiTags, ['AI标签'])
   await assert.rejects(() => tool.execute({}, {}), /requires `id`/)
+})
+
+test('reading_digest exposes AI digest generation', async () => {
+  const tools = collectTools()
+  const tool = tools.get('reading_digest')
+  assert.ok(tool)
+  const result = await tool.execute({ limit: 5 })
+  assert.equal(result.markdown, '# 简报')
+  assert.equal(result.articles.length, 1)
+  assert.equal(result.provider, 'fake')
 })
 
 test('reading_views lists views and search/list forward view filters', async () => {

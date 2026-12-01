@@ -13,7 +13,7 @@ const webDir = fileURLToPath(new URL('./web/', import.meta.url))
 
 /**
  * Mount the reading inbox: storage under ~/.dsh-reading-inbox, a web panel on
- * the host webserver, twenty reading_* tools, a /inbox command, and one system
+ * the host webserver, twenty-one reading_* tools, a /inbox command, and one system
  * prompt section so the model knows when to clip, save text, search, annotate,
  * bulk-edit, import/refresh feeds, manage tags, summarize stats, audit data and
  * enrich.
