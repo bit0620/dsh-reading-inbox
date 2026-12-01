@@ -641,8 +641,9 @@ export function registerTools(ctx, { inbox }) {
           totalChars: { type: 'integer' },
           nextOffset: { type: 'integer' },
           hasMore: { type: 'boolean' },
+          annotations: { type: 'array', items: annotationSchema },
         },
-        required: [...metaRequired, 'content', 'offset', 'totalChars', 'nextOffset', 'hasMore'],
+        required: [...metaRequired, 'content', 'offset', 'totalChars', 'nextOffset', 'hasMore', 'annotations'],
       },
       render: (_args, value) => {
         const header = [
@@ -650,6 +651,7 @@ export function registerTools(ctx, { inbox }) {
           `source: ${value.url}`,
           `chars: ${value.offset}-${value.offset + value.content.length} / ${value.totalChars}`,
           value.hasMore ? `nextOffset: ${value.nextOffset}` : 'complete: true',
+          `annotations: ${value.annotations.length}`,
           '',
         ].join('\n')
         return text(`${header}${value.content}`)
@@ -659,7 +661,8 @@ export function registerTools(ctx, { inbox }) {
     isConcurrencySafe: () => true,
     async execute(args) {
       if (typeof args?.id !== 'string' || args.id.trim() === '') throw new Error('reading_read requires `id`')
-      return inbox.read(args.id, { offset: args.offset ?? 0, limit: args.limit ?? 12_000 })
+      const result = await inbox.read(args.id, { offset: args.offset ?? 0, limit: args.limit ?? 12_000 })
+      return { ...result, annotations: (result.annotations ?? []).map(toolAnnotation) }
     },
   })
 

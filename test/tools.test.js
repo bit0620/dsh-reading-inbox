@@ -48,6 +48,9 @@ function collectTools() {
           warnings: [],
         }
       },
+      async read(id) {
+        return { id, content: '正文', offset: 0, totalChars: 2, nextOffset: 2, hasMore: false, annotations: [annotation] }
+      },
     },
   })
   return tools
@@ -225,6 +228,17 @@ test('reading_export and reading_import expose file-first backup tools', async (
   const imported = await importTool.execute({ path: 'imports/bundle.json' }, {})
   assert.equal(imported.imported, 1)
   await assert.rejects(() => importTool.execute({}, {}), /requires `path`/)
+})
+
+test('reading_read returns annotations in the tool shape', async () => {
+  const tools = collectTools()
+  const tool = tools.get('reading_read')
+  assert.ok(tool)
+  assert.ok(tool.output.schema.required.includes('annotations'))
+  const result = await tool.execute({ id: 'clip' }, {})
+  assert.equal(result.content, '正文')
+  assert.equal(result.annotations[0].annotationId, 'hl-test')
+  assert.equal(result.annotations[0].quote, '重点句')
 })
 
 test('reading_repair forwards the clip id and dryRun', async () => {

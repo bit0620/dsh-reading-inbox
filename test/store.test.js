@@ -107,6 +107,9 @@ test('clip -> list -> search -> read -> update -> export', async (t) => {
   const withAnnotations = await inbox.get(clip.id)
   assert.equal(withAnnotations.annotations.length, 1)
   assert.equal(withAnnotations.annotationCount, 1)
+  const readWithAnnotations = await inbox.read(clip.id, { limit: 100 })
+  assert.equal(readWithAnnotations.annotations.length, 1)
+  assert.equal(readWithAnnotations.annotations[0].quote, '这是第一段正文')
 
   const highlightQuery = await inbox.list({ q: 'has:highlight 收件箱' })
   assert.equal(highlightQuery.total, 1)

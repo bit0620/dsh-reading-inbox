@@ -1522,6 +1522,7 @@ export class ReadingInbox {
       totalChars: body.length,
       nextOffset,
       hasMore: nextOffset < body.length,
+      annotations: await this.listAnnotations(meta.id, body),
     }
   }
 
