@@ -187,8 +187,10 @@ async function handleApi(req, res, url, inbox) {
       return
     }
     if (format !== 'json') return writeError(res, 400, 'format 只支持 json、markdown 或 epub')
+    const ids = (url.searchParams.get('ids') ?? '').split(',').map(value => value.trim()).filter(Boolean)
     const bundle = await inbox.exportBundle({
       includeOriginal: url.searchParams.get('originals') === '1',
+      ids,
     })
     res.writeHead(200, {
       ...commonHeaders('application/json; charset=utf-8'),

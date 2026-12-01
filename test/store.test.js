@@ -272,6 +272,28 @@ test('export and import a bundle round-trips clips, annotations and views', asyn
   assert.match(markdown, /批注内容/)
 })
 
+test('export bundle can limit clips to selected ids', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-export-ids-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const first = await inbox.saveText({ title: '第一', text: '甲。' })
+  const second = await inbox.saveText({ title: '第二', text: '乙。' })
+  await inbox.saveText({ title: '第三', text: '丙。' })
+
+  const selected = await inbox.exportBundle({ ids: [first.id, second.id] })
+  assert.equal(selected.clips.length, 2)
+  assert.deepEqual(
+    selected.clips.map(clip => clip.meta.id).sort(),
+    [first.id, second.id].sort(),
+  )
+
+  const missing = await inbox.exportBundle({ ids: ['missing-id'] })
+  assert.equal(missing.clips.length, 0)
+
+  const all = await inbox.exportBundle()
+  assert.equal(all.clips.length, 3)
+})
+
 test('clip with local assets stores images and provenance', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-assets-'))
   const image = Buffer.from(

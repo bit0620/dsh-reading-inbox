@@ -617,6 +617,21 @@ test('backup API writes a local backup', async () => {
   assert.deepEqual(received, { includeOriginal: true })
 })
 
+test('JSON export route passes selected ids', async () => {
+  let received
+  const inbox = {
+    async exportBundle(options) {
+      received = options
+      return { version: 1, clips: [] }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, request('/dsh-reading-inbox/api/export?format=json&ids=clip-1,clip-2&originals=1'))
+  assert.equal(response.status, 200)
+  assert.deepEqual(received, { includeOriginal: true, ids: ['clip-1', 'clip-2'] })
+  assert.equal(JSON.parse(response.body).version, 1)
+})
+
 test('EPUB export route returns an attachment', async () => {
   const inbox = {
     async exportEpub() {

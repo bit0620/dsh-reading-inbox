@@ -2404,7 +2404,11 @@ export class ReadingInbox {
   async exportBundle(options = {}) {
     await this.ready()
     const clips = []
+    const ids = Array.isArray(options.ids) && options.ids.length > 0
+      ? new Set(options.ids.map(value => String(value)))
+      : null
     for (const meta of this._clips) {
+      if (ids !== null && !ids.has(meta.id)) continue
       const article = await this.readBody(meta.id).catch(() => '')
       if (article === '') continue
       const annotations = await this.readAnnotations(meta)

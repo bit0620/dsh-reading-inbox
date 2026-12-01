@@ -46,6 +46,7 @@ try {
   const annotationSearch = await inbox.list({ q: 'verify annotation' })
   const noteFilter = await inbox.list({ q: 'has:note' })
   const exported = await inbox.export(clip.id)
+  const selectedExport = await inbox.exportBundle({ ids: [clip.id] })
   const originalHtml = await inbox.readOriginal(clip.id)
   const epub = await inbox.exportEpub()
   const collection = await inbox.createCollection('verify-list')
@@ -80,6 +81,7 @@ try {
     annotationSearch: annotationSearch.total === 1 && noteFilter.total === 1,
     export: exported.markdown.startsWith('---\n') && exported.markdown.includes('## 批注')
       && originalHtml.includes('<html') && epub.subarray(0, 2).toString() === 'PK',
+    selectedExport: selectedExport.clips.length === 1 && selectedExport.clips[0].meta.id === clip.id,
     collection: collectionList.total === 1 && collectionList.items[0].id === clip.id,
     backup: backup.ok === true && backup.clips === 1 && backup.bytes > 0,
     trash: trashedList.total === 0

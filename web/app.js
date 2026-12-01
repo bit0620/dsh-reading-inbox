@@ -105,6 +105,7 @@ const els = {
   bulkCollection: $('#bulk-collection'),
   bulkApply: $('#bulk-apply'),
   bulkRemoveCollection: $('#bulk-remove-collection'),
+  bulkExport: $('#bulk-export'),
   bulkDelete: $('#bulk-delete'),
   bulkCancel: $('#bulk-cancel'),
   toast: $('#toast'),
@@ -836,6 +837,7 @@ function updateBulkBar() {
   const count = state.bulkSelected.size
   els.bulkCount.textContent = `${count} 篇已选`
   els.bulkApply.disabled = count === 0
+  els.bulkExport.disabled = count === 0
   els.bulkDelete.disabled = count === 0
   if (els.bulkSelectAll) {
     els.bulkSelectAll.textContent = state.items.length > 0
@@ -940,6 +942,30 @@ async function bulkRemoveFromCollection() {
     await loadStats()
     await loadCollections()
     await loadList()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function bulkExport() {
+  const ids = [...state.bulkSelected]
+  if (ids.length === 0) {
+    toast('先选择文章', true)
+    return
+  }
+  try {
+    const response = await fetch(`./api/export?format=json&ids=${encodeURIComponent(ids.join(','))}`)
+    if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
+    const blob = await response.blob()
+    const link = document.createElement('a')
+    const url = URL.createObjectURL(blob)
+    link.href = url
+    link.download = 'dsh-reading-inbox-selection.json'
+    document.body.append(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1_000)
+    toast(`已导出选中 ${ids.length} 篇`)
   } catch (error) {
     toast(error.message, true)
   }
@@ -1881,6 +1907,7 @@ if (els.bulkSelectAll) els.bulkSelectAll.addEventListener('click', toggleBulkSel
 if (els.bulkCancel) els.bulkCancel.addEventListener('click', () => { setBulkMode(false) })
 if (els.bulkApply) els.bulkApply.addEventListener('click', () => { void bulkApply() })
 if (els.bulkRemoveCollection) els.bulkRemoveCollection.addEventListener('click', () => { void bulkRemoveFromCollection() })
+if (els.bulkExport) els.bulkExport.addEventListener('click', () => { void bulkExport() })
 if (els.bulkDelete) els.bulkDelete.addEventListener('click', () => { void bulkDelete() })
 if (els.trashToggle) {
   els.trashToggle.addEventListener('click', () => {
