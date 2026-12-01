@@ -24,6 +24,7 @@ const state = {
   highlightsOpen: false,
   highlights: [],
   highlightColor: 'all',
+  statsOpen: false,
   readerFont: storedNumber('dsh-reader-font', 16),
   readerLine: storedNumber('dsh-reader-line', 1.8),
 }
@@ -117,6 +118,13 @@ const els = {
   highlightFilters: $('#highlight-filters'),
   highlightsList: $('#highlights-list'),
   highlightsClose: $('#highlights-close'),
+  statsToggle: $('#stats-toggle'),
+  statsPanel: $('#stats-panel'),
+  statsSummary: $('#stats-summary'),
+  statsGrid: $('#stats-grid'),
+  statsTags: $('#stats-tags'),
+  statsSites: $('#stats-sites'),
+  statsClose: $('#stats-close'),
   toast: $('#toast'),
 }
 
@@ -1108,13 +1116,71 @@ function setHighlightsOpen(open) {
   state.highlightsOpen = open
   if (els.highlightsPanel) els.highlightsPanel.hidden = !open
   if (els.highlightsToggle) els.highlightsToggle.classList.toggle('active', open)
-  if (open) void loadHighlights()
+  if (open) {
+    void setStatsOpen(false)
+    void loadHighlights()
+  }
 }
 
 async function openHighlight(clipId, annotationId) {
   setHighlightsOpen(false)
   await select(clipId)
   if (state.selected?.id === clipId) scrollToAnnotation(annotationId)
+}
+
+function renderStatsPanel() {
+  if (!els.statsPanel) return
+  const data = state.stats ?? {}
+  if (els.statsSummary) {
+    els.statsSummary.textContent = `共 ${data.all ?? 0} 篇 · ${fmtWords(data.words ?? 0)} · ${data.annotations ?? 0} 条批注`
+  }
+  if (els.statsGrid) {
+    const tiles = [
+      ['全部', data.all ?? 0],
+      ['未读', data.unread ?? 0],
+      ['在读', data.reading ?? 0],
+      ['已读', data.read ?? 0],
+      ['归档', data.archived ?? 0],
+      ['批注', data.annotations ?? 0],
+      ['合集', data.collections ?? 0],
+      ['回收站', data.trash ?? 0],
+    ]
+    els.statsGrid.innerHTML = tiles.map(([label, value]) => `
+      <div class="stat-tile"><span>${label}</span><strong>${Number(value) || 0}</strong></div>`).join('')
+  }
+  if (els.statsTags) {
+    const tags = Array.isArray(data.tags) ? data.tags : []
+    els.statsTags.innerHTML = tags.length === 0
+      ? '<span class="stats-empty">还没有标签。</span>'
+      : tags.map(tag => `<button type="button" class="stats-chip" data-stats-tag="${escapeAttr(tag.name)}">${escapeHtml(tag.name)}<span>${tag.count}</span></button>`).join('')
+  }
+  if (els.statsSites) {
+    const sites = Array.isArray(data.sites) ? data.sites : []
+    els.statsSites.innerHTML = sites.length === 0
+      ? '<span class="stats-empty">还没有来源站点。</span>'
+      : sites.map(site => `<button type="button" class="stats-site" data-stats-site="${escapeAttr(site.name)}"><span class="stats-site-name">${escapeHtml(site.name)}</span><span class="stats-site-count">${site.count}</span></button>`).join('')
+  }
+}
+
+async function setStatsOpen(open) {
+  state.statsOpen = open
+  if (els.statsPanel) els.statsPanel.hidden = !open
+  if (els.statsToggle) els.statsToggle.classList.toggle('active', open)
+  if (open) {
+    setHighlightsOpen(false)
+    await loadStats()
+    renderStatsPanel()
+  }
+}
+
+function filterByStatsSite(site) {
+  setStatsOpen(false)
+  els.search.value = `site:${site}`
+  state.q = els.search.value
+  state.status = 'all'
+  updateTabs()
+  void exitTrash(false)
+  loadList()
 }
 
 function wrapCodePointRange(root, start, end, annotation) {
@@ -1877,6 +1943,23 @@ if (els.highlightsList) {
     void openHighlight(card.dataset.highlightClip, card.dataset.highlightId)
   })
 }
+if (els.statsToggle) els.statsToggle.addEventListener('click', () => { void setStatsOpen(!state.statsOpen) })
+if (els.statsClose) els.statsClose.addEventListener('click', () => { void setStatsOpen(false) })
+if (els.statsTags) {
+  els.statsTags.addEventListener('click', event => {
+    const chip = event.target.closest?.('[data-stats-tag]')
+    if (chip === null || chip === undefined) return
+    void setStatsOpen(false)
+    setTag(chip.dataset.statsTag)
+  })
+}
+if (els.statsSites) {
+  els.statsSites.addEventListener('click', event => {
+    const site = event.target.closest?.('[data-stats-site]')
+    if (site === null || site === undefined) return
+    filterByStatsSite(site.dataset.statsSite)
+  })
+}
 if (els.textForm) {
   els.textForm.addEventListener('submit', async event => {
     event.preventDefault()
@@ -2524,6 +2607,10 @@ document.addEventListener('keydown', event => {
   if (event.key === 'Escape') {
     hideSelectionToolbar()
     hideViewForm()
+    if (state.statsOpen) {
+      void setStatsOpen(false)
+      return
+    }
     if (state.highlightsOpen) {
       setHighlightsOpen(false)
       return

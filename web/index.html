@@ -35,6 +35,7 @@
       <button type="button" id="feed-toggle" class="button">RSS</button>
       <button type="button" id="bulk-toggle" class="button">批量</button>
       <button type="button" id="highlights-toggle" class="button">高亮</button>
+      <button type="button" id="stats-toggle" class="button">统计</button>
       <button type="button" id="trash-toggle" class="button">回收站</button>
       <input id="import-file" type="file" multiple accept="application/json,.json,.html,.htm,.opml,.md,.markdown,text/markdown,text/html,text/x-opml,application/xml,text/xml" hidden>
     </header>
@@ -65,6 +66,29 @@
           </div>
         </div>
         <div id="highlights-list" class="highlights-list"></div>
+      </div>
+    </section>
+
+    <section id="stats-panel" class="text-panel" hidden>
+      <div class="stats-card">
+        <div class="stats-head">
+          <div>
+            <h3>阅读统计</h3>
+            <p id="stats-summary">加载中…</p>
+          </div>
+          <button type="button" id="stats-close" class="button ghost">关闭</button>
+        </div>
+        <div id="stats-grid" class="stats-grid"></div>
+        <div class="stats-columns">
+          <div>
+            <h4>常用标签</h4>
+            <div id="stats-tags" class="stats-tags"></div>
+          </div>
+          <div>
+            <h4>来源站点</h4>
+            <div id="stats-sites" class="stats-sites"></div>
+          </div>
+        </div>
       </div>
     </section>
 
