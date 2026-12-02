@@ -30,7 +30,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown、CSV、EPUB 或完整 ZIP（本地图片一并打包）；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入或用“批量 URL”一次粘贴多行网址。
 - **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
-- **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；批量模式可对选中文章批量生成（单次最多 20 篇，会先确认）；统计面板可生成“AI 阅读简报”；摘要与标签都会进入检索，Agent 可调用 `reading_enrich` 或 `reading_digest`。没有配置默认模型时按钮隐藏/禁用，其余功能不受影响。
+- **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；批量模式可对选中文章批量生成（单次最多 20 篇，会先确认）；统计面板可生成“AI 阅读简报”并一键复制；摘要与标签都会进入检索，Agent 可调用 `reading_enrich` 或 `reading_digest`。没有配置默认模型时按钮隐藏/禁用，其余功能不受影响。
 - **阅读进度与续读**：滚动时自动记录百分比、字符偏移和最多 80 字的引文锚点；重新打开文章会回到上次位置，列表显示进度条和百分比。开始阅读会自动从“未读”转为“在读”，滚动到 100% 自动标记“已读”（归档状态不被覆盖）；详情页可“重置进度”。
 - **标签来源**：标签会记录是手动添加、默认标签、网页自动提取还是 AI 生成；详情和列表里 AI 标签带 AI 徽标，鼠标悬停可看来源。重新生成摘要时只替换 AI 来源的标签，手动标签不会被覆盖。
 - **合集**：把文章加入自定义合集/清单/阅读队列；左侧合集栏一键筛选和重命名，详情页可加入或移出，删除合集不会删除文章。Agent 可用 `reading_collections` 管理合集，检索支持 `collection:合集名`。
@@ -75,7 +75,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.84.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.85.0`。
 
 直接从 GitHub 安装：
 
@@ -271,7 +271,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.84.0，刻意不做大而全：
+当前版本是 0.85.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。

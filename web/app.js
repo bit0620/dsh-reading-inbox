@@ -156,6 +156,7 @@ const els = {
   statsSites: $('#stats-sites'),
   statsClose: $('#stats-close'),
   digestGenerate: $('#digest-generate'),
+  digestCopy: $('#digest-copy'),
   digestOutput: $('#digest-output'),
   backupZip: $('#backup-zip'),
   backupRestore: $('#backup-restore'),
@@ -1429,6 +1430,7 @@ async function generateDigest() {
     })
     els.digestOutput.textContent = data.markdown || '（模型返回为空）'
     els.digestOutput.hidden = false
+    if (els.digestCopy) els.digestCopy.disabled = false
   } catch (error) {
     toast(error.message, true)
   } finally {
@@ -2323,6 +2325,16 @@ if (els.highlightsList) {
 if (els.statsToggle) els.statsToggle.addEventListener('click', () => { void setStatsOpen(!state.statsOpen) })
 if (els.statsClose) els.statsClose.addEventListener('click', () => { void setStatsOpen(false) })
 if (els.digestGenerate) els.digestGenerate.addEventListener('click', () => { void generateDigest() })
+if (els.digestCopy) {
+  els.digestCopy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(els.digestOutput.textContent || '')
+      toast('已复制简报')
+    } catch {
+      toast('复制失败，请检查剪贴板权限', true)
+    }
+  })
+}
 if (els.statsTags) {
   els.statsTags.addEventListener('click', event => {
     const chip = event.target.closest?.('[data-stats-tag]')
