@@ -162,6 +162,25 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, highlights, total: highlights.length })
   }
 
+  if (segments[0] === 'highlights' && segments.length === 2 && segments[1] === 'review') {
+    if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+    const result = await inbox.reviewHighlights({
+      limit: url.searchParams.get('limit') ?? undefined,
+      seed: url.searchParams.get('seed') ?? undefined,
+      date: url.searchParams.get('date') ?? undefined,
+    })
+    return writeJson(res, 200, { ok: true, ...result })
+  }
+
+  if (segments[0] === 'highlights' && segments.length === 4 && segments[3] === 'review' && method === 'POST') {
+    const annotation = await inbox.markHighlightReviewed(
+      decodeSegment(segments[1]),
+      decodeSegment(segments[2]),
+      await readJsonBody(req),
+    )
+    return writeJson(res, 200, { ok: true, annotation })
+  }
+
   if (segments[0] === 'audit' && segments.length === 1) {
     if (method !== 'GET') return writeError(res, 405, 'method not allowed')
     return writeJson(res, 200, { ok: true, audit: await inbox.audit() })

@@ -196,6 +196,31 @@ test('listHighlights aggregates annotations across clips with filters', async (t
   assert.equal(queried[0].color, 'blue')
 })
 
+test('reviewHighlights picks unreviewed highlights and records a review', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-highlight-review-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const first = await inbox.saveText({ title: '回顾一', text: '第一段回顾正文。' })
+  const second = await inbox.saveText({ title: '回顾二', text: '第二段回顾正文。' })
+  const firstAnnotation = await inbox.addAnnotation(first.id, { quote: '第一段回顾正文', note: '旧重点' })
+  await inbox.addAnnotation(second.id, { quote: '第二段回顾正文', note: '新重点' })
+
+  const queue = await inbox.reviewHighlights({ limit: 5 })
+  assert.equal(queue.items.length, 2)
+  assert.ok(queue.items.every(item => typeof item.clipId === 'string' && typeof item.clipTitle === 'string'))
+  assert.ok(queue.items.some(item => item.id === firstAnnotation.id))
+
+  const reviewed = await inbox.markHighlightReviewed(first.id, firstAnnotation.id)
+  assert.equal(reviewed.reviewCount, 1)
+  assert.ok(typeof reviewed.lastReviewedAt === 'string' && reviewed.lastReviewedAt.length > 0)
+
+  const nextQueue = await inbox.reviewHighlights({ limit: 5 })
+  assert.equal(nextQueue.items.length, 1)
+  assert.equal(nextQueue.items[0].clipId, second.id)
+  const stored = await inbox.listHighlights()
+  assert.equal(stored.find(item => item.id === firstAnnotation.id).reviewCount, 1)
+})
+
 test('list pagination returns offset pages and total', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-pagination-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

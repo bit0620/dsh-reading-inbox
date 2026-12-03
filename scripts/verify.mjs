@@ -65,6 +65,8 @@ try {
   const annotations = await inbox.listAnnotations(clip.id)
   const evidence = await inbox.evidence({ query: '收件箱 第一段正文', limit: 3 })
   const highlights = await inbox.listHighlights()
+  const reviewQueue = await inbox.reviewHighlights({ limit: 2 })
+  const reviewed = await inbox.markHighlightReviewed(clip.id, annotation.id)
   const annotationSearch = await inbox.list({ q: 'verify annotation' })
   const noteFilter = await inbox.list({ q: 'has:note' })
   const exported = await inbox.export(clip.id)
@@ -133,6 +135,8 @@ try {
       && evidence.items[0].deepLink.includes('open=')
       && evidence.items[0].markdownCitation.length > 0,
     highlights: highlights.length === 1 && highlights[0].clipId === clip.id,
+    highlightReview: reviewQueue.items.some(item => item.id === annotation.id && item.clipId === clip.id)
+      && reviewed.reviewCount === 1,
     annotationSearch: annotationSearch.total === 1 && noteFilter.total === 1,
     export: exported.markdown.startsWith('---\n') && exported.markdown.includes('## 批注')
       && originalHtml.includes('<html') && epub.subarray(0, 2).toString() === 'PK',

@@ -1391,6 +1391,53 @@ mark.hl.pulse {
   border-radius: 10px;
 }
 
+.highlight-review-card {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+  max-width: 760px;
+}
+
+.highlight-review-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.highlight-review-meta .color-dot {
+  width: 10px;
+  height: 10px;
+}
+
+.highlight-review-card blockquote {
+  margin: 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--accent);
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.highlight-review-card .highlight-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.highlight-review-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .stats-card {
   display: flex;
   flex-direction: column;

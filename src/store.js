@@ -608,6 +608,65 @@ export class ReadingInbox {
     return highlights
   }
 
+  async reviewHighlights(options = {}) {
+    await this.ready()
+    const limit = Math.max(1, Math.min(20, Number(options.limit) || 5))
+    const seed = Number.isInteger(Number(options.seed)) ? Number(options.seed) : 0
+    const requestedDate = typeof options.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(options.date)
+      ? options.date
+      : localDayString()
+    const today = localDayString()
+    const nowMs = Date.now()
+    const highlights = await this.listHighlights()
+    const candidates = highlights.filter(highlight =>
+      highlight.status !== 'stale'
+      && String(highlight.quote ?? '').trim() !== ''
+      && String(highlight.lastReviewedAt ?? '').slice(0, 10) !== today)
+    const scored = candidates.map(highlight => {
+      const reviewedMs = Date.parse(highlight.lastReviewedAt ?? '')
+      const createdMs = Date.parse(highlight.createdAt ?? '')
+      const daysSinceReview = Number.isFinite(reviewedMs)
+        ? Math.max(0, Math.round((nowMs - reviewedMs) / 86_400_000))
+        : 3_650
+      const ageDays = Number.isFinite(createdMs)
+        ? Math.min(3_650, Math.round((nowMs - createdMs) / 86_400_000))
+        : 0
+      const reviewCount = Math.max(0, Number(highlight.reviewCount) || 0)
+      const jitter = Number.parseInt(digest(`${requestedDate}\n${seed}\n${highlight.clipId}\n${highlight.id}`, 6), 16) / 0xffffff * 8
+      return { highlight, score: daysSinceReview * 10 + ageDays * 0.2 - reviewCount * 2 + jitter }
+    })
+    scored.sort((a, b) => b.score - a.score || String(a.highlight.id).localeCompare(String(b.highlight.id)))
+    return {
+      date: requestedDate,
+      seed,
+      limit,
+      total: candidates.length,
+      items: scored.slice(0, limit).map(entry => entry.highlight),
+    }
+  }
+
+  async markHighlightReviewed(clipId, annotationId, options = {}) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const meta = this._byId.get(String(clipId))
+      if (meta === undefined) throw new Error(`找不到文章：${clipId}`)
+      const existing = await this.readAnnotations(meta)
+      const index = existing.findIndex(annotation => annotation.id === String(annotationId))
+      if (index === -1) throw new Error(`找不到批注：${annotationId}`)
+      const updated = {
+        ...existing[index],
+        lastReviewedAt: nowIso(),
+        reviewCount: (Number(existing[index].reviewCount) || 0) + 1,
+        lastReviewResult: options.result === 'skip' ? 'skip' : 'kept',
+      }
+      const next = [...existing]
+      next[index] = updated
+      await this.writeAnnotations(meta, next)
+      const body = await this.readBody(meta.id).catch(() => '')
+      return resolveAnnotations(this.textForClip(meta, body), [updated])[0]
+    })
+  }
+
   async addAnnotation(id, input = {}) {
     await this.ready()
     return this._withMutation(async () => {

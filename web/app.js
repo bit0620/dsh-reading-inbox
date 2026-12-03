@@ -37,6 +37,10 @@ const state = {
   highlights: [],
   highlightColor: 'all',
   highlightQuery: '',
+  highlightReviewMode: false,
+  highlightReviewItems: [],
+  highlightReviewIndex: 0,
+  highlightReviewLoading: false,
   statsOpen: false,
   reviewOpen: false,
   reviewSeed: 0,
@@ -193,6 +197,7 @@ const els = {
   highlightsSummary: $('#highlights-summary'),
   highlightSearch: $('#highlight-search'),
   highlightFilters: $('#highlight-filters'),
+  highlightReview: $('#highlight-review'),
   highlightsList: $('#highlights-list'),
   highlightsExport: $('#highlights-export'),
   highlightsClose: $('#highlights-close'),
@@ -1367,8 +1372,86 @@ function filteredHighlights() {
   })
 }
 
+function renderHighlightReview() {
+  if (!els.highlightsList) return
+  if (els.highlightsSummary) {
+    els.highlightsSummary.textContent = state.highlightReviewLoading
+      ? '正在挑选今日高亮…'
+      : (state.highlightReviewItems.length === 0
+          ? '今天没有需要回顾的高亮。'
+          : (state.highlightReviewIndex >= state.highlightReviewItems.length
+              ? '今天的回顾完成了。'
+              : `今日高亮 ${state.highlightReviewIndex + 1} / ${state.highlightReviewItems.length}`))
+  }
+  if (state.highlightReviewLoading) {
+    els.highlightsList.innerHTML = '<div class="highlight-empty">正在挑选今日高亮…</div>'
+    return
+  }
+  if (state.highlightReviewItems.length === 0) {
+    els.highlightsList.innerHTML = '<div class="highlight-empty">还没有可回顾的高亮。选中文章正文添加高亮后再来看看。</div>'
+    return
+  }
+  if (state.highlightReviewIndex >= state.highlightReviewItems.length) {
+    els.highlightsList.innerHTML = '<div class="highlight-empty">今天的回顾完成了。明天再来回顾几条旧高亮。</div>'
+    return
+  }
+  const item = state.highlightReviewItems[state.highlightReviewIndex]
+  const reviewed = Number(item.reviewCount) || 0
+  els.highlightsList.innerHTML = `
+    <article class="highlight-review-card" data-review-clip="${escapeAttr(item.clipId)}" data-review-id="${escapeAttr(item.id)}">
+      <div class="highlight-review-meta">
+        <span class="color-dot ${escapeAttr(item.color || 'yellow')}"></span>
+        <span>${escapeHtml(item.clipTitle || '未命名')}</span>
+        ${item.createdAt ? `<span>·</span><span>${fmtDate(item.createdAt)}</span>` : ''}
+        ${reviewed > 0 ? `<span>·</span><span>已回顾 ${reviewed} 次</span>` : ''}
+      </div>
+      <blockquote>${escapeHtml(item.quote || '')}</blockquote>
+      ${item.note ? `<p class="highlight-note">${escapeHtml(item.note)}</p>` : ''}
+      <div class="highlight-review-actions">
+        <button type="button" class="button primary" data-review-done>已掌握</button>
+        <button type="button" class="button ghost" data-review-skip>跳过</button>
+        <button type="button" class="button ghost" data-review-open>打开原文</button>
+      </div>
+    </article>`
+}
+
+async function startHighlightReview() {
+  state.highlightReviewMode = true
+  state.highlightReviewLoading = true
+  state.highlightReviewItems = []
+  state.highlightReviewIndex = 0
+  renderHighlights()
+  try {
+    const data = await api('/highlights/review?limit=5')
+    state.highlightReviewItems = Array.isArray(data.items) ? data.items : []
+    state.highlightReviewIndex = 0
+  } catch (error) {
+    toast(error.message, true)
+    state.highlightReviewMode = false
+  } finally {
+    state.highlightReviewLoading = false
+    renderHighlights()
+  }
+}
+
+function exitHighlightReview() {
+  state.highlightReviewMode = false
+  state.highlightReviewItems = []
+  state.highlightReviewIndex = 0
+  state.highlightReviewLoading = false
+  renderHighlights()
+}
+
 function renderHighlights() {
   if (!els.highlightsList) return
+  if (els.highlightReview) {
+    els.highlightReview.textContent = state.highlightReviewMode ? '退出回顾' : '今日回顾'
+    els.highlightReview.classList.toggle('active', state.highlightReviewMode)
+  }
+  if (state.highlightReviewMode) {
+    renderHighlightReview()
+    return
+  }
   const filtered = filteredHighlights()
   if (els.highlightsSummary) {
     const query = state.highlightQuery.trim()
@@ -1422,6 +1505,12 @@ async function loadHighlights() {
 
 function setHighlightsOpen(open) {
   state.highlightsOpen = open
+  if (!open) {
+    state.highlightReviewMode = false
+    state.highlightReviewItems = []
+    state.highlightReviewIndex = 0
+    state.highlightReviewLoading = false
+  }
   if (els.highlightsPanel) els.highlightsPanel.hidden = !open
   if (els.highlightsToggle) els.highlightsToggle.classList.toggle('active', open)
   if (open) {
@@ -3136,6 +3225,12 @@ if (els.highlightSearch) {
   })
 }
 if (els.highlightsExport) els.highlightsExport.addEventListener('click', exportHighlights)
+if (els.highlightReview) {
+  els.highlightReview.addEventListener('click', () => {
+    if (state.highlightReviewMode) exitHighlightReview()
+    else void startHighlightReview()
+  })
+}
 if (els.highlightFilters) {
   els.highlightFilters.addEventListener('click', event => {
     const button = event.target.closest?.('[data-highlight-color]')
@@ -3145,10 +3240,38 @@ if (els.highlightFilters) {
   })
 }
 if (els.highlightsList) {
-  els.highlightsList.addEventListener('click', event => {
+  els.highlightsList.addEventListener('click', async event => {
     const card = event.target.closest?.('.highlight-card')
-    if (card === null || card === undefined) return
-    void openHighlight(card.dataset.highlightClip, card.dataset.highlightId)
+    if (card !== null && card !== undefined) {
+      void openHighlight(card.dataset.highlightClip, card.dataset.highlightId)
+      return
+    }
+    const reviewCard = event.target.closest?.('.highlight-review-card')
+    if (reviewCard === null || reviewCard === undefined) return
+    if (event.target.closest?.('[data-review-open]') !== null && event.target.closest?.('[data-review-open]') !== undefined) {
+      void openHighlight(reviewCard.dataset.reviewClip, reviewCard.dataset.reviewId)
+      return
+    }
+    if (event.target.closest?.('[data-review-skip]') !== null && event.target.closest?.('[data-review-skip]') !== undefined) {
+      state.highlightReviewIndex += 1
+      renderHighlights()
+      return
+    }
+    const done = event.target.closest?.('[data-review-done]')
+    if (done !== null && done !== undefined) {
+      done.disabled = true
+      try {
+        await api(`/highlights/${encodeURIComponent(reviewCard.dataset.reviewClip)}/${encodeURIComponent(reviewCard.dataset.reviewId)}/review`, {
+          method: 'POST',
+          body: JSON.stringify({ result: 'kept' }),
+        })
+        state.highlightReviewIndex += 1
+        renderHighlights()
+      } catch (error) {
+        done.disabled = false
+        toast(error.message, true)
+      }
+    }
   })
   els.highlightsList.addEventListener('keydown', event => {
     if (event.key !== 'Enter' && event.key !== ' ') return

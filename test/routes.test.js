@@ -783,6 +783,32 @@ test('highlights API aggregates annotations with filters', async () => {
   assert.deepEqual(received, { color: 'yellow', q: '重点' })
 })
 
+test('highlight review API lists the daily queue and marks a review', async () => {
+  const calls = []
+  const inbox = {
+    async reviewHighlights(options) {
+      calls.push(['review', options])
+      return { date: '2026-12-03', seed: 0, limit: 5, total: 1, items: [{ id: 'hl-1', clipId: 'clip-1', quote: '第一段正文', note: '重点' }] }
+    },
+    async markHighlightReviewed(clipId, annotationId, options) {
+      calls.push(['mark', clipId, annotationId, options])
+      return { id: annotationId, clipId, quote: '第一段正文', reviewCount: 1, lastReviewedAt: '2026-12-03T00:00:00.000Z' }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const queueResponse = await call(route.handler, request('/dsh-reading-inbox/api/highlights/review?limit=5'))
+  assert.equal(queueResponse.status, 200)
+  const queueBody = JSON.parse(queueResponse.body)
+  assert.equal(queueBody.items.length, 1)
+  assert.equal(queueBody.items[0].clipId, 'clip-1')
+  assert.deepEqual(calls[0], ['review', { limit: '5', seed: undefined, date: undefined }])
+
+  const markResponse = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/highlights/clip-1/hl-1/review', 'POST', { result: 'kept' }))
+  assert.equal(markResponse.status, 200)
+  assert.equal(JSON.parse(markResponse.body).annotation.reviewCount, 1)
+  assert.deepEqual(calls[1], ['mark', 'clip-1', 'hl-1', { result: 'kept' }])
+})
+
 test('backup API writes a local backup', async () => {
   let received
   const inbox = {
