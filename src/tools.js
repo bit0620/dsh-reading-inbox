@@ -745,6 +745,64 @@ export function registerTools(ctx, { inbox }) {
   })
 
   ctx.tools.register({
+    name: 'reading_report',
+    description:
+      'Generate a local reading report for the last N days (default 7): new clips, words, read articles, ' +
+      'active reading days, top tags and source sites. This is computed from local data and does not call AI. ' +
+      'Use this when the user asks for a weekly reading summary or progress report.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        days: { type: 'integer', minimum: 1, maximum: 90, description: 'Report window in days; default 7.' },
+      },
+      required: [],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          start: { type: 'string' },
+          end: { type: 'string' },
+          days: { type: 'integer' },
+          clipped: { type: 'integer' },
+          words: { type: 'integer' },
+          readArticles: { type: 'integer' },
+          activeDays: { type: 'integer' },
+          topTags: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: { name: { type: 'string' }, count: { type: 'integer' } },
+              required: ['name', 'count'],
+            },
+          },
+          topSites: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: { name: { type: 'string' }, count: { type: 'integer' } },
+              required: ['name', 'count'],
+            },
+          },
+          markdown: { type: 'string' },
+        },
+        required: ['ok', 'start', 'end', 'days', 'clipped', 'words', 'readArticles', 'activeDays', 'topTags', 'topSites', 'markdown'],
+      },
+      render: (_args, value) => text(value.markdown),
+    },
+    timeoutMs: 30_000,
+    isConcurrencySafe: () => true,
+    async execute(args) {
+      return { ok: true, ...await inbox.weeklyReport({ days: args?.days }) }
+    },
+  })
+
+  ctx.tools.register({
     name: 'reading_collections',
     description:
       'Manage collections (user-defined lists of clips) in the read-later library. ' +

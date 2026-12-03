@@ -174,6 +174,20 @@ function collectTools() {
       async removeFeed() {
         return { count: 0 }
       },
+      async weeklyReport(options) {
+        return {
+          start: '2026-11-28',
+          end: '2026-12-04',
+          days: options.days ?? 7,
+          clipped: 2,
+          words: 120,
+          readArticles: 1,
+          activeDays: 1,
+          topTags: [{ name: '标签', count: 2 }],
+          topSites: [{ name: 'example.com', count: 2 }],
+          markdown: '# 阅读箱周报',
+        }
+      },
       async audit() {
         return { ok: true, checked: 2, trashChecked: 0, issues: [] }
       },
@@ -582,6 +596,15 @@ test('reading_stats summarizes the inbox', async () => {
   assert.equal(stats.words, 120)
   assert.match(tool.output.render({}, stats)[0].text, /共 2 篇/)
   assert.match(tool.output.render({}, stats)[0].text, /120 字/)
+})
+
+test('reading_report returns the weekly report markdown', async () => {
+  const tool = collectTools().get('reading_report')
+  assert.ok(tool)
+  const report = await tool.execute({ days: 14 }, {})
+  assert.equal(report.days, 14)
+  assert.equal(report.clipped, 2)
+  assert.match(tool.output.render({}, report)[0].text, /阅读箱周报/)
 })
 
 test('reading_audit reports a clean data directory', async () => {
