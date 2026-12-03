@@ -481,6 +481,10 @@ async function handleApi(req, res, url, inbox) {
       const result = await inbox.removeFeed(decodeSegment(segments[1]))
       return writeJson(res, 200, { ok: true, ...result })
     }
+    if (segments.length === 3 && segments[2] === 'read' && method === 'POST') {
+      const result = await inbox.markFeedRead(decodeSegment(segments[1]))
+      return writeJson(res, 200, { ok: true, ...result })
+    }
     return writeError(res, 405, 'method not allowed')
   }
 

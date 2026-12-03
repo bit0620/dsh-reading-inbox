@@ -1433,6 +1433,26 @@ export class ReadingInbox {
     })
   }
 
+  async markFeedRead(id) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const feed = this._feeds.find(item => item.id === String(id))
+      if (feed === undefined) throw new Error(`找不到订阅源：${id}`)
+      const now = nowIso()
+      let affected = 0
+      for (const meta of this._clips) {
+        if (meta.feedId !== feed.id || meta.status !== 'unread') continue
+        markReadDay(meta)
+        meta.status = 'read'
+        meta.updatedAt = now
+        await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+        affected += 1
+      }
+      if (affected > 0) await this.persist()
+      return { feedId: feed.id, affected }
+    })
+  }
+
   async importOpml(source) {
     await this.ready()
     const feeds = parseOpml(source)

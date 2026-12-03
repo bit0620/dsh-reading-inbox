@@ -661,6 +661,13 @@ function renderFeeds() {
     filter.textContent = '过滤'
     filter.title = '设置订阅关键词过滤'
     filter.dataset.feedFilter = feed.id
+    const markRead = document.createElement('button')
+    markRead.type = 'button'
+    markRead.className = 'view-auto'
+    markRead.textContent = '已读'
+    markRead.title = `把该订阅的 ${unread} 篇未读文章全部标为已读`
+    markRead.dataset.feedMarkRead = feed.id
+    if (unread <= 0) markRead.hidden = true
     const auto = document.createElement('button')
     auto.type = 'button'
     auto.className = `view-auto${feed.fullText === true ? ' is-on' : ''}`
@@ -675,7 +682,7 @@ function renderFeeds() {
     remove.textContent = '×'
     remove.title = '退订（已导入文章保留）'
     remove.dataset.removeFeed = feed.id
-    chip.append(refresh, filter, auto, remove)
+    chip.append(refresh, filter, markRead, auto, remove)
     fragment.append(chip)
   }
   els.feeds.replaceChildren(fragment)
@@ -755,6 +762,21 @@ async function removeFeed(id) {
     await api(`/feeds/${encodeURIComponent(id)}`, { method: 'DELETE' })
     toast('已退订')
     await loadFeeds()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function markFeedRead(id) {
+  const feed = state.feeds.find(item => item.id === id)
+  if (feed === undefined || !(feed.unread > 0)) return
+  if (!window.confirm(`把「${feed.title || feed.url}」的 ${feed.unread} 篇未读文章全部标为已读？`)) return
+  try {
+    const data = await api(`/feeds/${encodeURIComponent(id)}/read`, { method: 'POST' })
+    toast(`已标记 ${data.affected ?? 0} 篇为已读`)
+    await loadFeeds()
+    await loadList()
+    await loadStats()
   } catch (error) {
     toast(error.message, true)
   }
@@ -4201,6 +4223,12 @@ if (els.feeds) {
     if (filter !== null) {
       event.stopPropagation()
       void editFeedFilters(filter.dataset.feedFilter)
+      return
+    }
+    const markRead = event.target.closest('[data-feed-mark-read]')
+    if (markRead !== null) {
+      event.stopPropagation()
+      void markFeedRead(markRead.dataset.feedMarkRead)
       return
     }
     const auto = event.target.closest('[data-feed-full-text]')

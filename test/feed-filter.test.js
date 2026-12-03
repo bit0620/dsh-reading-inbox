@@ -53,4 +53,17 @@ test('feed keyword filters apply to imported entries', async (t) => {
   const feed = (await reopened.listFeeds())[0]
   assert.deepEqual(feed.includeKeywords, ['ai'])
   assert.deepEqual(feed.excludeKeywords, ['新闻'])
+  assert.equal(feed.unread, 1)
+  const marked = await reopened.markFeedRead(feed.id)
+  assert.equal(marked.affected, 1)
+  assert.equal((await reopened.listFeeds())[0].unread, 0)
+  const after = await reopened.list({ limit: 10 })
+  assert.equal(after.items[0].status, 'read')
+  const reopenedAgain = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+  }))
+  await reopenedAgain.ready()
+  const afterRestart = await reopenedAgain.list({ limit: 10 })
+  assert.equal(afterRestart.items[0].status, 'read')
 })

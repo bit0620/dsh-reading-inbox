@@ -1026,6 +1026,7 @@ mark.hl.pulse {
 }
 
 .view-chip .view-auto:hover { color: var(--text); }
+.view-chip .view-auto[hidden] { display: none; }
 
 .view-chip .view-auto.is-on {
   background: var(--accent-soft);

@@ -166,6 +166,9 @@ function collectTools() {
           lastError: '',
         }
       },
+      async markFeedRead(id) {
+        return { feedId: id, affected: 2 }
+      },
       async removeFeed() {
         return { count: 0 }
       },
@@ -556,6 +559,11 @@ test('reading_feeds lists, refreshes and removes subscriptions', async () => {
   const refreshed = await tool.execute({ action: 'refresh' }, {})
   assert.equal(refreshed.imported, 2)
   assert.match(tool.output.render({ action: 'refresh' }, refreshed)[0].text, /刷新完成/)
+
+  const marked = await tool.execute({ action: 'markRead', id: 'feed-1' }, {})
+  assert.equal(marked.affected, 2)
+  assert.match(tool.output.render({ action: 'markRead' }, marked)[0].text, /2 篇未读文章标为已读/)
+  await assert.rejects(() => tool.execute({ action: 'markRead' }, {}), /requires `id`/)
 
   const removed = await tool.execute({ action: 'remove', id: 'feed-1' }, {})
   assert.equal(removed.ok, true)

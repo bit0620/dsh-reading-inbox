@@ -729,6 +729,10 @@ test('feeds API lists, refreshes and removes subscriptions', async () => {
       calls.push(['remove', id])
       return { count: 0 }
     },
+    async markFeedRead(id) {
+      calls.push(['markRead', id])
+      return { feedId: id, affected: 2 }
+    },
   }
   const [route] = createRoutes({ inbox, webDir: 'unused' })
 
@@ -752,6 +756,11 @@ test('feeds API lists, refreshes and removes subscriptions', async () => {
     excludeKeywords: ['广告'],
   }])
   assert.equal(JSON.parse(updated.body).feed.fullText, true)
+
+  const marked = await call(route.handler, request('/dsh-reading-inbox/api/feeds/feed-1/read', { method: 'POST' }))
+  assert.equal(marked.status, 200)
+  assert.deepEqual(calls.at(-1), ['markRead', 'feed-1'])
+  assert.equal(JSON.parse(marked.body).affected, 2)
 
   const removed = await call(route.handler, request('/dsh-reading-inbox/api/feeds/feed-1', { method: 'DELETE' }))
   assert.equal(removed.status, 200)

@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — feed mark-all-read: each subscription chip can mark all its unread clips as read in one click, with `reading_feeds` action `markRead` (0.117.0)
 - **2026-12-04** — security hardening: exact `/api/import-html` path scoping closes a dot-segment extension bypass, AI evidence prompts use a JSON payload to resist delimiter injection, and `reading_feeds` can read and update keyword filters (0.116.0)
 - **2026-12-04** — review fixes: feed PATCH keyword filters, feed-filter persistence, deferred-clip rule evaluation, blank PDF errors and PDF size caps, newest-first link checks with cancellation, rule preview diffing, archived-original backup/restore, rule-form hiding and originals pruning (0.115.0)
 - **2026-12-04** — automation rules in backups: JSON/full ZIP backups now include rules and restore them without duplicates (0.114.0)

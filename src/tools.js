@@ -1055,14 +1055,15 @@ export function registerTools(ctx, { inbox }) {
     description:
       'Manage saved RSS/Atom subscriptions. action list shows saved feeds and their last refresh status; ' +
       'refresh fetches new entries for one feed (with id) or all feeds; update turns automatic full-text ' +
-      'fetching on or off for a subscription; remove deletes a subscription but keeps already imported clips. ' +
-      'Use this after the user has imported a feed and asks to refresh, change auto full text, or unsubscribe.',
+      'fetching on or off or changes keyword filters; markRead marks every unread clip in a subscription as read; ' +
+      'remove deletes a subscription but keeps already imported clips. ' +
+      'Use this after the user has imported a feed and asks to refresh, change settings, clear unread items, or unsubscribe.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        action: { type: 'string', enum: ['list', 'refresh', 'update', 'remove'] },
-        id: { type: 'string', description: 'Feed id for refresh/update/remove; omit to refresh all feeds.' },
+        action: { type: 'string', enum: ['list', 'refresh', 'update', 'markRead', 'remove'] },
+        id: { type: 'string', description: 'Feed id for refresh/update/markRead/remove; omit to refresh all feeds.' },
         limit: { type: 'integer', description: 'Maximum entries per feed when refreshing, default 20.' },
         fullText: {
           type: 'boolean',
@@ -1113,6 +1114,7 @@ export function registerTools(ctx, { inbox }) {
           },
           imported: { type: 'integer' },
           skipped: { type: 'integer' },
+          affected: { type: 'integer' },
           fullTextFetched: { type: 'integer' },
           fullTextFailed: { type: 'integer' },
           fullTextDeferred: { type: 'integer' },
@@ -1175,6 +1177,9 @@ export function registerTools(ctx, { inbox }) {
             ? '已更新订阅设置'
             : `已${feed.fullText ? '开启' : '关闭'}「${feed.title || feed.url}」自动抓取正文`)
         }
+        if (args?.action === 'markRead') {
+          return text(`已把该订阅的 ${value.affected ?? 0} 篇未读文章标为已读`)
+        }
         return text(`已删除订阅源；剩余 ${value.feeds?.length ?? 0} 个`)
       },
     },
@@ -1196,6 +1201,10 @@ export function registerTools(ctx, { inbox }) {
         if (Object.keys(patch).length === 0) throw new Error('reading_feeds update requires `fullText`, `includeKeywords` or `excludeKeywords`')
         await inbox.updateFeed(args.id, patch)
         return { ok: true, feeds: await inbox.listFeeds() }
+      }
+      if (args?.action === 'markRead') {
+        if (typeof args.id !== 'string' || args.id.trim() === '') throw new Error('reading_feeds markRead requires `id`')
+        return { ok: true, ...await inbox.markFeedRead(args.id) }
       }
       if (args?.action === 'remove') {
         if (typeof args.id !== 'string' || args.id.trim() === '') throw new Error('reading_feeds remove requires `id`')
