@@ -1283,7 +1283,7 @@ export function registerTools(ctx, { inbox }) {
   ctx.tools.register({
     name: 'reading_read',
     description:
-      'Read a clipped article by id. Returns a bounded Markdown slice; use offset/nextOffset to page ' +
+      'Read a clipped article by id. Returns a bounded Markdown slice plus the article note and annotations; use offset/nextOffset to page ' +
       'through long articles. Check hasMore/totalChars before assuming the first slice is complete.',
     parameters: {
       type: 'object',
@@ -1319,7 +1319,8 @@ export function registerTools(ctx, { inbox }) {
           `annotations: ${value.annotations.length}`,
           '',
         ].join('\n')
-        return text(`${header}${value.content}`)
+        const note = String(value.note ?? '').trim()
+        return text(`${header}${value.content}${note === '' ? '' : `\n\n[我的笔记]\n${note}`}`)
       },
     },
     timeoutMs: 15_000,

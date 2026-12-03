@@ -13,7 +13,7 @@ const webDir = fileURLToPath(new URL('./web/', import.meta.url))
 
 /**
  * Mount the read-later library: storage under ~/.dsh-reading-inbox, a web panel on
- * the host webserver, twenty-one reading_* tools, a /inbox command, and one system
+ * the host webserver, the reading_* tools, a /inbox command, and one system
  * prompt section so the model knows when to clip, save text, search, retrieve
  * evidence, annotate, bulk-edit, import/refresh feeds, manage tags, summarize
  * stats, audit data and enrich.
@@ -130,9 +130,10 @@ export function apply(ctx) {
         '当用户说离线文章图片坏了、缺图，或迁移数据目录后要检查归档时，调用 reading_repair；dryRun 只报告不写。',
         '当用户要求删除文章、恢复误删或清空回收站时，调用 reading_trash：delete 把文章移到回收站（可恢复），restore 还原，purge 彻底删除单篇，empty 清空回收站。',
         '当用户要求查看、重命名、合并或删除标签时，调用 reading_tags：list 查看标签计数，rename 传 from/to，delete 传 tag。',
-        '当用户询问阅读箱总量、阅读进度或阅读统计时，调用 reading_stats 汇总篇数、字数、批注、合集、标签和来源。',
+        '当用户询问阅读箱总量、阅读进度或阅读统计时，调用 reading_stats 汇总篇数、字数、批注、合集、标签和来源。当用户询问本周读了什么、要阅读周报或阶段总结时，调用 reading_report；它纯本地计算，不调用模型。',
+        '当用户要求给某篇文章写笔记、修改笔记或清空笔记时，调用 reading_note：传 clip id 和 note，空字符串表示清空。',
         '当用户怀疑数据丢失、迁移数据目录前后，或要求检查归档完整性时，调用 reading_audit 检查缺失文件、原文哈希、批注计数和孤儿目录。',
-        '当用户给出 RSS/Atom 订阅地址，或要求订阅博客/新闻源时，调用 reading_import_feed 导入最新条目；条目先保存为占位文章，详情页可再抓取完整正文；传 fullText: true 可让新条目和该订阅的占位文章自动抓取正文并在以后刷新时保持。已保存的订阅可以用 reading_feeds 查看、刷新、开启/关闭自动抓取正文（update）或退订。',
+        '当用户给出 RSS/Atom 订阅地址，或要求订阅博客/新闻源时，调用 reading_import_feed 导入最新条目；条目先保存为占位文章，详情页可再抓取完整正文；传 fullText: true 可让新条目和该订阅的占位文章自动抓取正文并在以后刷新时保持。已保存的订阅可以用 reading_feeds 查看、刷新、开启/关闭自动抓取正文（update）、设置关键词过滤、重命名或一键全部已读（markRead）或退订。',
         '当用户一次要处理多篇文章（批量标记已读/未读、加标签、移入合集或删除）时，调用 reading_bulk：update 传 ids 和 status/addTags/removeTags/collectionId，trash 传 ids 批量移入回收站。', '当用户要求划线、高亮、批注、标记重点时，调用 reading_highlight：create 传 clip id 和原文中的 quote，可选 note/color；list 查看已有批注；update/delete 需要 annotationId。',
         '当用户要求总结、写摘要或自动打标签时，调用 reading_enrich；它使用 DSH 的默认模型，结果写回阅读箱。',
         '当用户要求翻译文章或做双语阅读时，调用 reading_translate；它使用 DSH 的默认模型，译文缓存到文章目录。',

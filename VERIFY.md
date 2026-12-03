@@ -771,6 +771,8 @@ dsh --profile inbox-web --no-open --port 4191
 1. 详情页「我的笔记」输入文本并保存，提示「已保存」，刷新后笔记仍在。
 2. 笔记中的独特词应能通过全文搜索命中；导出 Markdown/EPUB 应包含「我的笔记」。
 3. 清空笔记并保存后，搜索不再命中该笔记词；`PATCH /api/items/<id>/note` 应校验方法。
+4. `has:note` 应同时命中有批注笔记或文章笔记的文章。
+5. Markdown/EPUB/完整备份均包含「我的笔记」；Agent 调用 `reading_note` 保存或清空后，网页端应同步可见。
 
 ## 7. 清理
 

@@ -72,7 +72,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **数据完整性审计**：`reading_audit` 检查缺失正文/原文、原文哈希、批注计数、孤儿目录和回收站目录；数据迁移前后可先跑一次。
 - **阅读箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、排序、置顶、列表分页加载、回收站、RSS 导入、书签工具、阅读器设置、文章目录、详情阅读、上一篇/下一篇、图片灯箱、相关阅读推荐、复制链接、复制 Markdown、导出 Markdown；列表与详情显示字数和预计阅读时间。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
-- **文章笔记**：详情页“我的笔记”可写最多 2 万字的整篇笔记，保存后进入全文检索，并随 Markdown/EPUB 导出和备份一起保留。
+- **文章笔记**：详情页“我的笔记”可写最多 2 万字的整篇笔记，保存后进入全文检索，并随 Markdown/EPUB 导出和备份一起保留；Agent 可用 `reading_note` 保存或清空。
 - **全局高亮库**：顶栏“高亮”汇总所有文章的批注，支持搜索引文/笔记、按颜色筛选，点击直接打开对应文章并定位到高亮；可把当前筛选结果导出为 Markdown。
 - **每日高亮回顾**：高亮面板里的“今日回顾”每天挑最多 5 条旧高亮重新展示，优先从未回顾或很久没回顾的条目；点“已掌握”记录回顾次数，点“跳过”看下一条，点“打开原文”回到出处。纯本地，不调用模型。
 - **阅读统计**：顶栏“统计”展示各状态文章数、总字数、批注/合集/回收站数量、最近 14 天收藏活动（点柱子按日期筛选），以及常用标签和来源站点，点标签或站点可直接筛选列表；同时显示今日已读 X / `DSH_READING_INBOX_DAILY_GOAL` 篇和连续阅读天数。
@@ -95,7 +95,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.131.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.132.0`。
 
 直接从 GitHub 安装：
 
@@ -206,7 +206,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 | `reading_import_feed` | 导入 RSS/Atom 订阅的最新条目，保存为占位文章（标题、摘要、作者、日期和来源）；最多 100 条，重复 URL 跳过；传 `fullText: true` 可在导入时抓取全文，并让该订阅以后自动抓正文（每次刷新最多 10 篇）。 |
 | `reading_feeds` | 管理已保存的订阅源：`list` 查看，`refresh` 刷新单个（传 `id`）或全部，`update` 修改标题、开启/关闭订阅级自动抓取正文或设置包含/排除关键词（传 `id`，可带 `title`、`fullText`、`includeKeywords`、`excludeKeywords`），`markRead` 把该订阅的未读文章全部标为已读（传 `id`），`remove` 退订（已导入文章保留）。 |
 | `reading_repair` | 检查并修复离线图片：缺失的本地图片按记录的源 URL 重新下载，剩余远程图片本地化；`dryRun: true` 只报告不写。 |
-| `reading_read` | 按 id 读取 Markdown 切片；用 `offset` / `nextOffset` 翻长文，`hasMore` 判断是否读完；同时返回该文章的批注列表（`annotations`），避免 Agent 再单独调用 `reading_highlight list`。 |
+| `reading_read` | 按 id 读取 Markdown 切片；用 `offset` / `nextOffset` 翻长文，`hasMore` 判断是否读完；同时返回该文章的批注列表（`annotations`）和文章笔记（`note`），避免 Agent 再单独调用 `reading_highlight list`。 |
 | `reading_update` | 修改阅读状态、标签或置顶状态。状态：`unread` / `reading` / `read` / `archived`；传入的标签会记为手动来源，`pinned` 控制置顶。 |
 | `reading_bulk` | 批量操作：`update` 一次修改多篇的状态、加/减标签或加入/移出合集；`trash` 一次把多篇移入回收站（可恢复）。`ids` 最多 200 个。 |
 | `reading_trash` | 管理回收站：`list` 查看，`delete` 把文章移入回收站（可恢复），`restore` 恢复，`purge` 彻底删除单篇，`empty` 清空回收站。 |
@@ -326,7 +326,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.131.0，刻意不做大而全：
+当前版本是 0.132.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
