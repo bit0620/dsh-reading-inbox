@@ -310,6 +310,16 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, ...result })
   }
 
+  if (segments[0] === 'import-readlater' && segments.length === 1) {
+    if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+    const body = await readJsonBody(req, 20 * 1024 * 1024)
+    if (typeof body.text !== 'string' || body.text.trim() === '') {
+      return writeError(res, 400, '缺少 text')
+    }
+    const result = await inbox.importReadingList(body.text, typeof body.filename === 'string' ? body.filename : '')
+    return writeJson(res, 200, { ok: true, ...result })
+  }
+
   if (segments[0] === 'save-text' && segments.length === 1) {
     if (method !== 'POST') return writeError(res, 405, 'method not allowed')
     const body = await readJsonBody(req, 2 * 1024 * 1024)

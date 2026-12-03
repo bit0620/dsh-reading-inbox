@@ -3425,6 +3425,19 @@ if (els.importToggle && els.importFile) {
       }
       const text = await file.text()
       const trimmed = text.trimStart()
+      if (/\.csv$/i.test(file.name) || file.type === 'text/csv') {
+        const data = await api('/import-readlater', {
+          method: 'POST',
+          body: JSON.stringify({ text, filename: file.name }),
+        })
+        const suffix = data.skipped > 0 ? `，跳过 ${data.skipped} 条` : ''
+        const truncated = data.truncated ? '（超过 1000 条，已截断）' : ''
+        toast(`从 ${data.formatLabel} 导入 ${data.imported} 条${suffix}${truncated}`)
+        await loadStats()
+        await loadList()
+        await loadViews()
+        return
+      }
       const isOpml = /\.opml$/i.test(file.name) || /<opml\b/i.test(trimmed)
       if (isOpml) {
         const data = await api('/feeds/opml', { method: 'POST', body: JSON.stringify({ xml: text }) })
@@ -3444,7 +3457,25 @@ if (els.importToggle && els.importFile) {
         await loadViews()
         return
       }
-      const bundle = JSON.parse(text)
+      let bundle
+      try {
+        bundle = JSON.parse(text)
+      } catch {
+        throw new Error('JSON 文件无法解析')
+      }
+      if (Array.isArray(bundle) || Array.isArray(bundle?._embedded?.items)) {
+        const data = await api('/import-readlater', {
+          method: 'POST',
+          body: JSON.stringify({ text, filename: file.name }),
+        })
+        const suffix = data.skipped > 0 ? `，跳过 ${data.skipped} 条` : ''
+        const truncated = data.truncated ? '（超过 1000 条，已截断）' : ''
+        toast(`从 ${data.formatLabel} 导入 ${data.imported} 条${suffix}${truncated}`)
+        await loadStats()
+        await loadList()
+        await loadViews()
+        return
+      }
       const data = await api('/import', { method: 'POST', body: JSON.stringify(bundle) })
       const errors = Array.isArray(data.errors) && data.errors.length > 0 ? `，${data.errors.length} 条错误` : ''
       toast(`导入 ${data.imported} 篇，跳过 ${data.skipped} 篇${errors}`)

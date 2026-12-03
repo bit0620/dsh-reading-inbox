@@ -116,6 +116,11 @@ try {
   await inbox.waitForDeferredFetches()
   const deferredItem = await inbox.get(deferred.id)
   const review = await inbox.dailyReview({ limit: 3 })
+  const pocket = await inbox.importReadingList(
+    'title,url,time_added,tags,status\nPocket 验证,http://127.0.0.1:9999/pocket-entry,1700000000,"pocket",unread\n',
+    'pocket.csv',
+  )
+  const pocketList = await inbox.list({ tag: 'pocket' })
   const audit = await inbox.audit()
   const checks = {
     clip: clip.duplicate === false && clip.title.length > 0,
@@ -164,6 +169,8 @@ try {
       && deferredItem.content.includes('第一段正文') && deferredItem.tags.includes('deferred'),
     review: review.total >= 1 && review.items.length === Math.min(3, review.total)
       && review.items.every(item => item.bookmark === false && typeof item.reason === 'string'),
+    readlater: pocket.format === 'pocket' && pocket.imported === 1
+      && pocketList.total === 1 && pocketList.items[0].bookmark === true,
   }
   const result = {
     ok: Object.values(checks).every(Boolean),

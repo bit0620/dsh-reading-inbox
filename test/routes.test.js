@@ -193,6 +193,26 @@ test('review API returns daily picks', async () => {
   assert.equal(body.items[0].reason, '收藏 10 天')
 })
 
+test('read-later import API forwards text and filename', async () => {
+  let received
+  const inbox = {
+    async importReadingList(text, filename) {
+      received = { text, filename }
+      return { format: 'pocket', formatLabel: 'Pocket', imported: 2, skipped: 0, errors: [], total: 2 }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const res = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/import-readlater',
+    'POST',
+    { text: 'title,url\n文章,https://example.com/a', filename: 'pocket.csv' },
+  ))
+  assert.equal(res.status, 200)
+  assert.match(received.text, /title,url/)
+  assert.equal(received.filename, 'pocket.csv')
+  assert.equal(JSON.parse(res.body).formatLabel, 'Pocket')
+})
+
 test('bookmark import API forwards the HTML and validates input', async () => {
   let received
   const inbox = {

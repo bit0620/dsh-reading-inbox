@@ -17,6 +17,7 @@ import { buildEpub } from './epub.js'
 import { fetchBinary, fetchHtml } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, parseFrontmatter, renderMarkdown, renderedText } from './markdown.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
+import { parseReadLaterExport, READ_LATER_FORMAT_LABELS } from './readlater.js'
 
 const INDEX_VERSION = 1
 const STATUSES = new Set(['unread', 'reading', 'read', 'archived'])
@@ -1862,6 +1863,9 @@ export class ReadingInbox {
           ? '手动保存'
           : (() => { try { return new URL(url).hostname } catch { return '手动保存' } })()
       const originalHtml = rawHtml || renderMarkdown(markdown)
+      const clippedAt = typeof input.clippedAt === 'string' && !Number.isNaN(Date.parse(input.clippedAt))
+        ? new Date(input.clippedAt).toISOString()
+        : nowIso()
       const meta = {
         id,
         url,
@@ -1870,10 +1874,10 @@ export class ReadingInbox {
         site,
         author: String(input.author ?? '').slice(0, 200),
         published: String(input.published ?? '').slice(0, 64),
-        clippedAt: nowIso(),
+        clippedAt,
         tags,
         tagSources,
-        status: 'unread',
+        status: input.status === 'archived' ? 'archived' : 'unread',
         excerpt: plain.replace(/\s+/g, ' ').trim().slice(0, 240),
         wordCount: counts.wordCount,
         charCount: counts.charCount,
@@ -2098,6 +2102,51 @@ export class ReadingInbox {
     }
     if (imported > 0) await this.persist()
     return { imported, skipped, errors, total: bookmarks.length }
+  }
+
+  async importReadingList(text, filename = '') {
+    await this.ready()
+    const parsed = parseReadLaterExport(text, filename)
+    if (parsed.format === '') {
+      throw new Error('无法识别这个文件；支持 Pocket CSV、Instapaper CSV 和 Wallabag JSON')
+    }
+    const label = READ_LATER_FORMAT_LABELS[parsed.format] ?? parsed.format
+    const entries = parsed.entries.slice(0, 1_000)
+    let imported = 0
+    let skipped = 0
+    const errors = []
+    for (let index = 0; index < entries.length; index += 1) {
+      const entry = entries[index]
+      try {
+        const result = await this.saveText({
+          title: entry.title,
+          url: entry.url,
+          text: `从 ${label} 导入的收藏，尚未抓取正文。\n\n${entry.url}`,
+          tags: entry.tags,
+          bookmark: true,
+          clippedAt: entry.addedAt,
+          status: entry.status,
+        }, { persist: false })
+        if (result.duplicate) skipped += 1
+        else imported += 1
+      } catch (error) {
+        errors.push({
+          index,
+          url: entry.url,
+          message: error instanceof Error ? error.message : String(error),
+        })
+      }
+    }
+    if (imported > 0) await this.persist()
+    return {
+      format: parsed.format,
+      formatLabel: label,
+      imported,
+      skipped,
+      errors,
+      total: parsed.entries.length,
+      truncated: parsed.entries.length > entries.length,
+    }
   }
 
   async _clipOnce(url, options = {}) {

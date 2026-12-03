@@ -802,6 +802,33 @@ test('imports bookmarks as placeholders and fetches them on demand', async (t) =
   await assert.rejects(() => inbox.importBookmarks('<p>not bookmarks</p>'), /没有找到可导入的书签链接/)
 })
 
+test('imports Pocket CSV as placeholders with tags, times and archive status', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-pocket-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const csv = `title,url,time_added,tags,status
+"Pocket 一",https://example.com/p1,1700000000,"技术,阅读",unread
+Pocket 二,https://example.com/p2,1600000000,,archived
+坏链接,not-a-url,1600000000,,unread
+`
+  const result = await inbox.importReadingList(csv, 'pocket.csv')
+  assert.equal(result.format, 'pocket')
+  assert.equal(result.imported, 2)
+  assert.equal(result.skipped, 0)
+  const items = (await inbox.list({})).items
+  assert.equal(items.length, 2)
+  assert.ok(items.every(item => item.bookmark === true))
+  const first = items.find(item => item.title === 'Pocket 一')
+  assert.deepEqual(first.tags, ['技术', '阅读'])
+  assert.equal(first.status, 'unread')
+  assert.equal(first.clippedAt, new Date(1_700_000_000_000).toISOString())
+  assert.equal(items.find(item => item.title === 'Pocket 二').status, 'archived')
+
+  const again = await inbox.importReadingList(csv, 'pocket.csv')
+  assert.equal(again.imported, 0)
+  assert.equal(again.skipped, 2)
+})
+
 test('collections group clips, filter search and survive export/import', async (t) => {
   const dirA = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-collections-a-'))
   const dirB = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-collections-b-'))
