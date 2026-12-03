@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-03** — first-run guide: empty-library three-step onboarding with a sample article, bookmarklet and import path; reopenable from the top bar (0.93.0)
 - **2026-12-03** — Chinese typography controls (font family / page width / paragraph spacing / first-line indent) and local-day daily review (0.92.0)
 - **2026-12-03** — daily review: five deterministic picks from the unread/reading pool, favouring old, short and in-progress clips, with reshuffle (0.91.0)
 - **2026-12-03** — deferred clipping: instant placeholder, background fetch, failure reason and retry, resume unfinished fetches after restart (0.90.0)

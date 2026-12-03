@@ -33,6 +33,7 @@ const state = {
   reviewOpen: false,
   reviewSeed: 0,
   reviewItems: [],
+  onboardingOpen: false,
   backupOpen: false,
   backups: [],
   readerFont: storedNumber('dsh-reader-font', 16),
@@ -74,6 +75,7 @@ const tts = {
 
 let deferredPollTimer = null
 let deferredPollToken = 0
+const ONBOARDING_DISMISS_KEY = 'dsh-onboarding-dismissed'
 
 function storedNumber(key, fallback) {
   try {
@@ -185,6 +187,12 @@ const els = {
   highlightsList: $('#highlights-list'),
   highlightsExport: $('#highlights-export'),
   highlightsClose: $('#highlights-close'),
+  onboardingToggle: $('#onboarding-toggle'),
+  onboardingPanel: $('#onboarding-panel'),
+  onboardingClose: $('#onboarding-close'),
+  onboardingSample: $('#onboarding-sample'),
+  onboardingBookmarklet: $('#onboarding-bookmarklet'),
+  onboardingImport: $('#onboarding-import'),
   reviewToggle: $('#review-toggle'),
   reviewPanel: $('#review-panel'),
   reviewSummary: $('#review-summary'),
@@ -1406,6 +1414,7 @@ function setHighlightsOpen(open) {
     void setStatsOpen(false)
     void setBackupPanelOpen(false)
     void setReviewOpen(false)
+    void setOnboardingOpen(false)
     void loadHighlights()
   }
 }
@@ -1495,6 +1504,80 @@ function renderStatsPanel() {
   }
 }
 
+function onboardingDismissed() {
+  try {
+    return localStorage.getItem(ONBOARDING_DISMISS_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function dismissOnboarding() {
+  try {
+    localStorage.setItem(ONBOARDING_DISMISS_KEY, '1')
+  } catch {
+    // Storage is optional.
+  }
+  void setOnboardingOpen(false)
+}
+
+function setOnboardingOpen(open) {
+  state.onboardingOpen = open
+  if (els.onboardingPanel) els.onboardingPanel.hidden = !open
+  if (els.onboardingToggle) els.onboardingToggle.classList.toggle('active', open)
+  if (open) {
+    void setReviewOpen(false)
+    void setStatsOpen(false)
+    setHighlightsOpen(false)
+    void setBackupPanelOpen(false)
+  }
+}
+
+function maybeShowOnboarding() {
+  if (onboardingDismissed() || state.items.length > 0) return
+  const params = new URLSearchParams(window.location.search)
+  if (params.has('clip') || params.has('text')) return
+  void setOnboardingOpen(true)
+}
+
+async function loadOnboardingSample() {
+  if (els.onboardingSample !== null) {
+    els.onboardingSample.disabled = true
+    els.onboardingSample.textContent = '加载中…'
+  }
+  try {
+    const data = await api('/save-text', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: '欢迎使用阅读箱',
+        tags: ['示例'],
+        markdown: `## 欢迎使用阅读箱
+
+这是为你准备的示例文章。阅读箱把网页正文保存为本机 Markdown，原文快照也会留在数据目录里。
+
+你可以选中任意一句话添加高亮，或在详情页点“听文章”让系统语音读出来。
+
+- 顶栏“粘贴文本”可以直接保存没有网址的笔记。
+- 左侧“订阅”可以把 RSS 最新条目收进来。
+- 搜索支持 \`tag:\`、\`is:unread\`、\`has:highlight\` 等语法。
+
+读完这篇后，点顶栏“今日”可以从待读里挑几篇。祝阅读愉快。`,
+      }),
+    })
+    dismissOnboarding()
+    await loadStats()
+    await loadList()
+    if (data.clip?.id) await select(data.clip.id)
+    toast('示例文章已加入')
+  } catch (error) {
+    toast(error.message, true)
+    if (els.onboardingSample !== null) {
+      els.onboardingSample.disabled = false
+      els.onboardingSample.textContent = '加载示例'
+    }
+  }
+}
+
 async function setReviewOpen(open) {
   state.reviewOpen = open
   if (els.reviewPanel) els.reviewPanel.hidden = !open
@@ -1503,6 +1586,7 @@ async function setReviewOpen(open) {
     void setStatsOpen(false)
     setHighlightsOpen(false)
     void setBackupPanelOpen(false)
+    void setOnboardingOpen(false)
     await loadReview()
   }
 }
@@ -1551,6 +1635,7 @@ async function setStatsOpen(open) {
     setHighlightsOpen(false)
     void setBackupPanelOpen(false)
     void setReviewOpen(false)
+    void setOnboardingOpen(false)
     await loadStats()
     renderStatsPanel()
   }
@@ -2933,6 +3018,23 @@ if (els.highlightsList) {
 }
 if (els.statsToggle) els.statsToggle.addEventListener('click', () => { void setStatsOpen(!state.statsOpen) })
 if (els.reviewToggle) els.reviewToggle.addEventListener('click', () => { void setReviewOpen(!state.reviewOpen) })
+if (els.onboardingToggle) {
+  els.onboardingToggle.addEventListener('click', () => { void setOnboardingOpen(!state.onboardingOpen) })
+}
+if (els.onboardingClose) els.onboardingClose.addEventListener('click', () => dismissOnboarding())
+if (els.onboardingSample) els.onboardingSample.addEventListener('click', () => { void loadOnboardingSample() })
+if (els.onboardingBookmarklet) {
+  els.onboardingBookmarklet.addEventListener('click', () => {
+    dismissOnboarding()
+    showBookmarkletPanel()
+  })
+}
+if (els.onboardingImport) {
+  els.onboardingImport.addEventListener('click', () => {
+    dismissOnboarding()
+    els.importFile?.click()
+  })
+}
 if (els.reviewClose) els.reviewClose.addEventListener('click', () => { void setReviewOpen(false) })
 if (els.reviewRefresh) {
   els.reviewRefresh.addEventListener('click', () => {
@@ -3168,6 +3270,7 @@ async function setBackupPanelOpen(open) {
     setStatsOpen(false)
     setHighlightsOpen(false)
     void setReviewOpen(false)
+    void setOnboardingOpen(false)
     await loadBackups()
   }
 }
@@ -3901,6 +4004,10 @@ document.addEventListener('keydown', event => {
     }
     hideSelectionToolbar()
     hideViewForm()
+    if (state.onboardingOpen) {
+      dismissOnboarding()
+      return
+    }
     if (state.reviewOpen) {
       void setReviewOpen(false)
       return
@@ -3949,5 +4056,5 @@ loadStats()
 loadViews()
 loadCollections()
 loadFeeds()
-loadList()
+void loadList().then(maybeShowOnboarding)
 setTimeout(consumeClipParam, 0)

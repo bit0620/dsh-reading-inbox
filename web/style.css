@@ -1472,6 +1472,74 @@ mark.hl.pulse {
   font-size: 13px;
 }
 
+.onboarding-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.onboarding-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.onboarding-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.onboarding-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.onboarding-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.onboarding-body strong {
+  font-size: 14px;
+}
+
+.onboarding-body p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.onboarding-step .button {
+  flex: none;
+}
+
+@media (max-width: 620px) {
+  .onboarding-step {
+    flex-wrap: wrap;
+  }
+
+  .onboarding-step .button {
+    margin-left: 36px;
+  }
+}
+
 @media (max-width: 620px) {
   .review-item {
     flex-direction: column;

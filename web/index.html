@@ -41,6 +41,7 @@
       <button type="button" id="review-toggle" class="button">今日</button>
       <button type="button" id="stats-toggle" class="button">统计</button>
       <button type="button" id="trash-toggle" class="button">回收站</button>
+      <button type="button" id="onboarding-toggle" class="button">引导</button>
       <input id="import-file" type="file" multiple accept="application/json,.json,.html,.htm,.opml,.md,.markdown,.zip,application/zip,text/markdown,text/html,text/x-opml,application/xml,text/xml" hidden>
     </header>
 
@@ -71,6 +72,44 @@
           </div>
         </div>
         <div id="review-list" class="review-list"></div>
+      </div>
+    </section>
+
+    <section id="onboarding-panel" class="text-panel" hidden>
+      <div class="onboarding-card">
+        <div class="stats-head">
+          <div>
+            <h3>欢迎使用阅读箱</h3>
+            <p>三步开始：保存第一个链接、装好书签工具、导入旧收藏。</p>
+          </div>
+          <button type="button" id="onboarding-close" class="button ghost">跳过</button>
+        </div>
+        <div class="onboarding-steps">
+          <div class="onboarding-step">
+            <span class="onboarding-number">1</span>
+            <div class="onboarding-body">
+              <strong>先看看示例文章</strong>
+              <p>加载一篇本地示例，试试阅读、划线批注、搜索和“听文章”。</p>
+            </div>
+            <button type="button" id="onboarding-sample" class="button small">加载示例</button>
+          </div>
+          <div class="onboarding-step">
+            <span class="onboarding-number">2</span>
+            <div class="onboarding-body">
+              <strong>把书签按钮拖到浏览器</strong>
+              <p>在任意网页一键保存当前链接或选中文字，不需要安装扩展。</p>
+            </div>
+            <button type="button" id="onboarding-bookmarklet" class="button small">打开书签工具</button>
+          </div>
+          <div class="onboarding-step">
+            <span class="onboarding-number">3</span>
+            <div class="onboarding-body">
+              <strong>导入以前的收藏</strong>
+              <p>支持 JSON 备份、浏览器书签 HTML、RSS OPML 和 Markdown 文件。</p>
+            </div>
+            <button type="button" id="onboarding-import" class="button small">选择文件</button>
+          </div>
+        </div>
       </div>
     </section>
 
