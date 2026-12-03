@@ -773,6 +773,27 @@ test('original HTML route returns an attachment', async () => {
   assert.match(response.body, /clip-1/)
 })
 
+test('original versions API lists snapshots and serves an archived file', async () => {
+  const inbox = {
+    async listOriginalVersions(id) {
+      return [
+        { kind: 'current', version: '', path: 'clips/x/original.html', bytes: 10 },
+        { kind: 'archived', version: 'originals/old.html', path: 'originals/old.html', bytes: 10 },
+      ]
+    },
+    async readOriginalVersion(id, version) {
+      return { buffer: Buffer.from(`archived:${id}:${version}`), contentType: 'text/html; charset=utf-8' }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const listed = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/originals'))
+  assert.equal(listed.status, 200)
+  assert.equal(JSON.parse(listed.body).versions.length, 2)
+  const archived = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/original?version=originals%2Fold.html'))
+  assert.equal(archived.status, 200)
+  assert.equal(String(archived.body), 'archived:clip-1:originals/old.html')
+})
+
 test('related API forwards the limit', async () => {
   let received
   const inbox = {

@@ -3176,6 +3176,7 @@ export class ReadingInbox {
             generatedAt: String(meta.translation.generatedAt ?? ''),
           }
         : null,
+      originalHistory: await this.listOriginalVersions(meta.id),
       annotations,
     }
   }
@@ -3553,6 +3554,58 @@ export class ReadingInbox {
     const meta = this._byId.get(String(id))
     if (meta === undefined) throw new Error(`找不到文章：${id}`)
     return readFile(join(this.dir, meta.htmlPath), 'utf8')
+  }
+
+  async listOriginalVersions(id) {
+    await this.ready()
+    const meta = this._byId.get(String(id))
+    if (meta === undefined) throw new Error(`找不到文章：${id}`)
+    const versions = [{
+      kind: 'current',
+      version: '',
+      path: meta.htmlPath,
+      bytes: Number(meta.original?.bytes) || 0,
+      sha256: String(meta.original?.sha256 ?? ''),
+      fetchedAt: String(meta.original?.fetchedAt ?? meta.clippedAt ?? ''),
+      contentType: String(meta.original?.contentType ?? 'text/html'),
+    }]
+    for (const version of Array.isArray(meta.originalVersions) ? meta.originalVersions : []) {
+      if (version === null || typeof version !== 'object' || typeof version.path !== 'string') continue
+      versions.push({
+        kind: 'archived',
+        version: version.path,
+        path: version.path,
+        bytes: Number(version.bytes) || 0,
+        sha256: String(version.sha256 ?? ''),
+        fetchedAt: String(version.fetchedAt ?? ''),
+        contentType: String(version.contentType ?? 'text/html'),
+      })
+    }
+    return versions
+  }
+
+  async readOriginalVersion(id, version) {
+    await this.ready()
+    const meta = this._byId.get(String(id))
+    if (meta === undefined) throw new Error(`找不到文章：${id}`)
+    const wanted = String(version ?? '').trim()
+    if (wanted === '') {
+      return { buffer: await readFile(join(this.dir, meta.htmlPath)), contentType: 'text/html; charset=utf-8' }
+    }
+    const versions = Array.isArray(meta.originalVersions) ? meta.originalVersions : []
+    const record = versions.find(item => item !== null && typeof item === 'object' && item.path === wanted)
+    if (record === undefined) throw new Error(`找不到原文版本：${version}`)
+    const relative = String(record.path)
+    if (relative.includes('..') || relative.startsWith('/') || relative.startsWith('\\')
+      || !relative.startsWith('originals/')) {
+      throw new Error('原文版本路径无效')
+    }
+    return {
+      buffer: await readFile(join(this.clipsDir, meta.id, relative)),
+      contentType: String(record.contentType ?? 'text/html').includes('charset')
+        ? String(record.contentType)
+        : `${String(record.contentType ?? 'text/html')}; charset=utf-8`,
+    }
   }
 
   async export(id) {

@@ -704,8 +704,25 @@ async function handleApi(req, res, url, inbox) {
       return writeError(res, 405, 'method not allowed')
     }
 
+    if (segments.length === 3 && segments[2] === 'originals') {
+      if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+      const versions = await inbox.listOriginalVersions(id)
+      return writeJson(res, 200, { ok: true, versions })
+    }
+
     if (segments.length === 3 && segments[2] === 'original') {
       if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+      const version = url.searchParams.get('version') ?? ''
+      if (version !== '') {
+        const archived = await inbox.readOriginalVersion(id, version)
+        res.writeHead(200, {
+          ...commonHeaders(archived.contentType),
+          'content-disposition': `attachment; filename="${id}.html"`,
+          'content-security-policy': "default-src 'none'; sandbox",
+        })
+        res.end(archived.buffer)
+        return
+      }
       const html = await inbox.readOriginal(id)
       res.writeHead(200, {
         ...commonHeaders('text/html; charset=utf-8'),

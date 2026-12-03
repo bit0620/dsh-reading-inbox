@@ -49,7 +49,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Agent backup/restore** — `reading_export` writes all clips, or a view/id subset, as a JSON or Markdown file under the data directory and returns the path and sha256 instead of flooding model context; JSON backups include saved views, collections and RSS subscriptions. `reading_import` restores a JSON backup placed in `imports/` or `exports/`, skips duplicates and reports per-clip errors.
 - **One-click local backup** — the “Backup” button writes a snapshot into the data directory’s `exports/` and reports path, clip count and sha256; “Restore backup” lists `exports/*.json` for one-click restore, download or delete; “Full backup” exports a ZIP with `bundle.json`, original HTML and local images for another machine.
 - **Automatic daily backup** — set `DSH_READING_INBOX_AUTO_BACKUP_DAYS` to create one `exports/auto-backup-<date>.json` snapshot per day at startup, keeping the latest `DSH_READING_INBOX_AUTO_BACKUP_KEEP` files.
-- **Archive integrity** — the first `original.html` is immutable; a re-clip stores the previous snapshot under `originals/` and records it in `meta.originalVersions`. `reading_repair` checks missing local images, downloads them again from their recorded source URLs and localizes any remaining remote images; `dryRun` reports without writing.
+- **Archive integrity** — the first `original.html` is immutable; a re-clip stores the previous snapshot under `originals/` and records it in `meta.originalVersions`. The detail view lists download links for the current and archived originals so changes can be checked. `reading_repair` checks missing local images, downloads them again from their recorded source URLs and localizes any remaining remote images; `dryRun` reports without writing.
 - **Trash** — deleting a clip moves it to the trash, where it can be restored at any time; only “delete permanently” or “empty trash” removes files. Set `DSH_READING_INBOX_TRASH_RETENTION_DAYS` to purge entries older than the retention window at startup. Trashed clips are excluded from search, collection counts and backup exports.
 - **Bulk actions** — switch the list into “Bulk” mode to select multiple clips (or select all) and change status, pin/unpin, add or remove tags, add to or remove from a collection, export the selected clips, or move them to the trash at once; the agent can do the same with `reading_bulk`.
 - **RSS/Atom import** — click “RSS” and paste a feed URL to import its latest entries as placeholders with title, summary, author, date and source; full text can be fetched from the detail view, or auto-fetch can be enabled so new entries arrive as full articles. Duplicate URLs are skipped.
@@ -90,7 +90,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.105.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.106.0`.
 
 From GitHub:
 
@@ -145,6 +145,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 31. “AI 翻译” in the detail view generates a Chinese translation and stores it locally; the button toggles between original and translation. It is hidden when no DSH default model is configured.
 32. Use “Rules” in the top bar (or ask the agent to call `reading_rules`) to create an automation rule such as “add tag AI and archive clips whose title contains AI”; rules apply only to new clips, not existing ones.
 33. Paste a PDF URL to extract page text into Markdown; scanned or encrypted PDFs may yield no text, so keep the source link or use a dedicated PDF tool.
+34. The detail view lists original-version downloads; after several refreshes you can download old snapshots to compare changes.
 
 ### Ask the agent
 
@@ -294,7 +295,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 217 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 218 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -311,12 +312,13 @@ Layout:
 
 ## Limits and roadmap
 
-0.105.0 is deliberately small:
+0.106.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
 - [x] Chinese-site content roots (WeChat/Zhihu/CSDN/Juejin/Jianshu) and lazy images (`data-*` / `srcset` / noscript / Referer).
 - [x] PDF full-text clipping (page-by-page text extraction with page headings; scanned/encrypted PDFs still need a dedicated tool).
+- [x] Original version history (download current and archived `originals/` snapshots from the detail view).
 - [x] Browser bookmark HTML import (placeholders with fetch-on-demand).
 - [x] Optional Manifest V3 browser extension (right-click a page to save its rendered DOM, or a link/selection to open the inbox; loopback addresses only).
 - [x] Local backup/restore is built in; cross-device sync is still out of scope and the directory remains portable.

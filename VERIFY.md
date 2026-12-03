@@ -672,6 +672,12 @@ dsh --profile inbox-web --no-open --port 4191
 2. 详情页“原始 HTML”应为可阅读的抽取文本页面（不是二进制 PDF）；源链接仍可打开原 PDF。
 3. 扫描版/加密 PDF 抽不出文字时应返回明确错误；超过 `DSH_READING_INBOX_PDF_MAX_PAGES` 的 PDF 应被拒绝。
 
+### 3.73 原文版本历史
+
+1. 对同一篇文章多次重新抓取，详情页标题下方应出现“当前”和若干旧版本的下载入口。
+2. 下载当前和旧版本 HTML，内容应对应不同抓取时间；`GET /api/items/<id>/originals` 返回版本列表。
+3. 不存在的 version 或越界路径应返回错误，不能读取数据目录外的文件。
+
 ## 7. 清理
 
 测试 profile 可以保留，也可以删除：

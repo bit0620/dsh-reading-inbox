@@ -50,7 +50,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **Agent 备份/恢复**：`reading_export` 把全部或按视图/ID 选中的文章导出成 JSON 或 Markdown 文件，返回路径与 sha256，不把整个备份塞进模型上下文；JSON 备份同时包含视图、合集和 RSS 订阅源。`reading_import` 从数据目录的 `imports/` 或 `exports/` 恢复 JSON 备份，重复项跳过并报告错误。
 - **本地一键备份**：顶栏“备份”把当前阅读箱写入数据目录 `exports/`，返回备份路径、篇数与 sha256；“恢复备份”列出 `exports/*.json`，可直接恢复、下载或删除；“完整备份”导出含 `bundle.json`、原文和本地图片的 ZIP，可在另一台机器导入恢复。
 - **自动每日备份**：设置 `DSH_READING_INBOX_AUTO_BACKUP_DAYS` 后，启动时每天自动在 `exports/auto-backup-<日期>.json` 生成一次快照，并按 `DSH_READING_INBOX_AUTO_BACKUP_KEEP` 保留最近几份。
-- **归档完整性**：首次抓取的 `original.html` 不可变；重新抓取会把旧快照存进 `originals/` 并记入 `meta.originalVersions`。`reading_repair` 可检查缺失的本地图片，按记录的源地址重新下载，并把剩余远程图片本地化；`dryRun` 只报告不写入。
+- **归档完整性**：首次抓取的 `original.html` 不可变；重新抓取会把旧快照存进 `originals/` 并记入 `meta.originalVersions`。详情页会列出当前和历次归档原文的下载入口，便于核对改动。`reading_repair` 可检查缺失的本地图片，按记录的源地址重新下载，并把剩余远程图片本地化；`dryRun` 只报告不写入。
 - **回收站**：删除文章会先移入回收站，可以随时恢复；只有“彻底删除”或“清空回收站”才会移除文件。设置 `DSH_READING_INBOX_TRASH_RETENTION_DAYS` 后，启动时会自动清理超过保留天数的条目。回收站内容不参与检索、合集计数和备份导出。
 - **批量操作**：列表进入“批量”模式后可多选文章或一键全选，一次修改状态、置顶状态、加标签或移除标签、加入或移出合集、导出选中文章或移入回收站；Agent 可用 `reading_bulk` 完成同样的批量更新/删除。
 - **RSS/Atom 订阅导入**：点“RSS”粘贴订阅地址，即可把最新条目导入阅读箱；条目默认先保存标题、摘要、作者、日期和来源，详情页再按需抓取完整正文；也可开启“自动抓取正文”，让新条目直接保存全文。重复 URL 自动跳过。
@@ -91,7 +91,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.105.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.106.0`。
 
 直接从 GitHub 安装：
 
@@ -146,6 +146,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 31. 详情页“AI 翻译”会生成中文译文并保存到本机，按钮可在原文/译文之间切换；没有配置 DSH 默认模型时按钮不显示。
 32. 顶栏“规则”可新建关键词规则，例如“标题含 AI 的新文章自动加标签 AI 并归档”；也可以让 Agent 用 `reading_rules` 管理。规则只对新剪藏生效，不会批量改动旧文章。
 33. 粘贴 PDF 链接会抽取逐页文字并保存为 Markdown；扫描版或加密 PDF 可能抽不出文字，请保留源链接或使用专门的 PDF 工具。
+34. 详情页标题下方会列出原文版本下载入口；重新抓取多次后，可下载旧快照核对内容变化。
 
 ### 让 Agent 帮你
 
@@ -295,7 +296,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 217 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 218 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -312,12 +313,13 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.105.0，刻意不做大而全：
+当前版本是 0.106.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
 - [x] 中文站点正文适配（公众号/知乎/CSDN/掘金/简书容器）与懒加载图片（`data-*` / `srcset` / noscript / Referer）。
 - [x] PDF 全文剪藏（逐页抽取文字并按页分节保存；扫描版/加密 PDF 仍需专用工具）。
+- [x] 原文版本历史（详情页下载当前与 `originals/` 归档快照）。
 - [x] 浏览器书签 HTML 导入（占位条目 + 详情页一键抓取）。
 - [x] 可选浏览器扩展（Manifest V3，右键网页优先保存渲染后 DOM、链接/选中文字打开阅读箱；只接受本机地址）。
 - [x] 本地备份/恢复已内置；跨设备同步暂不做，数据目录仍可直接复制。

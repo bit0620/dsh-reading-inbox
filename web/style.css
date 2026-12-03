@@ -516,6 +516,28 @@ button.primary:disabled { opacity: .55; cursor: default; }
 .detail-sub a { color: var(--accent-text); text-decoration: none; }
 .detail-sub a:hover { text-decoration: underline; }
 
+.original-history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.original-history a {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+
+.original-history a:hover {
+  border-color: var(--accent);
+}
+
 .actions {
   display: flex;
   gap: 6px;

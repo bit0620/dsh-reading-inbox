@@ -2152,6 +2152,14 @@ function renderDetail() {
   const published = item.published ? `<span>${escapeHtml(item.published.slice(0, 10))}</span><span>·</span>` : ''
   const truncated = item.truncated ? '<p class="article-note">原文较长，保存时已截断。</p>' : ''
   const sourceLink = item.url ? `<a href="${escapeAttr(item.url)}" target="_blank" rel="noopener noreferrer">打开原文</a>` : ''
+  const originalHistory = Array.isArray(item.originalHistory) ? item.originalHistory : []
+  const originalHistoryBlock = originalHistory.length <= 1
+    ? ''
+    : `<div class="original-history"><span>原文版本：</span>${originalHistory.map(version => {
+        const label = version.kind === 'current' ? '当前' : (String(version.fetchedAt ?? '').slice(0, 10) || '历史')
+        const href = `./api/items/${encodeURIComponent(item.id)}/original${version.version ? `?version=${encodeURIComponent(version.version)}` : ''}`
+        return `<a href="${href}" download="${escapeAttr(item.id)}-${version.kind}.html">${escapeHtml(label)}</a>`
+      }).join('')}</div>`
   const annotations = Array.isArray(item.annotations) ? item.annotations : []
   const annotationMeta = annotations.length > 0
     ? `<span>·</span><span>${annotations.length} 批注</span>`
@@ -2230,6 +2238,7 @@ function renderDetail() {
       <div class="detail-sub">
         ${author}${published}${sourceLink}
       </div>
+      ${originalHistoryBlock}
       <div class="actions">
         <button type="button" class="button ghost mobile-back" data-action="back">返回</button>
         <button type="button" class="button ghost" data-action="prev-item"${itemIndex <= 0 ? ' disabled' : ''}>上一篇</button>

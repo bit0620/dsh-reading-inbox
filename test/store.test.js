@@ -492,6 +492,13 @@ test('clip with local assets stores images and provenance', async (t) => {
   const version = await readFile(join(dir, 'clips', clip.id, refreshedMeta.originalVersions[0].path), 'utf8')
   assert.equal(version, firstOriginal)
   assert.equal(refreshedMeta.provenance.originalBytes, Buffer.byteLength(firstOriginal, 'utf8'))
+  const versions = await inbox.listOriginalVersions(clip.id)
+  assert.equal(versions.length, 2)
+  assert.equal(versions[0].kind, 'current')
+  assert.equal(versions[1].kind, 'archived')
+  const archived = await inbox.readOriginalVersion(clip.id, versions[1].version)
+  assert.equal(archived.buffer.toString('utf8'), firstOriginal)
+  assert.equal((await inbox.get(clip.id)).originalHistory.length, 2)
 
   await rm(join(dir, 'clips', clip.id, 'assets', file))
   const repaired = await inbox.repairClip(clip.id)
