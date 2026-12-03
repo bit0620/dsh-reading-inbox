@@ -4367,6 +4367,10 @@ export class ReadingInbox {
               existing.fullText = raw.fullText
               feedsDirty = true
             }
+            if (Number.isInteger(raw.refreshMinutes) && existing.refreshMinutes !== raw.refreshMinutes) {
+              existing.refreshMinutes = Math.max(0, Math.min(10_080, raw.refreshMinutes))
+              feedsDirty = true
+            }
             if (raw.includeKeywords !== undefined) {
               const next = normalizeFeedKeywords(raw.includeKeywords)
               if (JSON.stringify(next) !== JSON.stringify(existing.includeKeywords ?? [])) {
@@ -4385,6 +4389,7 @@ export class ReadingInbox {
           }
           const feed = await this.upsertFeed(feedUrl, raw.title || feedUrl, raw.site || '', raw.tags, {
             fullText: typeof raw.fullText === 'boolean' ? raw.fullText : undefined,
+            refreshMinutes: Number.isInteger(raw.refreshMinutes) ? raw.refreshMinutes : undefined,
             includeKeywords: raw.includeKeywords,
             excludeKeywords: raw.excludeKeywords,
           })

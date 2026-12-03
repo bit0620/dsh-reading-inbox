@@ -2097,10 +2097,11 @@ test('export and import bundles include feed subscriptions', async (t) => {
   const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirA }))
   await inbox.importOpml('<opml><body><outline text="A" xmlUrl="https://example.com/a.xml"/></body></opml>')
   const [saved] = await inbox.listFeeds()
-  await inbox.updateFeed(saved.id, { fullText: true })
+  await inbox.updateFeed(saved.id, { fullText: true, refreshMinutes: 45 })
   const bundle = await inbox.exportBundle()
   assert.equal(bundle.feeds.length, 1)
   assert.equal(bundle.feeds[0].fullText, true)
+  assert.equal(bundle.feeds[0].refreshMinutes, 45)
   const target = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
   await target.importOpml('<opml><body><outline text="A" xmlUrl="https://example.com/a.xml"/></body></opml>')
   const result = await target.importBundle(bundle)
@@ -2108,6 +2109,7 @@ test('export and import bundles include feed subscriptions', async (t) => {
   const restored = (await target.listFeeds())[0]
   assert.equal(restored.url, 'https://example.com/a.xml')
   assert.equal(restored.fullText, true)
+  assert.equal(restored.refreshMinutes, 45)
 })
 
 test('exportEpub writes an EPUB buffer for selected clips', async (t) => {
