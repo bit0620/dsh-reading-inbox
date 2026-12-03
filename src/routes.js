@@ -142,6 +142,29 @@ async function handleApi(req, res, url, inbox) {
     })
   }
 
+  if (segments[0] === 'rules' && segments.length === 1) {
+    if (method === 'GET') {
+      const rules = await inbox.listRules()
+      return writeJson(res, 200, { ok: true, rules, total: rules.length })
+    }
+    if (method === 'POST') {
+      const body = await readJsonBody(req)
+      return writeJson(res, 200, { ok: true, rule: await inbox.createRule(body) })
+    }
+    return writeError(res, 405, 'method not allowed')
+  }
+
+  if (segments[0] === 'rules' && segments.length === 2) {
+    const id = decodeSegment(segments[1])
+    if (method === 'PATCH') {
+      return writeJson(res, 200, { ok: true, rule: await inbox.updateRule(id, await readJsonBody(req)) })
+    }
+    if (method === 'DELETE') {
+      return writeJson(res, 200, { ok: true, ...await inbox.deleteRule(id) })
+    }
+    return writeError(res, 405, 'method not allowed')
+  }
+
   if (segments[0] === 'import-html' && segments.length === 1) {
     if (method !== 'POST') return writeError(res, 405, 'method not allowed')
     const body = await readJsonBody(req, 8 * 1024 * 1024)

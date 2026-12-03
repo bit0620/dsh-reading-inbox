@@ -34,6 +34,10 @@ function collectTools() {
       async listAnnotations() { return [annotation] },
       async updateAnnotation() { return annotation },
       async deleteAnnotation() { return { count: 0 } },
+      async listRules() { return [] },
+      async createRule(input) { return { id: 'rule-1', ...input } },
+      async updateRule(id, patch) { return { id, ...patch } },
+      async deleteRule() { return { count: 0 } },
       async enrich(id) {
         return { id, summary: '摘要', aiTags: ['AI标签'], provider: 'fake', model: 'fake-1' }
       },
@@ -219,6 +223,19 @@ test('reading_translate forwards id and renders translated Markdown', async () =
   assert.equal(result.provider, 'fake')
   assert.match(tool.output.render({}, result)[0].text, /译文 clip-1/)
   await assert.rejects(() => tool.execute({}, {}), /requires `id`/)
+})
+
+test('reading_rules lists, creates and deletes rules', async () => {
+  const tools = collectTools()
+  const tool = tools.get('reading_rules')
+  assert.ok(tool)
+  const listed = await tool.execute({ action: 'list' })
+  assert.deepEqual(listed.rules, [])
+  const created = await tool.execute({ action: 'create', name: 'AI', keywords: ['AI'], actions: { addTags: ['AI'] } })
+  assert.equal(created.rule.id, 'rule-1')
+  const deleted = await tool.execute({ action: 'delete', ruleId: 'rule-1' })
+  assert.equal(deleted.ok, true)
+  await assert.rejects(() => tool.execute({ action: 'create', keywords: ['x'] }), /requires `name`/)
 })
 
 test('reading_digest exposes AI digest generation', async () => {

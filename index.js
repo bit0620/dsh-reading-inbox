@@ -136,6 +136,7 @@ export function apply(ctx) {
         '当用户一次要处理多篇文章（批量标记已读/未读、加标签、移入合集或删除）时，调用 reading_bulk：update 传 ids 和 status/addTags/removeTags/collectionId，trash 传 ids 批量移入回收站。', '当用户要求划线、高亮、批注、标记重点时，调用 reading_highlight：create 传 clip id 和原文中的 quote，可选 note/color；list 查看已有批注；update/delete 需要 annotationId。',
         '当用户要求总结、写摘要或自动打标签时，调用 reading_enrich；它使用 DSH 的默认模型，结果写回阅读箱。',
         '当用户要求翻译文章或做双语阅读时，调用 reading_translate；它使用 DSH 的默认模型，译文缓存到文章目录。',
+        '当用户要求自动整理新文章时，调用 reading_rules 创建或管理关键词规则；规则只对之后的新剪藏生效。',
         '当用户要求生成阅读简报、每日摘要或未读文章总结时，调用 reading_digest；它使用 DSH 的默认模型输出 Markdown 简报。',
         '不要编造阅读箱里没有的内容；如果搜索没有结果，明确说没有保存过。',
       ].join(''),

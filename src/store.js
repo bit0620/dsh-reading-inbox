@@ -18,6 +18,7 @@ import { fetchBinary, fetchHtml } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, parseFrontmatter, renderMarkdown, renderedText } from './markdown.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
 import { obsidianFileName, rewriteObsidianAssetPaths, uniqueObsidianName } from './obsidian.js'
+import { MAX_RULES, normalizeRule, ruleHaystack, ruleMatches } from './rules.js'
 import { splitTranslationChunks } from './translation.js'
 import { buildCitation, extractParagraphs, matchTerms, packEvidence, rankEvidenceForClip, scoreTerms } from './evidence.js'
 import { parseReadLaterExport, READ_LATER_FORMAT_LABELS } from './readlater.js'
@@ -387,6 +388,7 @@ export class ReadingInbox {
     this.viewsPath = join(this.dir, 'views.json')
     this.collectionsPath = join(this.dir, 'collections.json')
     this.feedsPath = join(this.dir, 'feeds.json')
+    this.rulesPath = join(this.dir, 'rules.json')
     this.trashDir = join(this.dir, 'trash')
     this.trashPath = join(this.dir, 'trash.json')
     this.warnings = []
@@ -396,6 +398,7 @@ export class ReadingInbox {
     this._byUrl = new Map()
     this._collections = []
     this._feeds = []
+    this._rules = []
     this._trash = []
     this._trashIds = new Set()
     this._search = null
@@ -458,6 +461,7 @@ export class ReadingInbox {
     }
     this._collections = await this.readCollections()
     this._feeds = await this.readFeeds()
+    this._rules = await this.readRules()
     this._trash = await this.readTrash()
     this._trashIds = new Set(this._trash.map(item => item.id))
     return this
@@ -841,6 +845,129 @@ export class ReadingInbox {
       await writeJsonAtomic(this.viewsPath, { version: 1, views: next })
       return { count: next.length }
     })
+  }
+
+  async readRules() {
+    try {
+      const raw = await readFile(this.rulesPath, 'utf8')
+      const parsed = JSON.parse(raw)
+      const source = Array.isArray(parsed?.rules) ? parsed.rules : []
+      const seen = new Set()
+      const result = []
+      for (const item of source) {
+        if (item === null || typeof item !== 'object') continue
+        const rule = normalizeRule(item, typeof item.id === 'string' ? item.id : '')
+        if (rule.id === '' || seen.has(rule.id)) continue
+        seen.add(rule.id)
+        result.push(rule)
+        if (result.length >= MAX_RULES) break
+      }
+      return result
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        this.warnings.push(`规则读取失败：${error instanceof Error ? error.message : String(error)}`)
+      }
+      return []
+    }
+  }
+
+  async writeRules() {
+    await writeJsonAtomic(this.rulesPath, { version: 1, rules: this._rules })
+  }
+
+  async listRules() {
+    await this.ready()
+    return this._rules.map(rule => ({
+      ...rule,
+      actions: { ...rule.actions, addTags: [...rule.actions.addTags] },
+    }))
+  }
+
+  async createRule(input = {}) {
+    await this.ready()
+    return this._withMutation(async () => {
+      if (this._rules.length >= MAX_RULES) throw new Error(`规则数量不能超过 ${MAX_RULES}`)
+      const now = nowIso()
+      let id = `rule-${digest(`${input.name ?? ''}\n${now}`, 10)}`
+      let counter = 2
+      while (this._rules.some(rule => rule.id === id)) {
+        id = `rule-${digest(`${input.name ?? ''}\n${now}\n${counter}`, 10)}`
+        counter += 1
+      }
+      const rule = normalizeRule({ ...input, id }, id)
+      if (rule.keywords.length === 0) throw new Error('规则需要至少一个关键词')
+      this._rules.push(rule)
+      await this.writeRules()
+      return { ...rule, actions: { ...rule.actions, addTags: [...rule.actions.addTags] } }
+    })
+  }
+
+  async updateRule(id, patch = {}) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const index = this._rules.findIndex(rule => rule.id === String(id))
+      if (index === -1) throw new Error(`找不到规则：${id}`)
+      const existing = this._rules[index]
+      const merged = {
+        ...existing,
+        ...patch,
+        id: existing.id,
+        actions: {
+          ...existing.actions,
+          ...(patch.actions !== null && typeof patch.actions === 'object' ? patch.actions : {}),
+        },
+      }
+      const rule = normalizeRule(merged, existing.id)
+      if (rule.keywords.length === 0) throw new Error('规则需要至少一个关键词')
+      this._rules[index] = rule
+      await this.writeRules()
+      return { ...rule, actions: { ...rule.actions, addTags: [...rule.actions.addTags] } }
+    })
+  }
+
+  async deleteRule(id) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const before = this._rules.length
+      this._rules = this._rules.filter(rule => rule.id !== String(id))
+      if (this._rules.length === before) throw new Error(`找不到规则：${id}`)
+      await this.writeRules()
+      return { count: this._rules.length }
+    })
+  }
+
+  applyRulesToMeta(meta, markdown) {
+    const haystack = ruleHaystack({
+      title: meta.title,
+      url: meta.url,
+      site: meta.site,
+      content: markdown,
+    })
+    for (const rule of this._rules) {
+      if (rule.enabled !== true || !ruleMatches(rule, haystack)) continue
+      const tags = normalizeTags([...(meta.tags ?? []), ...rule.actions.addTags])
+      if (tags.length !== (meta.tags ?? []).length) {
+        const sources = { ...(meta.tagSources ?? {}) }
+        for (const tag of rule.actions.addTags) {
+          if (sources[tag] === undefined) sources[tag] = 'user'
+        }
+        meta.tags = tags
+        meta.tagSources = sources
+      }
+      if (rule.actions.status !== '' && STATUSES.has(rule.actions.status)) {
+        meta.status = rule.actions.status
+      }
+      if (rule.actions.pin === true) meta.pinned = true
+      if (rule.actions.collectionId !== '') {
+        const collection = this.findCollection(rule.actions.collectionId)
+        if (collection !== undefined) {
+          const ids = normalizeCollectionIds(meta.collectionIds)
+          if (!ids.includes(collection.id) && ids.length < MAX_COLLECTIONS_PER_CLIP) {
+            meta.collectionIds = [...ids, collection.id]
+          }
+        }
+      }
+    }
   }
 
   async readCollections() {
@@ -2046,6 +2173,7 @@ export class ReadingInbox {
         htmlPath: `clips/${id}/original.html`,
         metaPath: `clips/${id}/meta.json`,
       }
+      this.applyRulesToMeta(meta, markdown)
       if (input.bookmark === true) meta.bookmark = true
       if (typeof input.feedId === 'string' && input.feedId !== '') meta.feedId = input.feedId.slice(0, 120)
       meta.original = originalInfo(originalHtml, meta.htmlPath, meta.clippedAt, {
@@ -2410,6 +2538,7 @@ export class ReadingInbox {
         htmlPath: `clips/${id}/original.html`,
         metaPath: `clips/${id}/meta.json`,
       }
+      this.applyRulesToMeta(meta, markdown)
       meta.original = originalInfo(fetched.html, meta.htmlPath, now, {
         contentType: fetched.contentType,
         charset: fetched.charset,

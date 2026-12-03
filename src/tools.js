@@ -540,6 +540,90 @@ export function registerTools(ctx, { inbox }) {
   })
 
   ctx.tools.register({
+    name: 'reading_rules',
+    description:
+      'Manage automatic organisation rules. Rules match new clips by keywords in title/url/site/body and can add tags, ' +
+      'set status, pin, or add the clip to a collection. action list/create/update/delete; use this when the user asks ' +
+      'to automatically tag, archive or group newly clipped articles.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['list', 'create', 'update', 'delete'] },
+        ruleId: { type: 'string', description: 'Rule id for update/delete.' },
+        name: { type: 'string', description: 'Rule name.' },
+        keywords: { type: 'array', items: { type: 'string' }, description: 'Keywords to match, max 20.' },
+        field: { type: 'string', enum: ['all', 'title', 'url', 'site', 'content'], description: 'Field to search; default all.' },
+        match: { type: 'string', enum: ['any', 'all'], description: 'Match any or all keywords; default any.' },
+        actions: {
+          type: 'object',
+          additionalProperties: true,
+          properties: {
+            addTags: { type: 'array', items: { type: 'string' } },
+            status: { type: 'string', enum: ['unread', 'reading', 'read', 'archived'] },
+            pin: { type: 'boolean' },
+            collectionId: { type: 'string' },
+          },
+        },
+      },
+      required: ['action'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          rules: { type: 'array', items: { type: 'object', additionalProperties: true } },
+          rule: { type: 'object', additionalProperties: true },
+          count: { type: 'integer' },
+        },
+        required: ['ok'],
+      },
+      render: (args, value) => {
+        if (Array.isArray(value.rules)) {
+          if (value.rules.length === 0) return text('（还没有自动规则）')
+          return text([
+            `自动规则：${value.rules.length} 条`,
+            ...value.rules.map(rule => `- [${rule.enabled ? 'x' : ' '}] ${rule.name} (${rule.id}): ${rule.keywords.join(' / ')}`),
+          ].join('\n'))
+        }
+        if (value.rule) return text(`规则已保存：${value.rule.name}（${value.rule.id}）`)
+        return text(`规则已删除；剩余 ${value.count ?? 0} 条`)
+      },
+    },
+    timeoutMs: 15_000,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      const action = args?.action
+      if (action === 'list') return { ok: true, rules: await inbox.listRules() }
+      if (action === 'create') {
+        if (typeof args.name !== 'string' || args.name.trim() === '') throw new Error('reading_rules create requires `name`')
+        return { ok: true, rule: await inbox.createRule({
+          name: args.name,
+          keywords: args.keywords,
+          field: args.field,
+          match: args.match,
+          actions: args.actions,
+        }) }
+      }
+      if (action === 'update') {
+        if (typeof args.ruleId !== 'string' || args.ruleId.trim() === '') throw new Error('reading_rules update requires `ruleId`')
+        const patch = {}
+        for (const key of ['name', 'keywords', 'field', 'match', 'actions']) {
+          if (args[key] !== undefined) patch[key] = args[key]
+        }
+        return { ok: true, rule: await inbox.updateRule(args.ruleId, patch) }
+      }
+      if (action === 'delete') {
+        if (typeof args.ruleId !== 'string' || args.ruleId.trim() === '') throw new Error('reading_rules delete requires `ruleId`')
+        return { ok: true, ...await inbox.deleteRule(args.ruleId) }
+      }
+      throw new Error(`未知 action：${action}`)
+    },
+  })
+
+  ctx.tools.register({
     name: 'reading_stats',
     description:
       'Show an overview of the read-later library: clip counts by status, total words, annotations, collections, ' +
