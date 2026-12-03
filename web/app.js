@@ -663,7 +663,9 @@ function renderFeeds() {
     refresh.type = 'button'
     refresh.className = 'view-name'
     const unread = Number(feed.unread) || 0
-    refresh.textContent = `${feed.title || feed.url} ${unread}/${feed.count}`
+    const filterCount = (Array.isArray(feed.includeKeywords) ? feed.includeKeywords.length : 0)
+      + (Array.isArray(feed.excludeKeywords) ? feed.excludeKeywords.length : 0)
+    refresh.textContent = `${feed.title || feed.url} ${unread}/${feed.count}${filterCount > 0 ? ' · 过滤' : ''}`
     refresh.title = `${feed.url}；${feed.count} 篇，${unread} 篇未读；点击刷新`
     refresh.dataset.feedId = feed.id
     const filter = document.createElement('button')
@@ -672,6 +674,12 @@ function renderFeeds() {
     filter.textContent = '过滤'
     filter.title = '设置订阅关键词过滤'
     filter.dataset.feedFilter = feed.id
+    const rename = document.createElement('button')
+    rename.type = 'button'
+    rename.className = 'view-auto'
+    rename.textContent = '✎'
+    rename.title = '重命名订阅'
+    rename.dataset.feedRename = feed.id
     const markRead = document.createElement('button')
     markRead.type = 'button'
     markRead.className = 'view-auto'
@@ -693,7 +701,7 @@ function renderFeeds() {
     remove.textContent = '×'
     remove.title = '退订（已导入文章保留）'
     remove.dataset.removeFeed = feed.id
-    chip.append(refresh, filter, markRead, auto, remove)
+    chip.append(refresh, filter, rename, markRead, auto, remove)
     fragment.append(chip)
   }
   els.feeds.replaceChildren(fragment)
@@ -760,6 +768,29 @@ async function fetchPendingArticles() {
     await loadStats()
     await loadFeeds()
     await loadList()
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+async function renameFeed(id) {
+  const feed = state.feeds.find(item => item.id === id)
+  if (feed === undefined) return
+  const name = window.prompt('重命名订阅：', feed.title || feed.url)
+  if (name === null) return
+  const value = name.trim()
+  if (value === '' || value === feed.title) return
+  try {
+    const data = await api(`/feeds/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ title: value }),
+    })
+    if (data.feed !== undefined) {
+      state.feeds = state.feeds.map(item => item.id === data.feed.id ? data.feed : item)
+      renderFeeds()
+      renderFeedFilter()
+    }
+    toast('订阅已重命名')
   } catch (error) {
     toast(error.message, true)
   }
@@ -4329,6 +4360,12 @@ if (els.feeds) {
     if (filter !== null) {
       event.stopPropagation()
       void editFeedFilters(filter.dataset.feedFilter)
+      return
+    }
+    const rename = event.target.closest('[data-feed-rename]')
+    if (rename !== null) {
+      event.stopPropagation()
+      void renameFeed(rename.dataset.feedRename)
       return
     }
     const markRead = event.target.closest('[data-feed-mark-read]')

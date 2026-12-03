@@ -1069,6 +1069,10 @@ export function registerTools(ctx, { inbox }) {
           type: 'boolean',
           description: 'For update: true to fetch full article bodies automatically on every refresh, false to keep summaries only.',
         },
+        title: {
+          type: 'string',
+          description: 'For update: new subscription display title.',
+        },
         includeKeywords: {
           type: 'array',
           items: { type: 'string' },
@@ -1196,9 +1200,10 @@ export function registerTools(ctx, { inbox }) {
         if (typeof args.id !== 'string' || args.id.trim() === '') throw new Error('reading_feeds update requires `id`')
         const patch = {}
         if (typeof args.fullText === 'boolean') patch.fullText = args.fullText
+        if (typeof args.title === 'string' && args.title.trim() !== '') patch.title = args.title
         if (Array.isArray(args.includeKeywords)) patch.includeKeywords = args.includeKeywords
         if (Array.isArray(args.excludeKeywords)) patch.excludeKeywords = args.excludeKeywords
-        if (Object.keys(patch).length === 0) throw new Error('reading_feeds update requires `fullText`, `includeKeywords` or `excludeKeywords`')
+        if (Object.keys(patch).length === 0) throw new Error('reading_feeds update requires `fullText`, `title`, `includeKeywords` or `excludeKeywords`')
         await inbox.updateFeed(args.id, patch)
         return { ok: true, feeds: await inbox.listFeeds() }
       }

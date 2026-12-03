@@ -22,6 +22,7 @@ const annotation = {
 function collectTools() {
   const tools = new Map()
   let feedFullText = false
+  let feedTitle = '测试订阅'
   registerTools({
     tools: {
       register(definition) {
@@ -126,7 +127,7 @@ function collectTools() {
         return [{
           id: 'feed-1',
           url: 'https://example.com/feed.xml',
-          title: '测试订阅',
+          title: feedTitle,
           site: 'https://example.com',
           tags: [],
           fullText: feedFullText,
@@ -151,10 +152,11 @@ function collectTools() {
       },
       async updateFeed(id, patch) {
         feedFullText = patch.fullText === true
+        if (typeof patch.title === 'string' && patch.title.trim() !== '') feedTitle = patch.title
         return {
           id,
           url: 'https://example.com/feed.xml',
-          title: '测试订阅',
+          title: feedTitle,
           site: 'https://example.com',
           tags: [],
           fullText: feedFullText,
@@ -554,6 +556,8 @@ test('reading_feeds lists, refreshes and removes subscriptions', async () => {
   const updated = await tool.execute({ action: 'update', id: 'feed-1', fullText: true }, {})
   assert.equal(updated.feeds[0].fullText, true)
   assert.match(tool.output.render({ action: 'update', id: 'feed-1' }, updated)[0].text, /已开启「测试订阅」自动抓取正文/)
+  const renamed = await tool.execute({ action: 'update', id: 'feed-1', title: '新订阅名' }, {})
+  assert.equal(renamed.feeds[0].title, '新订阅名')
   await assert.rejects(() => tool.execute({ action: 'update', id: 'feed-1' }, {}), /fullText/)
 
   const refreshed = await tool.execute({ action: 'refresh' }, {})
