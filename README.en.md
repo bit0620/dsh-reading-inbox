@@ -47,7 +47,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Tag sources** — every tag records whether it came from you, the default-tag setting, page extraction or AI. AI tags carry an “AI” badge in the list and detail view, hover shows the source, and regenerating a summary replaces only AI-sourced tags.
 - **Collections** — group clips into custom lists or reading queues; filter and rename from the left-panel collection bar, add or remove a clip in the detail view, and deleting a collection never deletes its clips. The agent manages collections with `reading_collections`; search accepts `collection:<name>`.
 - **Agent backup/restore** — `reading_export` writes all clips, or a view/id subset, as a JSON or Markdown file under the data directory and returns the path and sha256 instead of flooding model context; JSON backups include saved views, collections and RSS subscriptions. `reading_import` restores a JSON backup placed in `imports/` or `exports/`, skips duplicates and reports per-clip errors.
-- **One-click local backup** — the “Backup” button writes a snapshot into the data directory’s `exports/` and reports path, clip count and sha256; “Restore backup” lists `exports/*.json` for one-click restore, download or delete; “Full backup” exports a ZIP with `bundle.json`, original HTML and local images for another machine.
+- **One-click local backup** — the “Backup” button writes a snapshot into the data directory’s `exports/` and reports path, clip count and sha256; “Restore backup” lists `exports/*.json` for one-click restore, download or delete; “Full backup” exports a ZIP with `bundle.json`, original HTML and local images for another machine. Backups preserve read days, AI translations and feed keyword filters.
 - **Automatic daily backup** — set `DSH_READING_INBOX_AUTO_BACKUP_DAYS` to create one `exports/auto-backup-<date>.json` snapshot per day at startup, keeping the latest `DSH_READING_INBOX_AUTO_BACKUP_KEEP` files.
 - **Archive integrity** — the first `original.html` is immutable; a re-clip stores the previous snapshot under `originals/` and records it in `meta.originalVersions`. The detail view lists download links for the current and archived originals so changes can be checked. `reading_repair` checks missing local images, downloads them again from their recorded source URLs and localizes any remaining remote images; `dryRun` reports without writing.
 - **Trash** — deleting a clip moves it to the trash, where it can be restored at any time; only “delete permanently” or “empty trash” removes files. Set `DSH_READING_INBOX_TRASH_RETENTION_DAYS` to purge entries older than the retention window at startup. Trashed clips are excluded from search, collection counts and backup exports.
@@ -75,7 +75,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Daily highlight review** — “Today’s review” in the highlights panel resurfaces up to five older highlights each day, preferring ones never reviewed or reviewed longest ago. “Got it” records a review count, “Skip” moves on, and “Open article” returns to the source passage. Fully local; no model call.
 - **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, a 14-day clipping activity chart (click a bar to filter by date), plus top tags and source sites that filter the list when clicked. It also shows today’s read count against `DSH_READING_INBOX_DAILY_GOAL` and the consecutive-day reading streak.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title, tags and annotations are boosted, annotation quotes and notes are searchable, and matched terms are highlighted in results. No model call.
-- **Search grammar and saved views** — `tag:security`, `is:unread`, `is:pinned`, `is:bookmark`, `collection:reading-list`, `site:example.com`, `feed:feed-name`, `date:2026-12-01`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note`, `has:image`; results include a matched snippet; save frequent queries as views and rename them. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
+- **Search grammar and saved views** — `tag:security`, `is:unread`, `is:pinned`, `is:bookmark`, `collection:reading-list`, `site:example.com`, `feed:feed-name`, `title:keyword`, `author:name`, `date:2026-12-01`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note`, `has:image`; results include a matched snippet; save frequent queries as views and rename them. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
 - **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_tags`, `reading_stats`, `reading_audit`, `reading_collections`, `reading_export`, `reading_import`, `reading_import_feed`, `reading_feeds`, `reading_repair`, `reading_read`, `reading_update`, `reading_bulk`, `reading_trash`, `reading_highlight`, `reading_enrich`, `reading_translate`, `reading_digest`, `reading_rules`, `reading_links`, `reading_answer`.
 - **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
 - **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
@@ -93,7 +93,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.111.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.112.0`.
 
 From GitHub:
 
@@ -153,6 +153,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 36. For a direct “what do my saved articles say about X?” answer, `reading_answer` returns a grounded answer plus citation deep links; it explicitly says when no evidence is found.
 37. A feed chip's “Filter” action sets include/exclude keywords; refresh only imports matching entries, with exclude taking priority.
 38. The Stats panel's “Check links” button checks the latest 100 URLs and reports the broken count in a toast.
+39. JSON/full backups preserve reading-goal days, AI translations and feed filters across machines.
 
 ### Ask the agent
 
@@ -189,7 +190,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | Tool | What it does |
 | --- | --- |
 | `reading_clip` | Fetch a URL, extract the article, save Markdown + original HTML, update the index. Duplicate URLs return the existing clip; `force: true` re-fetches; `assets: 'local'` downloads article images. |
-| `reading_search` | Full-text search with `tag:` / `is:` / `collection:` / `site:` / `after:` / `before:` / `has:highlight` / `has:note` grammar, status/tag/collection filters, `sort` and pagination; annotation quotes and notes are searchable; pass `view` to reuse a saved view; returns metadata plus a matched snippet, not the body. |
+| `reading_search` | Full-text search with `tag:` / `is:` / `collection:` / `site:` / `title:` / `author:` / `after:` / `before:` / `has:highlight` / `has:note` grammar, status/tag/collection filters, `sort` and pagination; annotation quotes and notes are searchable; pass `view` to reuse a saved view; returns metadata plus a matched snippet, not the body. |
 | `reading_list` | List by date, filtered by status/tag/collection or a saved `view`, with `sort` (recent/oldest/title/words/progress). |
 | `reading_views` | List saved views (name, query, id) so the agent can choose one for `reading_search` / `reading_list`. |
 | `reading_tags` | Manage tags: `list` with counts, `rename` with `from`/`to` (merges into an existing tag), `delete` with `tag` to remove it everywhere. |
@@ -304,7 +305,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 226 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 228 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -321,7 +322,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.111.0 is deliberately small:
+0.112.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.

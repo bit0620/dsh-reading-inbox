@@ -19,6 +19,13 @@ test('parseQuery recognizes feed filters', () => {
   assert.equal(parsed.text, '正文')
 })
 
+test('parseQuery recognizes title and author filters', () => {
+  const parsed = parseQuery('title:"阅读 收件箱" author:Alice 正文')
+  assert.deepEqual(parsed.title, ['阅读 收件箱'])
+  assert.deepEqual(parsed.author, ['alice'])
+  assert.equal(parsed.text, '正文')
+})
+
 test('parseQuery recognizes collection filters', () => {
   const parsed = parseQuery('collection:"AI 论文" col:阅读清单 主体正文')
   assert.deepEqual(parsed.collections, ['AI 论文', '阅读清单'])

@@ -25,6 +25,8 @@ export function parseQuery(raw) {
     collections: [],
     sites: [],
     feeds: [],
+    title: [],
+    author: [],
     after: '',
     before: '',
     date: '',
@@ -70,6 +72,18 @@ export function parseQuery(raw) {
     if (site !== null) {
       const value = cleanValue(site[1]).toLowerCase()
       if (value !== '') parsed.sites.push(value)
+      continue
+    }
+    const title = /^title:(.+)$/i.exec(token)
+    if (title !== null) {
+      const value = cleanValue(title[1]).toLowerCase()
+      if (value !== '') parsed.title.push(value)
+      continue
+    }
+    const author = /^author:(.+)$/i.exec(token)
+    if (author !== null) {
+      const value = cleanValue(author[1]).toLowerCase()
+      if (value !== '') parsed.author.push(value)
       continue
     }
     const feed = /^feed:(.+)$/i.exec(token)

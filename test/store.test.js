@@ -625,6 +625,9 @@ test('translate chunks Markdown, caches the result and exposes it from get', asy
   assert.match(item.translationHtml, /<h1>译文<\/h1>/)
   const meta = JSON.parse(await readFile(join(dir, 'clips', clip.id, 'meta.json'), 'utf8'))
   assert.equal(meta.translation.sourceHash, meta.contentHash)
+  const bundle = await inbox.exportBundle()
+  assert.match(bundle.clips[0].translation, /# 译文/)
+  assert.equal(bundle.clips[0].meta.translation.sourceHash, meta.contentHash)
 
   const callsAfterFirst = prompts.length
   const cached = await inbox.translate(clip.id)
@@ -1899,6 +1902,20 @@ test('stats summarize words, annotations, collections and sites', async (t) => {
   assert.equal((await inbox.list({ q: `date:${stats.activity.at(-1).date}` })).total, 1)
 })
 
+test('list supports title: and author: field filters', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-field-search-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  await inbox.saveText({ title: '标题甲', author: 'Alice', text: '正文甲。' })
+  await inbox.saveText({ title: '标题乙', author: 'Bob', text: '正文乙。' })
+  const byTitle = await inbox.list({ q: 'title:标题甲' })
+  assert.equal(byTitle.total, 1)
+  assert.equal(byTitle.items[0].title, '标题甲')
+  const byAuthor = await inbox.list({ q: 'author:alice' })
+  assert.equal(byAuthor.total, 1)
+  assert.equal(byAuthor.items[0].author, 'Alice')
+})
+
 test('reading goal tracks today and a consecutive-day streak', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-goal-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
@@ -1921,6 +1938,8 @@ test('reading goal tracks today and a consecutive-day streak', async (t) => {
   stats = await inbox.stats()
   assert.equal(stats.readToday, 2)
   assert.equal(stats.readStreak, 1)
+  const bundle = await inbox.exportBundle()
+  assert.equal(bundle.clips.find(item => item.meta.id === first.id).meta.readDays.length, 1)
 })
 
 test('imports and exports OPML feed subscriptions', async (t) => {

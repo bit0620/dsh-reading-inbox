@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — title/author search fields plus backup completeness: `title:` and `author:` filters; JSON/full backups preserve read days, AI translations and feed keyword filters (0.112.0)
 - **2026-12-04** — link-check UI: Stats panel button checks the latest 100 URLs and reports broken counts (0.111.0)
 - **2026-12-04** — RSS keyword filters: per-feed include/exclude keywords skip non-matching entries on refresh, with exclude taking priority (0.110.0)
 - **2026-12-04** — AI evidence answers: `reading_answer` retrieves evidence and asks the default model for a grounded answer with citation deep links (0.109.0)

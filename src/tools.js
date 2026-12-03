@@ -1057,6 +1057,16 @@ export function registerTools(ctx, { inbox }) {
           type: 'boolean',
           description: 'For update: true to fetch full article bodies automatically on every refresh, false to keep summaries only.',
         },
+        includeKeywords: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'For update: only import entries whose title/summary contains one of these keywords; empty means all.',
+        },
+        excludeKeywords: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'For update: skip entries whose title/summary contains one of these keywords.',
+        },
       },
       required: ['action'],
     },
@@ -1078,6 +1088,8 @@ export function registerTools(ctx, { inbox }) {
                 site: { type: 'string' },
                 tags: { type: 'array', items: { type: 'string' } },
                 fullText: { type: 'boolean' },
+                includeKeywords: { type: 'array', items: { type: 'string' } },
+                excludeKeywords: { type: 'array', items: { type: 'string' } },
                 count: { type: 'integer' },
                 lastFetchedAt: { type: 'string' },
                 lastImportedAt: { type: 'string' },
@@ -1158,8 +1170,12 @@ export function registerTools(ctx, { inbox }) {
       }
       if (args?.action === 'update') {
         if (typeof args.id !== 'string' || args.id.trim() === '') throw new Error('reading_feeds update requires `id`')
-        if (typeof args.fullText !== 'boolean') throw new Error('reading_feeds update requires `fullText`')
-        await inbox.updateFeed(args.id, { fullText: args.fullText })
+        const patch = {}
+        if (typeof args.fullText === 'boolean') patch.fullText = args.fullText
+        if (Array.isArray(args.includeKeywords)) patch.includeKeywords = args.includeKeywords
+        if (Array.isArray(args.excludeKeywords)) patch.excludeKeywords = args.excludeKeywords
+        if (Object.keys(patch).length === 0) throw new Error('reading_feeds update requires `fullText`, `includeKeywords` or `excludeKeywords`')
+        await inbox.updateFeed(args.id, patch)
         return { ok: true, feeds: await inbox.listFeeds() }
       }
       if (args?.action === 'remove') {

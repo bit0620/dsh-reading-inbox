@@ -346,6 +346,20 @@ function exportMeta(meta) {
   const exported = publicMeta(meta)
   exported.tagSources = publicTagSources(meta)
   if (typeof meta.feedId === 'string' && meta.feedId !== '') exported.feedId = meta.feedId
+  if (Array.isArray(meta.readDays) && meta.readDays.length > 0) {
+    exported.readDays = meta.readDays
+      .filter(value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value))
+      .slice(-3_660)
+  }
+  if (meta.translation !== null && typeof meta.translation === 'object') {
+    exported.translation = {
+      provider: String(meta.translation.provider ?? '').slice(0, 100),
+      model: String(meta.translation.model ?? '').slice(0, 200),
+      generatedAt: typeof meta.translation.generatedAt === 'string' ? meta.translation.generatedAt : '',
+      sourceHash: String(meta.translation.sourceHash ?? '').slice(0, 64),
+      version: 1,
+    }
+  }
   if (Array.isArray(meta.assets) && meta.assets.length > 0) {
     exported.assets = meta.assets
       .filter(asset => asset !== null && typeof asset === 'object' && typeof asset.path === 'string')
@@ -3055,6 +3069,14 @@ export class ReadingInbox {
         try { host = new URL(item.url).hostname.toLowerCase() } catch { /* no host */ }
         if (!parsed.sites.some(value => site.includes(value) || host.includes(value))) return false
       }
+      if (parsed.title.length > 0) {
+        const title = String(item.title ?? '').toLowerCase()
+        if (!parsed.title.every(value => title.includes(value))) return false
+      }
+      if (parsed.author.length > 0) {
+        const author = String(item.author ?? '').toLowerCase()
+        if (!parsed.author.every(value => author.includes(value))) return false
+      }
       const day = String(item.clippedAt ?? '').slice(0, 10)
       if (parsed.date !== '' && day !== parsed.date) return false
       if (parsed.after !== '' && day < parsed.after) return false
@@ -3181,6 +3203,14 @@ export class ReadingInbox {
         let host = ''
         try { host = new URL(meta.url).hostname.toLowerCase() } catch { /* no host */ }
         if (!parsed.sites.some(value => site.includes(value) || host.includes(value))) return false
+      }
+      if (parsed.title.length > 0) {
+        const title = String(meta.title ?? '').toLowerCase()
+        if (!parsed.title.every(value => title.includes(value))) return false
+      }
+      if (parsed.author.length > 0) {
+        const author = String(meta.author ?? '').toLowerCase()
+        if (!parsed.author.every(value => author.includes(value))) return false
       }
       const day = String(meta.clippedAt ?? '').slice(0, 10)
       if (parsed.date !== '' && day !== parsed.date) return false
@@ -3976,6 +4006,8 @@ export class ReadingInbox {
       if (article === '') continue
       const annotations = await this.readAnnotations(meta)
       const item = { meta: exportMeta(meta), article, annotations }
+      const translation = await readFile(join(this.clipsDir, meta.id, 'translation.md'), 'utf8').catch(() => '')
+      if (translation.trim() !== '') item.translation = translation.trim()
       if (options.includeOriginal === true) {
         item.originalHtml = await readFile(join(this.dir, meta.htmlPath), 'utf8').catch(() => '')
       }
@@ -4100,6 +4132,8 @@ export class ReadingInbox {
           }
           const feed = await this.upsertFeed(feedUrl, raw.title || feedUrl, raw.site || '', raw.tags, {
             fullText: typeof raw.fullText === 'boolean' ? raw.fullText : undefined,
+            includeKeywords: raw.includeKeywords,
+            excludeKeywords: raw.excludeKeywords,
           })
           if (typeof raw.id === 'string' && raw.id !== '') feedIdMap.set(raw.id, feed.id)
           feedsImported += 1
@@ -4231,6 +4265,21 @@ export class ReadingInbox {
             }
           }
           if (progress !== undefined) meta.progress = progress
+          if (Array.isArray(metaIn.readDays)) {
+            meta.readDays = metaIn.readDays
+              .filter(value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value))
+              .slice(-3_660)
+          }
+          if (metaIn.translation !== null && typeof metaIn.translation === 'object'
+            && typeof raw.translation === 'string' && raw.translation.trim() !== '') {
+            meta.translation = {
+              provider: String(metaIn.translation.provider ?? '').slice(0, 100),
+              model: String(metaIn.translation.model ?? '').slice(0, 200),
+              generatedAt: typeof metaIn.translation.generatedAt === 'string' ? metaIn.translation.generatedAt : '',
+              sourceHash: String(metaIn.translation.sourceHash ?? '').slice(0, 64),
+              version: 1,
+            }
+          }
           if (typeof metaIn.feedId === 'string' && feedIdMap.has(metaIn.feedId)) {
             meta.feedId = feedIdMap.get(metaIn.feedId)
           }
@@ -4246,6 +4295,9 @@ export class ReadingInbox {
           await mkdir(clipDir, { recursive: true })
           await writeFile(join(this.dir, meta.articlePath), `${article}\n`, 'utf8')
           await writeFile(join(this.dir, meta.htmlPath), originalHtml, 'utf8')
+          if (typeof raw.translation === 'string' && raw.translation.trim() !== '') {
+            await writeFile(join(clipDir, 'translation.md'), `${raw.translation.trim()}\n`, 'utf8')
+          }
           await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
           if (annotations.length > 0) {
             await writeJsonAtomic(this.annotationPath(meta), {

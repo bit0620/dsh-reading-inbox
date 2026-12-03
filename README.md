@@ -48,7 +48,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **标签来源**：标签会记录是手动添加、默认标签、网页自动提取还是 AI 生成；详情和列表里 AI 标签带 AI 徽标，鼠标悬停可看来源。重新生成摘要时只替换 AI 来源的标签，手动标签不会被覆盖。
 - **合集**：把文章加入自定义合集/清单/阅读队列；左侧合集栏一键筛选和重命名，详情页可加入或移出，删除合集不会删除文章。Agent 可用 `reading_collections` 管理合集，检索支持 `collection:合集名`。
 - **Agent 备份/恢复**：`reading_export` 把全部或按视图/ID 选中的文章导出成 JSON 或 Markdown 文件，返回路径与 sha256，不把整个备份塞进模型上下文；JSON 备份同时包含视图、合集和 RSS 订阅源。`reading_import` 从数据目录的 `imports/` 或 `exports/` 恢复 JSON 备份，重复项跳过并报告错误。
-- **本地一键备份**：顶栏“备份”把当前阅读箱写入数据目录 `exports/`，返回备份路径、篇数与 sha256；“恢复备份”列出 `exports/*.json`，可直接恢复、下载或删除；“完整备份”导出含 `bundle.json`、原文和本地图片的 ZIP，可在另一台机器导入恢复。
+- **本地一键备份**：顶栏“备份”把当前阅读箱写入数据目录 `exports/`，返回备份路径、篇数与 sha256；“恢复备份”列出 `exports/*.json`，可直接恢复、下载或删除；“完整备份”导出含 `bundle.json`、原文和本地图片的 ZIP，可在另一台机器导入恢复。备份会保留阅读天数、AI 译文和订阅关键词过滤等本机状态。
 - **自动每日备份**：设置 `DSH_READING_INBOX_AUTO_BACKUP_DAYS` 后，启动时每天自动在 `exports/auto-backup-<日期>.json` 生成一次快照，并按 `DSH_READING_INBOX_AUTO_BACKUP_KEEP` 保留最近几份。
 - **归档完整性**：首次抓取的 `original.html` 不可变；重新抓取会把旧快照存进 `originals/` 并记入 `meta.originalVersions`。详情页会列出当前和历次归档原文的下载入口，便于核对改动。`reading_repair` 可检查缺失的本地图片，按记录的源地址重新下载，并把剩余远程图片本地化；`dryRun` 只报告不写入。
 - **回收站**：删除文章会先移入回收站，可以随时恢复；只有“彻底删除”或“清空回收站”才会移除文件。设置 `DSH_READING_INBOX_TRASH_RETENTION_DAYS` 后，启动时会自动清理超过保留天数的条目。回收站内容不参与检索、合集计数和备份导出。
@@ -76,7 +76,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **每日高亮回顾**：高亮面板里的“今日回顾”每天挑最多 5 条旧高亮重新展示，优先从未回顾或很久没回顾的条目；点“已掌握”记录回顾次数，点“跳过”看下一条，点“打开原文”回到出处。纯本地，不调用模型。
 - **阅读统计**：顶栏“统计”展示各状态文章数、总字数、批注/合集/回收站数量、最近 14 天收藏活动（点柱子按日期筛选），以及常用标签和来源站点，点标签或站点可直接筛选列表；同时显示今日已读 X / `DSH_READING_INBOX_DAILY_GOAL` 篇和连续阅读天数。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题、标签和批注权重更高，正文和批注引文/笔记都能搜到；搜索结果里的命中词会高亮。纯本地，不调用模型。
-- **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`is:pinned`、`is:bookmark`、`collection:阅读清单`、`site:example.com`、`feed:订阅名`、`date:2026-12-01`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`、`has:note`、`has:image`；结果带命中 snippet；常用查询可存成视图并重命名，Agent 可先调用 `reading_views` 查看名称，再把 `view` 传给 `reading_search` / `reading_list` 复用。
+- **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`is:pinned`、`is:bookmark`、`collection:阅读清单`、`site:example.com`、`feed:订阅名`、`title:关键词`、`author:作者`、`date:2026-12-01`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`、`has:note`、`has:image`；结果带命中 snippet；常用查询可存成视图并重命名，Agent 可先调用 `reading_views` 查看名称，再把 `view` 传给 `reading_search` / `reading_list` 复用。
 - **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_tags`、`reading_stats`、`reading_audit`、`reading_collections`、`reading_export`、`reading_import`、`reading_import_feed`、`reading_feeds`、`reading_repair`、`reading_read`、`reading_update`、`reading_bulk`、`reading_trash`、`reading_highlight`、`reading_enrich`、`reading_translate`、`reading_digest`、`reading_rules`、`reading_links`、`reading_answer`。
 - **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
 - **中文网页友好**：自动识别 GBK / GB2312 / UTF-8 / Big5 编码，避免乱码。
@@ -94,7 +94,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.111.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.112.0`。
 
 直接从 GitHub 安装：
 
@@ -154,6 +154,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 36. 让 Agent 直接回答“我收藏里关于 X 怎么说”时，可用 `reading_answer` 返回基于证据的回答和引用深链；没有证据时会明确说明。
 37. 订阅 chip 的“过滤”可以设置包含/排除关键词，刷新时只导入匹配条目；排除词优先于包含词。
 38. 统计面板的“检查链接”会检查最近 100 篇的 URL 状态，并在 toast 里报告异常数量。
+39. JSON/完整备份会保留阅读目标记录、AI 译文和订阅过滤条件，换机器恢复后仍可继续使用。
 
 ### 让 Agent 帮你
 
@@ -190,7 +191,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 | 工具 | 作用 |
 | --- | --- |
 | `reading_clip` | 抓取 URL，提取正文，保存 Markdown + 原文 HTML，写入索引。重复 URL 默认返回已有条目；`force: true` 重新抓取；`assets: 'local'` 下载正文图片。 |
-| `reading_search` | 全文搜索，支持 `tag:` / `is:` / `collection:` / `site:` / `after:` / `before:` / `has:highlight` / `has:note` 查询语法、状态/标签/合集过滤、`sort` 排序和分页；也会搜索批注引文和笔记。可传 `view` 复用保存视图，返回元数据 + 命中 snippet，不返回全文。 |
+| `reading_search` | 全文搜索，支持 `tag:` / `is:` / `collection:` / `site:` / `title:` / `author:` / `after:` / `before:` / `has:highlight` / `has:note` 查询语法、状态/标签/合集过滤、`sort` 排序和分页；也会搜索批注引文和笔记。可传 `view` 复用保存视图，返回元数据 + 命中 snippet，不返回全文。 |
 | `reading_list` | 按时间列出，支持状态/标签/合集过滤、`sort` 排序（recent/oldest/title/words/progress）和 `view` 保存视图。 |
 | `reading_views` | 列出保存的检索视图（名称、查询、id），供 Agent 选择后再传给 `reading_search` / `reading_list`。 |
 | `reading_tags` | 管理标签：`list` 查看计数，`rename` 传 `from`/`to` 全局重命名（自动合并已有标签），`delete` 传 `tag` 从所有文章移除。 |
@@ -305,7 +306,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 226 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 228 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -322,7 +323,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.111.0，刻意不做大而全：
+当前版本是 0.112.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
