@@ -111,6 +111,10 @@ try {
     assets: 'local',
   })
   const assetMeta = JSON.parse(await readFile(join(dir, 'clips', assetClip.id, 'meta.json'), 'utf8'))
+  const deferred = await inbox.clipDeferred(`http://127.0.0.1:${port}/deferred-article`, { tags: ['deferred'] })
+  const deferredPending = deferred.pending === true
+  await inbox.waitForDeferredFetches()
+  const deferredItem = await inbox.get(deferred.id)
   const audit = await inbox.audit()
   const checks = {
     clip: clip.duplicate === false && clip.title.length > 0,
@@ -155,6 +159,8 @@ try {
       && backupList.some(item => item.name === localBackup.relativePath.split('/').pop()),
     assets: assetClip.images === 1 && assetMeta.assets.length === 1
       && assetMeta.assets[0].path.startsWith('assets/'),
+    deferred: deferredPending && deferredItem.bookmark === false
+      && deferredItem.content.includes('第一段正文') && deferredItem.tags.includes('deferred'),
   }
   const result = {
     ok: Object.values(checks).every(Boolean),

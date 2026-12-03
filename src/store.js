@@ -376,6 +376,7 @@ export class ReadingInbox {
     this._feedsWriteChain = Promise.resolve()
     this._mutationChain = Promise.resolve()
     this._inflight = new Map()
+    this._backgroundFetches = new Map()
     this._textCache = new Map()
   }
 
@@ -1169,6 +1170,136 @@ export class ReadingInbox {
     }
     const remaining = this._clips.filter(meta => meta.bookmark === true && typeof meta.url === 'string' && /^https?:\/\//i.test(meta.url)).length
     return { requested: targets.length, fetched, failed, remaining, results }
+  }
+
+  /**
+   * Save the URL as a placeholder immediately, then fetch full text in the
+   * background. The HTTP response is not blocked by the article download, so a
+   * slow or failing site never loses the link.
+   */
+  async clipDeferred(rawUrl, options = {}) {
+    await this.ready()
+    const url = normalizeUrl(rawUrl)
+    let placeholder = this._byUrl.get(url)
+    let created = false
+    if (placeholder === undefined) {
+      let hostname = '未命名链接'
+      try { hostname = new URL(url).hostname } catch { /* keep fallback */ }
+      const saved = await this.saveText({
+        title: hostname,
+        url,
+        text: `正在抓取正文。\n\n${url}`,
+        tags: options.tags,
+        site: hostname,
+        bookmark: true,
+      })
+      placeholder = this._byId.get(saved.id)
+      if (placeholder === undefined) throw new Error('保存占位条目失败')
+      created = saved.duplicate !== true
+    }
+    if (placeholder.bookmark === true) {
+      if (!this._backgroundFetches.has(placeholder.id)) {
+        await this.markDeferredStarted(placeholder, options)
+        this.startDeferredFetch(placeholder, options)
+      }
+      return {
+        ...publicMeta(placeholder),
+        duplicate: !created,
+        pending: true,
+        preview: '',
+      }
+    }
+    const body = await this.readBody(placeholder.id).catch(() => '')
+    return {
+      ...publicMeta(placeholder),
+      duplicate: true,
+      pending: false,
+      preview: body.slice(0, 500),
+    }
+  }
+
+  async markDeferredStarted(meta, options = {}) {
+    await this._withMutation(async () => {
+      if (this._byId.get(meta.id) !== meta) return
+      const nextTags = normalizeTags(options.tags)
+      if (nextTags.length > 0) {
+        meta.tags = nextTags
+        meta.tagSources = tagSourcesFor(nextTags, 'user')
+      }
+      meta.fetchStartedAt = nowIso()
+      meta.fetchError = ''
+      await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+      await this.persist()
+    })
+  }
+
+  startDeferredFetch(meta, options = {}) {
+    if (meta === undefined || meta.bookmark !== true) return null
+    const pending = this._backgroundFetches.get(meta.id)
+    if (pending !== undefined) return pending
+    const task = (async () => {
+      try {
+        await this.clip(meta.url, {
+          force: true,
+          expectedId: meta.id,
+          assets: options.assets,
+        })
+      } catch (error) {
+        await this.recordDeferredFailure(meta.id, error)
+      } finally {
+        this._backgroundFetches.delete(meta.id)
+      }
+    })()
+    this._backgroundFetches.set(meta.id, task)
+    return task
+  }
+
+  async recordDeferredFailure(id, error) {
+    const message = error instanceof Error ? error.message : String(error)
+    await this._withMutation(async () => {
+      const meta = this._byId.get(String(id))
+      if (meta === undefined || meta.bookmark !== true) return
+      meta.fetchError = message.slice(0, 500)
+      meta.fetchFailedAt = nowIso()
+      meta.fetchStartedAt = ''
+      await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+      await this.persist()
+    }).catch(() => {})
+  }
+
+  async fetchStatus(id) {
+    await this.ready()
+    const meta = this._byId.get(String(id))
+    if (meta === undefined) throw new Error(`找不到文章：${id}`)
+    const pending = meta.bookmark === true && typeof meta.fetchStartedAt === 'string' && meta.fetchStartedAt !== ''
+    return {
+      bookmark: meta.bookmark === true,
+      pending,
+      error: String(meta.fetchError ?? '').slice(0, 500),
+      startedAt: typeof meta.fetchStartedAt === 'string' ? meta.fetchStartedAt : '',
+    }
+  }
+
+  /**
+   * Restart placeholder fetches that were in flight when the process stopped.
+   * Called by the plugin at mount time; ordinary placeholder imports are left
+   * untouched because they do not carry fetchStartedAt.
+   */
+  resumeDeferredFetches(options = {}) {
+    const started = []
+    for (const meta of this._clips) {
+      if (meta.bookmark !== true) continue
+      if (typeof meta.fetchStartedAt !== 'string' || meta.fetchStartedAt === '') continue
+      this.startDeferredFetch(meta, options)
+      started.push(meta.id)
+    }
+    return started
+  }
+
+  async waitForDeferredFetches() {
+    while (this._backgroundFetches.size > 0) {
+      await Promise.all([...this._backgroundFetches.values()])
+    }
   }
 
   async readTrash() {
@@ -2179,6 +2310,9 @@ export class ReadingInbox {
     meta.annotationCount = (await this.readAnnotations(meta)).length
     meta.updatedAt = now
     delete meta.bookmark
+    delete meta.fetchStartedAt
+    delete meta.fetchFailedAt
+    delete meta.fetchError
     meta.manual = false
     meta.assets = assets
     meta.provenance = {
@@ -2511,6 +2645,10 @@ export class ReadingInbox {
         .filter(collection => collectionIds.includes(collection.id))
         .map(collection => ({ id: collection.id, name: collection.name })),
       annotationCount: annotations.length,
+      fetching: meta.bookmark === true
+        && typeof meta.fetchStartedAt === 'string'
+        && meta.fetchStartedAt !== '',
+      fetchError: String(meta.fetchError ?? '').slice(0, 500),
       content: body,
       html: renderMarkdown(body),
       annotations,

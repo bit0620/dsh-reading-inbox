@@ -468,11 +468,13 @@ async function handleApi(req, res, url, inbox) {
       return writeError(res, 400, '缺少 url')
     }
     const tags = Array.isArray(body.tags) ? body.tags : []
-    const result = await inbox.clip(body.url, {
-      tags,
-      force: body.force === true,
-      assets: body.assets,
-    })
+    const result = body.background === true
+      ? await inbox.clipDeferred(body.url, { tags, assets: body.assets })
+      : await inbox.clip(body.url, {
+          tags,
+          force: body.force === true,
+          assets: body.assets,
+        })
     return writeJson(res, 200, { ok: true, clip: result })
   }
 
@@ -545,6 +547,11 @@ async function handleApi(req, res, url, inbox) {
       if (method !== 'GET') return writeError(res, 405, 'method not allowed')
       const items = await inbox.related(id, { limit: url.searchParams.get('limit') ?? undefined })
       return writeJson(res, 200, { ok: true, items, total: items.length })
+    }
+
+    if (segments.length === 3 && segments[2] === 'fetch-status') {
+      if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+      return writeJson(res, 200, { ok: true, ...await inbox.fetchStatus(id) })
     }
 
     if (segments.length === 3 && segments[2] === 'progress-reset' && method === 'POST') {

@@ -27,6 +27,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 ## 功能
 
 - **一键剪藏**：粘贴 URL → Readability 提取正文 → Markdown + 原文 HTML + 标题/作者/日期/来源/摘要。
+- **剪藏先入箱**：粘贴链接时先把标题和 URL 保存为占位条目，正文在后台抓取；页面慢、超时、反爬或断网都不会丢链接。详情页会轮询结果，失败保留占位并显示原因，可点“抓取正文”重试；插件重启后会自动继续未完成的后台抓取。
 - **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一阅读箱条目。
 - **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown、CSV、EPUB 或完整 ZIP（本地图片一并打包）；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入或用“批量 URL”一次粘贴多行网址。
 - **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
@@ -78,7 +79,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.89.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.90.0`。
 
 直接从 GitHub 安装：
 
@@ -120,6 +121,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 18. 详情页“原始 HTML”可下载该条目的原文存档文件；下载内容不会在页面内渲染。
 19. 详情页“打印”使用阅读版式打印当前正文，自动隐藏导航、标签、批注和侧栏。
 20. 详情页“听文章”用系统语音朗读正文，当前段落会高亮；可暂停/继续、切到上一句或下一句、调语速和音色；停止后再次开始会从上次听到的句子继续。
+21. 粘贴链接后，条目会先以“待抓取”占位出现在列表，正文在后台抓取；抓取成功后详情自动刷新，失败则显示原因并保留“抓取正文”重试按钮。
 
 ### 让 Agent 帮你
 
@@ -259,7 +261,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 162 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 166 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -276,7 +278,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.89.0，刻意不做大而全：
+当前版本是 0.90.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -301,6 +303,7 @@ npm run verify         # 端到端自检
 - [x] Markdown frontmatter（导入时读取 title/tags/url）。
 - [x] 阅读进度与续读（百分比 + 字符偏移 + 引文锚点，列表进度条）。
 - [x] 听文章 TTS（系统语音、句子推进、段落高亮、暂停/切句/语速/音色、按文章续听）。
+- [x] 剪藏先入箱（占位立即可见、后台抓取、失败原因与重试、重启后自动续抓）。
 - [x] 标签来源（手动 / 默认 / 自动提取 / AI），AI 标签单独标记并可安全重生成。
 - [x] 保存视图可供 Agent 复用（`reading_views` + `view` 参数）。
 - [x] 合集/清单（`reading_collections`、`collection:` 检索、左侧合集栏）。

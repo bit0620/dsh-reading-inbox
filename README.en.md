@@ -26,6 +26,7 @@ This plugin is the local implementation of those three things. Everything stays 
 ## Features
 
 - **One-step clipping** — paste a URL; Readability extracts the article; Markdown + original HTML + title/author/date/source/excerpt are saved.
+- **Save the link first** — pasting a URL stores the title and URL as a placeholder immediately and fetches the article in the background, so slow pages, timeouts, anti-bot responses or network drops never lose the link. The detail view polls for the result; failures keep the placeholder and show the reason, with a “Fetch article” retry. Unfinished background fetches resume after a plugin restart.
 - **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same read-later library.
 - **Import/export** — download all clips as JSON (optionally with original HTML), one Markdown, CSV, EPUB or full ZIP file (local images bundled); import JSON to restore clips, annotations and saved views, select multiple `.md` files, or paste multiple URLs into “Bulk URLs”.
 - **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
@@ -77,7 +78,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.89.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.90.0`.
 
 From GitHub:
 
@@ -119,6 +120,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 18. “Original HTML” in the detail view downloads the saved archive as an attachment; it is never rendered in the page.
 19. “Print” in the detail view uses a clean reading layout and hides navigation, tags, annotations and the sidebar.
 20. “Listen” in the detail view reads the article with the system voice and highlights the current block; pause/resume, previous/next sentence, rate and voice can be changed, and starting again resumes from the last heard sentence.
+21. Pasting a URL creates a “to fetch” placeholder immediately and fetches the article in the background; the detail view refreshes on success, while failures keep the placeholder, show the reason and leave the “Fetch article” retry button.
 
 ### Ask the agent
 
@@ -258,7 +260,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 162 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 166 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -275,7 +277,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.89.0 is deliberately small:
+0.90.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -300,6 +302,7 @@ Layout:
 - [x] Markdown frontmatter (title/tags/url on import).
 - [x] Reading progress and resume (percentage, character offset, anchor text, list progress bar).
 - [x] Listen (TTS): system voices, sentence stepping, block highlight, pause/next/previous/rate/voice, per-article resume.
+- [x] Save the link first: instant placeholder, background fetch, failure reason and retry, resume after restart.
 - [x] Tag sources (user / default / page extraction / AI), with AI tags marked and safely regenerated.
 - [x] Saved views for the agent (`reading_views` plus a `view` parameter).
 - [x] Collections/lists (`reading_collections`, `collection:` search, left-panel collection bar).

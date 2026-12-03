@@ -1146,6 +1146,123 @@ test('fetchPending fetches placeholder bodies for feed entries', async (t) => {
   assert.ok(first.tags.includes('待抓取'))
 })
 
+test('clipDeferred saves a placeholder immediately and fetches in the background', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-deferred-'))
+  let articleRequests = 0
+  let port
+  const server = createServer((req, res) => {
+    if (req.url !== '/article') {
+      res.writeHead(404)
+      res.end()
+      return
+    }
+    articleRequests += 1
+    setTimeout(() => {
+      if (res.destroyed) return
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(fixture.replace(
+        'https://example.com/articles/reading-inbox',
+        `http://127.0.0.1:${port}/article`,
+      ))
+    }, 150)
+  })
+  port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  const url = `http://127.0.0.1:${port}/article`
+  const placeholder = await inbox.clipDeferred(url, { tags: ['延迟'] })
+  assert.equal(placeholder.pending, true)
+  assert.equal(placeholder.bookmark, true)
+  assert.equal(placeholder.duplicate, false)
+  assert.equal(placeholder.title, '127.0.0.1')
+  const status = await inbox.fetchStatus(placeholder.id)
+  assert.equal(status.pending, true)
+
+  const duplicate = await inbox.clipDeferred(url)
+  assert.equal(duplicate.pending, true)
+  assert.equal(duplicate.duplicate, true)
+
+  await inbox.waitForDeferredFetches()
+  assert.equal(articleRequests, 1)
+  const full = await inbox.get(placeholder.id)
+  assert.equal(full.bookmark, false)
+  assert.equal(full.fetching, false)
+  assert.equal(full.fetchError, '')
+  assert.match(full.content, /第一段正文/)
+  assert.ok(full.tags.includes('延迟'))
+  const done = await inbox.fetchStatus(placeholder.id)
+  assert.equal(done.pending, false)
+  assert.equal(done.bookmark, false)
+})
+
+test('clipDeferred records a failed background fetch and retries', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-deferred-fail-'))
+  let broken = true
+  let requests = 0
+  let port
+  const server = createServer((req, res) => {
+    if (req.url !== '/article') {
+      res.writeHead(404)
+      res.end()
+      return
+    }
+    requests += 1
+    if (broken) {
+      res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })
+      res.end('server error')
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(fixture.replace(
+      'https://example.com/articles/reading-inbox',
+      `http://127.0.0.1:${port}/article`,
+    ))
+  })
+  port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  const url = `http://127.0.0.1:${port}/article`
+  const placeholder = await inbox.clipDeferred(url)
+  await inbox.waitForDeferredFetches()
+  let status = await inbox.fetchStatus(placeholder.id)
+  assert.equal(status.bookmark, true)
+  assert.equal(status.pending, false)
+  assert.match(status.error, /HTTP 500/)
+  let item = await inbox.get(placeholder.id)
+  assert.equal(item.bookmark, true)
+  assert.equal(item.fetching, false)
+  assert.match(item.fetchError, /HTTP 500/)
+  assert.match(item.content, /正在抓取正文/)
+
+  broken = false
+  const retried = await inbox.clipDeferred(url)
+  assert.equal(retried.pending, true)
+  await inbox.waitForDeferredFetches()
+  status = await inbox.fetchStatus(placeholder.id)
+  assert.equal(status.bookmark, false)
+  item = await inbox.get(placeholder.id)
+  assert.equal(item.bookmark, false)
+  assert.equal(item.fetchError, '')
+  assert.match(item.content, /第一段正文/)
+  assert.equal(requests, 2)
+})
+
 test('auto full text fetches new feed entries and remembers the subscription switch', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-feed-fulltext-'))
   let entries = [

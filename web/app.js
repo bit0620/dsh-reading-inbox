@@ -56,6 +56,9 @@ const tts = {
   generation: 0,
 }
 
+let deferredPollTimer = null
+let deferredPollToken = 0
+
 function storedNumber(key, fallback) {
   try {
     const value = Number(localStorage.getItem(key))
@@ -834,7 +837,7 @@ function renderList() {
         <span>约 ${readingMinutes(item.wordCount)} 分钟</span>
         ${item.annotationCount > 0 ? `<span>·</span><span>${item.annotationCount} 批注</span>` : ''}
         ${percent > 0 ? `<span>·</span><span class="item-progress-label">${percent}%</span>` : ''}
-        ${item.bookmark ? '<span class="bookmark-chip">书签</span>' : ''}
+        ${item.bookmark ? '<span class="bookmark-chip">待抓取</span>' : ''}
         ${collectionNames.length > 0 ? `<span class="collection-chip">📁 ${escapeHtml(collectionNames[0])}${collectionNames.length > 1 ? ` +${collectionNames.length - 1}` : ''}</span>` : ''}
         ${item.tags.slice(0, 3).map(tag => tagButton(
           tag,
@@ -1728,11 +1731,17 @@ function renderDetail() {
   const enrichButton = state.aiEnabled
     ? `<button type="button" class="button" data-action="enrich">${summary === '' ? 'AI 摘要' : '重新摘要'}</button>`
     : ''
+  const fetching = item.fetching === true
+  const fetchError = typeof item.fetchError === 'string' ? item.fetchError.trim() : ''
   const bookmarkNote = item.bookmark
-    ? '<p class="article-note bookmark-note">这是从浏览器书签导入的条目，正文尚未抓取。</p>'
+    ? (fetching
+        ? '<p class="article-note bookmark-note" role="status" aria-live="polite">正在后台抓取正文…</p>'
+        : (fetchError !== ''
+            ? `<p class="article-note bookmark-note" role="alert">正文抓取失败：${escapeHtml(fetchError)}</p>`
+            : '<p class="article-note bookmark-note">这是占位条目，正文尚未抓取。稍等片刻，或点“抓取正文”重试。</p>'))
     : ''
   const fetchButton = item.bookmark && item.url
-    ? '<button type="button" class="button primary" data-action="fetch">抓取正文</button>'
+    ? `<button type="button" class="button primary" data-action="fetch"${fetching ? ' aria-busy="true"' : ''}>${fetching ? '抓取中…' : (fetchError !== '' ? '重试抓取' : '抓取正文')}</button>`
     : ''
   const itemCollectionIds = Array.isArray(item.collectionIds) ? item.collectionIds : []
   const itemCollections = state.collections.filter(collection => itemCollectionIds.includes(collection.id))
@@ -2264,10 +2273,57 @@ function restartTtsForSettings() {
   speakTtsSegment()
 }
 
+function stopDeferredPoll() {
+  deferredPollToken += 1
+  clearTimeout(deferredPollTimer)
+  deferredPollTimer = null
+}
+
+function pollDeferredClip(id) {
+  stopDeferredPoll()
+  const token = deferredPollToken
+  const started = Date.now()
+  const tick = async () => {
+    if (token !== deferredPollToken) return
+    try {
+      const status = await api(`/items/${encodeURIComponent(id)}/fetch-status`)
+      if (token !== deferredPollToken) return
+      if (status.pending === true) {
+        if (Date.now() - started > 300_000) {
+          toast('正文仍在后台抓取，稍后刷新列表查看')
+          return
+        }
+        deferredPollTimer = setTimeout(() => { void tick() }, 1_500)
+        return
+      }
+      if (status.bookmark === true) {
+        toast(`正文抓取失败：${status.error || '未知错误'}`, true)
+        await loadStats()
+        await loadList()
+        if (state.selected?.id === id) await select(id)
+        return
+      }
+      await loadStats()
+      await loadList()
+      if (state.selected?.id === id) {
+        await select(id)
+        toast('正文已抓取')
+      }
+    } catch (error) {
+      if (String(error?.message ?? '').includes('找不到文章')) return
+      if (Date.now() - started < 300_000) {
+        deferredPollTimer = setTimeout(() => { void tick() }, 2_000)
+      }
+    }
+  }
+  deferredPollTimer = setTimeout(() => { void tick() }, 1_200)
+}
+
 async function select(id) {
   try {
     const previousId = state.selected?.id
     if (previousId !== id) {
+      stopDeferredPoll()
       stopTts(true)
       await flushProgress()
     }
@@ -2612,15 +2668,21 @@ els.clipForm.addEventListener('submit', async event => {
         url,
         tags,
         assets: els.clipAssets?.checked ? 'local' : undefined,
+        background: true,
       }),
     })
     const clip = data.clip
-    toast(clip.duplicate ? '这个链接已经在阅读箱里了' : '已保存到阅读箱')
+    if (clip.pending === true) {
+      toast(clip.duplicate ? '链接已在阅读箱，正在抓取正文…' : '已保存链接，正在抓取正文…')
+    } else {
+      toast(clip.duplicate ? '这个链接已经在阅读箱里了' : '已保存到阅读箱')
+    }
     els.clipUrl.value = ''
     els.clipTags.value = ''
     await loadStats()
     await loadList()
     await select(clip.id)
+    if (clip.pending === true) pollDeferredClip(clip.id)
   } catch (error) {
     toast(error.message, true)
   } finally {
@@ -3375,6 +3437,7 @@ els.detail.addEventListener('click', async event => {
   const annotationId = annotationItem?.dataset.annotationId
 
   if (action === 'back') {
+    stopDeferredPoll()
     stopTts(true)
     els.layout.classList.remove('detail-open')
     return
@@ -3433,6 +3496,7 @@ els.detail.addEventListener('click', async event => {
   }
   if (action === 'delete') {
     if (!window.confirm(`将《${item.title}》移入回收站？可以稍后恢复。`)) return
+    stopDeferredPoll()
     try {
       await flushProgress()
       await api(`/items/${encodeURIComponent(item.id)}`, { method: 'DELETE' })
@@ -3496,14 +3560,20 @@ ${item.content ?? ''}`.trim())
       button.textContent = '抓取中…'
     }
     try {
-      await api('/clip', {
+      const data = await api('/clip', {
         method: 'POST',
-        body: JSON.stringify({ url: item.url, force: true }),
+        body: JSON.stringify({ url: item.url, force: true, background: true }),
       })
-      toast('正文已抓取')
-      await loadStats()
-      await loadList()
-      await select(item.id)
+      if (data.clip?.pending === true) {
+        toast('正在抓取正文…')
+        await select(item.id)
+        pollDeferredClip(item.id)
+      } else {
+        toast('正文已抓取')
+        await loadStats()
+        await loadList()
+        await select(item.id)
+      }
     } catch (error) {
       toast(error.message, true)
       if (button !== null) {
@@ -3696,6 +3766,7 @@ document.addEventListener('keydown', event => {
       state.q = ''
       loadList()
     } else {
+      stopDeferredPoll()
       stopTts(true)
       els.layout.classList.remove('detail-open')
     }

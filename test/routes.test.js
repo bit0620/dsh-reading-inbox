@@ -135,6 +135,41 @@ test('clip API forwards the image policy and force flag', async () => {
   assert.equal(received.options.force, true)
 })
 
+test('clip API supports deferred background clipping', async () => {
+  let received
+  const inbox = {
+    async clipDeferred(url, options) {
+      received = { url, options }
+      return { id: 'clip-1', pending: true, duplicate: false, bookmark: true }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const res = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/clip',
+    'POST',
+    { url: 'https://example.com/a', tags: ['延迟'], background: true },
+  ))
+  assert.equal(res.status, 200)
+  assert.equal(received.url, 'https://example.com/a')
+  assert.deepEqual(received.options, { tags: ['延迟'], assets: undefined })
+  assert.equal(JSON.parse(res.body).clip.pending, true)
+})
+
+test('fetch status API returns background state', async () => {
+  const inbox = {
+    async fetchStatus(id) {
+      return { bookmark: true, pending: false, error: 'HTTP 500', startedAt: '' , id }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const res = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/fetch-status'))
+  assert.equal(res.status, 200)
+  const body = JSON.parse(res.body)
+  assert.equal(body.bookmark, true)
+  assert.equal(body.pending, false)
+  assert.equal(body.error, 'HTTP 500')
+})
+
 test('bookmark import API forwards the HTML and validates input', async () => {
   let received
   const inbox = {
