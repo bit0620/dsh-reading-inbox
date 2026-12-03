@@ -54,6 +54,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Bulk actions** — switch the list into “Bulk” mode to select multiple clips (or select all) and change status, pin/unpin, add or remove tags, add to or remove from a collection, export the selected clips, or move them to the trash at once; the agent can do the same with `reading_bulk`.
 - **RSS/Atom import** — click “RSS” and paste a feed URL to import its latest entries as placeholders with title, summary, author, date and source; full text can be fetched from the detail view, or auto-fetch can be enabled so new entries arrive as full articles. Duplicate URLs are skipped.
 - **RSS subscription management** — paste a feed URL or a blog page (RSS/Atom/JSON Feed autodiscovery), with RSS 2.0, Atom and JSON Feed support, imported subscriptions are saved in `feeds.json`; the left panel shows each feed’s unread/total count and a “Full text” toggle, the list can be filtered by feed, with one-click refresh for one feed or all feeds, a “Fetch articles” action that fills bookmark/RSS placeholder bodies in bulk, unsubscribe without deleting already imported clips, OPML import/export (OPML categories become feed tags; the “Full text” flag is not part of OPML), Markdown import reads YAML frontmatter title/tags/url, and optional periodic refresh via `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`. With “Full text” on, each refresh fetches new entries plus any placeholders still left in that subscription, up to 10 per refresh; the rest wait for the next refresh. Failed fetches stay as placeholders and are retried automatically later; auto fetch rejects pages clearly shorter than the feed summary, so a paywall or script shell cannot overwrite it. The agent can use `reading_feeds` to list, refresh, toggle auto full text, or unsubscribe.
+- **RSS keyword filters** — each feed chip has a “Filter” action for include/exclude keywords matched against entry titles and summaries; non-matching entries are skipped on refresh, with exclude taking priority.
 - **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. Tag inputs autocomplete from existing tags. The agent can manage tags with `reading_tags`.
 - **Automation rules** — the “Rules” panel lets you create, edit, enable/disable and delete keyword rules matching title/URL/site/body (any/all) and automatically add tags, set status, pin or add new clips to a collection; preview matches and apply the current rules to existing clips. Rules live in `rules.json` and apply to new clips by default. The agent can manage them with `reading_rules`.
 - **Link health check** — the agent can call `reading_links` to check saved URLs for 404/410/timeouts and surface link rot before it becomes a problem.
@@ -92,7 +93,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.109.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.110.0`.
 
 From GitHub:
 
@@ -150,6 +151,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 34. The detail view lists original-version downloads; after several refreshes you can download old snapshots to compare changes.
 35. To check link rot, ask the agent to call `reading_links`; it returns checked/broken counts and per-link status.
 36. For a direct “what do my saved articles say about X?” answer, `reading_answer` returns a grounded answer plus citation deep links; it explicitly says when no evidence is found.
+37. A feed chip's “Filter” action sets include/exclude keywords; refresh only imports matching entries, with exclude taking priority.
 
 ### Ask the agent
 
@@ -301,7 +303,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 224 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 225 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -318,7 +320,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.109.0 is deliberately small:
+0.110.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -327,6 +329,7 @@ Layout:
 - [x] Original version history (download current and archived `originals/` snapshots from the detail view).
 - [x] Link health check (`reading_links` batch URL status and broken-link report).
 - [x] AI evidence answer (`reading_answer` grounded answers with citation deep links).
+- [x] RSS keyword filters (include/exclude keywords per feed).
 - [x] Browser bookmark HTML import (placeholders with fetch-on-demand).
 - [x] Optional Manifest V3 browser extension (right-click a page to save its rendered DOM, or a link/selection to open the inbox; loopback addresses only).
 - [x] Local backup/restore is built in; cross-device sync is still out of scope and the directory remains portable.

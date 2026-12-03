@@ -141,6 +141,19 @@ function slugify(value) {
   return ascii === '' ? 'clip' : ascii
 }
 
+function normalizeFeedKeywords(values = []) {
+  const seen = new Set()
+  const result = []
+  for (const raw of Array.isArray(values) ? values : String(values ?? '').split(/[,，\n]/)) {
+    const value = String(raw ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+    if (value === '' || value.length > 80 || seen.has(value)) continue
+    seen.add(value)
+    result.push(value)
+    if (result.length >= 20) break
+  }
+  return result
+}
+
 export function normalizeTags(tags = []) {
   const seen = new Set()
   const result = []
@@ -1324,6 +1337,8 @@ export class ReadingInbox {
         site: String(site ?? '').slice(0, 300),
         tags: normalizeTags(tags),
         fullText: options.fullText === true,
+        includeKeywords: [],
+        excludeKeywords: [],
         addedAt: now,
         lastFetchedAt: '',
         lastImportedAt: '',
@@ -1338,6 +1353,12 @@ export class ReadingInbox {
       if (normalizeTags(tags).length > 0) feed.tags = normalizeTags(tags)
       if (typeof options.fullText === 'boolean') feed.fullText = options.fullText
     }
+    if (Array.isArray(options.includeKeywords) || typeof options.includeKeywords === 'string') {
+      feed.includeKeywords = normalizeFeedKeywords(options.includeKeywords)
+    }
+    if (Array.isArray(options.excludeKeywords) || typeof options.excludeKeywords === 'string') {
+      feed.excludeKeywords = normalizeFeedKeywords(options.excludeKeywords)
+    }
     await this.writeFeeds()
     return feed
   }
@@ -1350,6 +1371,8 @@ export class ReadingInbox {
       if (typeof patch.fullText === 'boolean') feed.fullText = patch.fullText
       if (typeof patch.title === 'string' && patch.title.trim() !== '') feed.title = patch.title.trim().slice(0, 200)
       if (Array.isArray(patch.tags)) feed.tags = normalizeTags(patch.tags)
+      if (patch.includeKeywords !== undefined) feed.includeKeywords = normalizeFeedKeywords(patch.includeKeywords)
+      if (patch.excludeKeywords !== undefined) feed.excludeKeywords = normalizeFeedKeywords(patch.excludeKeywords)
       await this.writeFeeds()
       return this.publicFeed(feed)
     })
@@ -2326,6 +2349,8 @@ export class ReadingInbox {
       ? undefined
       : await this.upsertFeed(fetched.finalUrl, parsed.title, parsed.site, userTags, {
           fullText: typeof options.fullText === 'boolean' ? options.fullText : undefined,
+          includeKeywords: options.includeKeywords,
+          excludeKeywords: options.excludeKeywords,
         })
     let imported = 0
     let skipped = 0
@@ -2334,6 +2359,14 @@ export class ReadingInbox {
     for (let index = 0; index < parsed.entries.length && index < limit; index += 1) {
       const entry = parsed.entries[index]
       try {
+        const feedText = `${entry.title ?? ''} ${entry.summary ?? ''}`.toLowerCase()
+        const includeKeywords = Array.isArray(feedRecord?.includeKeywords) ? feedRecord.includeKeywords : []
+        const excludeKeywords = Array.isArray(feedRecord?.excludeKeywords) ? feedRecord.excludeKeywords : []
+        if (excludeKeywords.some(keyword => feedText.includes(keyword))
+          || (includeKeywords.length > 0 && !includeKeywords.some(keyword => feedText.includes(keyword)))) {
+          skipped += 1
+          continue
+        }
         const summary = entry.summary || '订阅导入，尚未抓取正文。'
         const result = await this.saveText({
           title: entry.title || entry.url,

@@ -654,6 +654,12 @@ function renderFeeds() {
     refresh.textContent = `${feed.title || feed.url} ${unread}/${feed.count}`
     refresh.title = `${feed.url}；${feed.count} 篇，${unread} 篇未读；点击刷新`
     refresh.dataset.feedId = feed.id
+    const filter = document.createElement('button')
+    filter.type = 'button'
+    filter.className = 'view-auto'
+    filter.textContent = '过滤'
+    filter.title = '设置订阅关键词过滤'
+    filter.dataset.feedFilter = feed.id
     const auto = document.createElement('button')
     auto.type = 'button'
     auto.className = `view-auto${feed.fullText === true ? ' is-on' : ''}`
@@ -668,7 +674,7 @@ function renderFeeds() {
     remove.textContent = '×'
     remove.title = '退订（已导入文章保留）'
     remove.dataset.removeFeed = feed.id
-    chip.append(refresh, auto, remove)
+    chip.append(refresh, filter, auto, remove)
     fragment.append(chip)
   }
   els.feeds.replaceChildren(fragment)
@@ -775,6 +781,37 @@ async function toggleFeedFullText(id) {
     toast(error.message, true)
   } finally {
     feedToggles.delete(id)
+  }
+}
+
+async function editFeedFilters(id) {
+  const feed = state.feeds.find(item => item.id === id)
+  if (feed === undefined) return
+  const include = window.prompt(
+    '只导入标题/摘要包含这些关键词的条目（逗号分隔；留空表示全部）',
+    (feed.includeKeywords ?? []).join(', '),
+  )
+  if (include === null) return
+  const exclude = window.prompt(
+    '跳过标题/摘要包含这些关键词的条目（逗号分隔）',
+    (feed.excludeKeywords ?? []).join(', '),
+  )
+  if (exclude === null) return
+  try {
+    const data = await api(`/feeds/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        includeKeywords: include.split(/[,，\n]/).map(value => value.trim()).filter(Boolean),
+        excludeKeywords: exclude.split(/[,，\n]/).map(value => value.trim()).filter(Boolean),
+      }),
+    })
+    if (data.feed !== undefined) {
+      state.feeds = state.feeds.map(item => item.id === data.feed.id ? data.feed : item)
+      renderFeeds()
+    }
+    toast('订阅过滤已保存')
+  } catch (error) {
+    toast(error.message, true)
   }
 }
 
@@ -4142,6 +4179,12 @@ if (els.feeds) {
     if (remove !== null) {
       event.stopPropagation()
       void removeFeed(remove.dataset.removeFeed)
+      return
+    }
+    const filter = event.target.closest('[data-feed-filter]')
+    if (filter !== null) {
+      event.stopPropagation()
+      void editFeedFilters(filter.dataset.feedFilter)
       return
     }
     const auto = event.target.closest('[data-feed-full-text]')
