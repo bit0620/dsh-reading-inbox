@@ -30,7 +30,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **剪藏先入箱**：粘贴链接时先把标题和 URL 保存为占位条目，正文在后台抓取；页面慢、超时、反爬或断网都不会丢链接。详情页会轮询结果，失败保留占位并显示原因，可点“抓取正文”重试；插件重启后会自动继续未完成的后台抓取。
 - **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一阅读箱条目。
 - **PDF 剪藏**：粘贴 PDF 链接会下载并抽取逐页文字，按“第 N 页”分节保存为 Markdown，可继续检索、批注和阅读；默认最多 200 页（`DSH_READING_INBOX_PDF_MAX_PAGES`），原始 PDF 不落盘，源链接仍保留在条目里。
-- **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown、CSV、EPUB 或完整 ZIP（本地图片一并打包）；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入或用“批量 URL”一次粘贴多行网址。
+- **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown、CSV、EPUB 或完整 ZIP（本地图片一并打包），详情页也可单独导出当前文章的 Markdown 或 EPUB；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入或用“批量 URL”一次粘贴多行网址。
 - **Obsidian 导出**：顶栏“Obsidian”下载可直接放进 Obsidian 库的 ZIP：每篇文章一个带 YAML frontmatter 和批注的 Markdown，图片放进 `阅读箱/attachments/` 并自动改写相对路径，另带一篇 `阅读箱索引.md` 双链目录。
 - **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
@@ -94,7 +94,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.119.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.120.0`。
 
 直接从 GitHub 安装：
 
@@ -306,7 +306,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 232 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 233 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -323,7 +323,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.119.0，刻意不做大而全：
+当前版本是 0.120.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。

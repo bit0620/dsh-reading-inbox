@@ -29,7 +29,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Save the link first** — pasting a URL stores the title and URL as a placeholder immediately and fetches the article in the background, so slow pages, timeouts, anti-bot responses or network drops never lose the link. The detail view polls for the result; failures keep the placeholder and show the reason, with a “Fetch article” retry. Unfinished background fetches resume after a plugin restart.
 - **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same read-later library.
 - **PDF clipping** — paste a PDF URL to download it, extract page text and save it as Markdown split by “Page N”, ready for search, notes and reading. Up to 200 pages by default (`DSH_READING_INBOX_PDF_MAX_PAGES`); the original PDF is not stored, but the source URL remains in the clip.
-- **Import/export** — download all clips as JSON (optionally with original HTML), one Markdown, CSV, EPUB or full ZIP file (local images bundled); import JSON to restore clips, annotations and saved views, select multiple `.md` files, or paste multiple URLs into “Bulk URLs”.
+- **Import/export** — download all clips as JSON (optionally with original HTML), one Markdown, CSV, EPUB or full ZIP file (local images bundled), and export the open article alone as Markdown or EPUB from its detail view; import JSON to restore clips, annotations and saved views, select multiple `.md` files, or paste multiple URLs into “Bulk URLs”.
 - **Obsidian export** — “Obsidian” in the top bar downloads a vault-ready ZIP: one Markdown note per article with YAML frontmatter and annotations, images under `阅读箱/attachments/` with rewritten relative links, plus a `阅读箱索引.md` backlink index.
 - **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
@@ -93,7 +93,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.119.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.120.0`.
 
 From GitHub:
 
@@ -305,7 +305,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 232 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 233 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -322,7 +322,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.119.0 is deliberately small:
+0.120.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.

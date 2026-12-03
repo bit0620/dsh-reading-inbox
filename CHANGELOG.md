@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — single-article EPUB export: the detail view can download just the open article as an EPUB, backed by `GET /api/items/:id/epub` (0.120.0)
 - **2026-12-04** — link-check results list: the stats panel now lists broken URLs with their HTTP status/error and opens them in a new tab, not just a toast count (0.119.0)
 - **2026-12-04** — AI Q&A panel: a top-bar “问答” panel asks the DSH default model to answer from retrieved article evidence, showing clickable citation deep links; backed by `POST /api/answer` (0.118.0)
 - **2026-12-04** — feed mark-all-read: each subscription chip can mark all its unread clips as read in one click, with `reading_feeds` action `markRead` (0.117.0)

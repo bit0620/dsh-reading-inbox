@@ -2415,6 +2415,7 @@ function renderDetail() {
         ${enrichButton}
         ${translationButton}
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/export" download="${escapeAttr(item.id)}.md">导出 Markdown</a>
+        <a class="button" href="./api/items/${encodeURIComponent(item.id)}/epub" download="${escapeAttr(item.id)}.epub">导出 EPUB</a>
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/original" download="${escapeAttr(item.id)}.html">原始 HTML</a>
         <button type="button" class="button" data-action="print">打印</button>
         <button type="button" class="button danger" data-action="delete">删除</button>

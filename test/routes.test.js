@@ -1103,6 +1103,22 @@ test('ZIP backup export and import routes', async () => {
   assert.ok(receivedBuffer.length > 0)
 })
 
+test('single item EPUB export route passes that id', async () => {
+  let received
+  const inbox = {
+    async exportEpub(options) {
+      received = options
+      return Buffer.from('PK-epub-single')
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/epub'))
+  assert.equal(response.status, 200)
+  assert.equal(response.headers['content-type'], 'application/epub+zip')
+  assert.match(response.headers['content-disposition'], /clip-1\.epub/)
+  assert.deepEqual(received, { ids: ['clip-1'] })
+})
+
 test('EPUB export route returns an attachment', async () => {
   const inbox = {
     async exportEpub() {

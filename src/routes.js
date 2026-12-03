@@ -783,6 +783,17 @@ async function handleApi(req, res, url, inbox) {
       res.end(result.markdown)
       return
     }
+
+    if (segments.length === 3 && segments[2] === 'epub') {
+      if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+      const buffer = await inbox.exportEpub({ ids: [id] })
+      res.writeHead(200, {
+        ...commonHeaders('application/epub+zip'),
+        'content-disposition': `attachment; filename="${id}.epub"`,
+      })
+      res.end(buffer)
+      return
+    }
   }
 
   writeError(res, 404, 'not found')
