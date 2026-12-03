@@ -34,7 +34,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
 - **Chinese-site adaptation** — WeChat, Zhihu, CSDN, Juejin and Jianshu articles use their dedicated content containers to cut navigation/comment noise; lazy images from `data-src`, `data-original`, `data-actualsrc`, `srcset` and noscript fallbacks are recovered; image downloads send a browser-style Referer (full URL same-origin, origin only cross-origin) to avoid common CDN 403s.
-- **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; bulk mode can summarize selected clips (up to 20 at once, with confirmation); the stats panel can generate and copy an “AI reading digest”; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden/disabled and everything else still works.
+- **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; bulk mode can summarize selected clips (up to 20 at once, with confirmation); the stats panel can generate and copy an “AI reading digest”; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden/disabled and everything else still works; summaries, translations and digests pass article content as JSON data so article text cannot inject instructions.
 - **AI translation** — “AI 翻译” in the detail view translates the article into Simplified Chinese while preserving Markdown structure; the translation is cached in `clips/<id>/translation.md` and can be toggled back to the original. Long articles are split into paragraphs; the agent can call `reading_translate`. Like summaries, article text is only sent to the model provider configured in the DSH profile when you explicitly click.
 - **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage. Starting to read moves a clip from unread to reading; reaching 100% marks it read (archived stays archived); the detail view can reset progress.
 - **Listen (TTS)** — the “Listen” button in the detail view reads the article with the system voice, sentence by sentence, highlighting the current block; play/pause, previous/next sentence, 0.8–2× rate and system Chinese voices are supported, and the last heard sentence is remembered per article. The button is hidden when the browser has no speech synthesis.
@@ -93,7 +93,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.125.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.126.0`.
 
 From GitHub:
 
@@ -323,7 +323,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.125.0 is deliberately small:
+0.126.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.

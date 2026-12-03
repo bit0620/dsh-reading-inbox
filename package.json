@@ -1,6 +1,6 @@
 {
   "name": "dsh-reading-inbox",
-  "version": "0.125.0",
+  "version": "0.126.0",
   "description": "DeepSeek Harness 的阅读箱插件：一键剪藏网页为 Markdown 并保留原文存档，支持全文检索、划线批注、RSS 与 AI 摘要，数据全部保存在本机。",
   "type": "module",
   "main": "./index.js",
