@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — note export polish: notes stay out of list payloads, are included in single and bulk EPUB exports, `reading_read` exposes the note field, and note PATCH validates its input (0.128.0)
 - **2026-12-04** — article notes: a per-article “我的笔记” editor stores up to 20k characters, indexes the note for full-text search, includes it in Markdown/EPUB exports and backups, and exposes `PATCH /api/items/:id/note` (0.127.0)
 - **2026-12-04** — AI prompt hardening: summary, translation and digest prompts pass article content as JSON payloads, so `>>>`-style text cannot break out of a data boundary and inject instructions (0.126.0)
 - **2026-12-04** — translated text is searchable: AI translation output is added to the local search index, so Chinese queries can find translated English clips; the index rebuilds it after restart (0.125.0)

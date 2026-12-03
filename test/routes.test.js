@@ -362,6 +362,12 @@ test('article note API saves plain text and rejects GET', async () => {
 
   const rejected = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/note'))
   assert.equal(rejected.status, 405)
+  const missing = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/items/clip-1/note',
+    'PATCH',
+    {},
+  ))
+  assert.equal(missing.status, 400)
 })
 
 test('repair API forwards dryRun and returns the report', async () => {

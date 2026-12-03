@@ -318,7 +318,6 @@ function publicMeta(meta) {
     images: meta.images,
     truncated: meta.truncated === true,
     annotationCount: Number.isInteger(meta.annotationCount) ? meta.annotationCount : 0,
-    note: String(meta.note ?? '').slice(0, 20_000),
     pinned: meta.pinned === true,
     summary: meta.ai?.summary ?? '',
     aiTags: Array.isArray(meta.ai?.tags) ? meta.ai.tags : [],
@@ -348,6 +347,9 @@ function publicTrashItem(item) {
 function exportMeta(meta) {
   const exported = publicMeta(meta)
   exported.tagSources = publicTagSources(meta)
+  if (typeof meta.note === 'string' && meta.note.trim() !== '') {
+    exported.note = meta.note.slice(0, 20_000)
+  }
   if (typeof meta.feedId === 'string' && meta.feedId !== '') exported.feedId = meta.feedId
   if (Array.isArray(meta.readDays) && meta.readDays.length > 0) {
     exported.readDays = meta.readDays
@@ -3444,6 +3446,7 @@ export class ReadingInbox {
     const translation = await readFile(join(this.clipsDir, meta.id, 'translation.md'), 'utf8').catch(() => '')
     return {
       ...publicMeta(meta),
+      note: String(meta.note ?? '').slice(0, 20_000),
       tagSources: publicTagSources(meta),
       collections: this._collections
         .filter(collection => collectionIds.includes(collection.id))
@@ -3480,6 +3483,7 @@ export class ReadingInbox {
     const nextOffset = offset + content.length
     return {
       ...publicMeta(meta),
+      note: String(meta.note ?? '').slice(0, 20_000),
       content,
       offset,
       totalChars: body.length,
@@ -3859,7 +3863,9 @@ export class ReadingInbox {
     for (const meta of metas) {
       const body = await this.readBody(meta.id).catch(() => '')
       if (body === '') continue
-      items.push({ title: meta.title, url: meta.url, html: renderMarkdown(body) })
+      const note = String(meta.note ?? '').trim()
+      const html = renderMarkdown(body) + (note === '' ? '' : `<h2>我的笔记</h2>${renderMarkdown(note)}`)
+      items.push({ title: meta.title, url: meta.url, html })
       for (const asset of meta.assets ?? []) {
         const file = basename(String(asset.path ?? ''))
         if (file === '' || assetNames.has(file)) continue
