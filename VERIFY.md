@@ -627,6 +627,12 @@ dsh --profile inbox-web --no-open --port 4191
 3. 点“跳过”只切换下一条、不记录回顾；点“打开原文”应关闭高亮面板并定位到该条高亮。
 4. 没有高亮时应显示空状态；当天全部回顾完后应显示完成提示。
 
+### 3.66 Obsidian 导出
+
+1. 点顶栏“Obsidian”，应下载 `dsh-reading-inbox-obsidian.zip`；解压后可见 `阅读箱/` 目录、每篇文章的 Markdown 和 `阅读箱索引.md`。
+2. 文章 Markdown 应带 YAML frontmatter（title/url/site/tags 等）和有效批注；含本地图片的文章，图片文件应在 `阅读箱/attachments/`，正文里的相对链接应能打开该图片。
+3. 同名文章应生成 `标题 2.md` 之类的不同文件名，索引中的 `[[标题]]` 双链与文件名对应；空库导出应报错而不是生成空 ZIP。
+
 ## 7. 清理
 
 测试 profile 可以保留，也可以删除：

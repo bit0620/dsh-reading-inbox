@@ -30,6 +30,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **剪藏先入箱**：粘贴链接时先把标题和 URL 保存为占位条目，正文在后台抓取；页面慢、超时、反爬或断网都不会丢链接。详情页会轮询结果，失败保留占位并显示原因，可点“抓取正文”重试；插件重启后会自动继续未完成的后台抓取。
 - **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一阅读箱条目。
 - **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown、CSV、EPUB 或完整 ZIP（本地图片一并打包）；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入或用“批量 URL”一次粘贴多行网址。
+- **Obsidian 导出**：顶栏“Obsidian”下载可直接放进 Obsidian 库的 ZIP：每篇文章一个带 YAML frontmatter 和批注的 Markdown，图片放进 `阅读箱/attachments/` 并自动改写相对路径，另带一篇 `阅读箱索引.md` 双链目录。
 - **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
 - **中文站点适配**：公众号、知乎、CSDN、掘金、简书优先使用各自的正文容器，减少导航和评论噪声；自动识别 `data-src`、`data-original`、`data-actualsrc`、`srcset` 等懒加载图片以及 noscript 回退图；下载图片时按浏览器默认策略发送 Referer（同源完整 URL，第三方只发 origin），降低图片 CDN 403。
@@ -87,7 +88,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.98.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.99.0`。
 
 直接从 GitHub 安装：
 
@@ -137,6 +138,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 26. 不在输入框时按 `?` 打开快捷键帮助；`/` 搜索、`j`/`k` 切换文章、`m` 已读/未读、`a` 归档、`p` 置顶、`t` 朗读/暂停，Esc 关闭面板或返回列表。输入框里的按键不会被当成快捷键。
 27. 问 Agent “我收藏的文章里关于 X 是怎么说的”时，Agent 可以调用 `reading_evidence` 得到带出处和 Markdown 引用的原文段落；引用里的深链 `?open=<id>&quote=<引文>` 会打开阅读箱并定位高亮该句，批注命中的深链会直接定位到批注。
 28. 顶栏“高亮”→“今日回顾”会每天挑最多 5 条旧高亮；点“已掌握”记一次回顾，点“跳过”换下一条，点“打开原文”回到出处。回顾记录保存在本地批注文件里。
+29. 顶栏“Obsidian”会下载一个 `dsh-reading-inbox-obsidian.zip`；解压后把 `阅读箱/` 文件夹放进 Obsidian 库即可，文章带 frontmatter、批注和可用的本地图片相对路径。
 
 ### 让 Agent 帮你
 
@@ -282,7 +284,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 201 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 205 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -299,7 +301,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.98.0，刻意不做大而全：
+当前版本是 0.99.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -384,6 +386,7 @@ npm run verify         # 端到端自检
 - [x] 批量移除标签（批量栏“去标签”，一次从多篇移除指定标签）。
 - [x] 全局高亮库（顶栏“高亮”跨文章浏览批注，支持搜索、按颜色筛选、点击定位和导出 Markdown）。
 - [x] 每日高亮回顾（高亮面板每天挑最多 5 条旧高亮，优先未回顾/久未回顾；记录回顾次数，可跳过或打开原文）。
+- [x] Obsidian 导出（每篇一个带 frontmatter/批注的 Markdown，图片附件与双链索引一起打包）。
 - [x] 阅读统计面板（顶栏“统计”展示状态/字数/批注/合集/回收站、常用标签和来源站点，可点击筛选）。
 
 ## 许可

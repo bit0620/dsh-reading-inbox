@@ -29,6 +29,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Save the link first** — pasting a URL stores the title and URL as a placeholder immediately and fetches the article in the background, so slow pages, timeouts, anti-bot responses or network drops never lose the link. The detail view polls for the result; failures keep the placeholder and show the reason, with a “Fetch article” retry. Unfinished background fetches resume after a plugin restart.
 - **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same read-later library.
 - **Import/export** — download all clips as JSON (optionally with original HTML), one Markdown, CSV, EPUB or full ZIP file (local images bundled); import JSON to restore clips, annotations and saved views, select multiple `.md` files, or paste multiple URLs into “Bulk URLs”.
+- **Obsidian export** — “Obsidian” in the top bar downloads a vault-ready ZIP: one Markdown note per article with YAML frontmatter and annotations, images under `阅读箱/attachments/` with rewritten relative links, plus a `阅读箱索引.md` backlink index.
 - **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
 - **Chinese-site adaptation** — WeChat, Zhihu, CSDN, Juejin and Jianshu articles use their dedicated content containers to cut navigation/comment noise; lazy images from `data-src`, `data-original`, `data-actualsrc`, `srcset` and noscript fallbacks are recovered; image downloads send a browser-style Referer (full URL same-origin, origin only cross-origin) to avoid common CDN 403s.
@@ -86,7 +87,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.98.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.99.0`.
 
 From GitHub:
 
@@ -136,6 +137,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 26. Outside input fields, press `?` for the shortcut panel; `/` searches, `j`/`k` move between articles, `m` toggles read/unread, `a` archives, `p` pins and `t` starts or pauses listening. Esc closes panels or returns to the list, and shortcuts are ignored while typing.
 27. Ask the agent “what do my saved articles say about X?” and it can call `reading_evidence` for cited passages. Deep links (`?open=<id>&quote=<text>` or `?annotation=<id>`) open the reader, highlight the quote or jump to the annotation.
 28. In “Highlights”, click “Today’s review” to see up to five older highlights. “Got it” records a review, “Skip” moves to the next one, and “Open article” returns to the source passage. Review counts are stored in the local annotation file.
+29. Click “Obsidian” in the top bar to download `dsh-reading-inbox-obsidian.zip`; unzip it and put the `阅读箱/` folder into your vault. Notes carry frontmatter, annotations and working relative paths to local images.
 
 ### Ask the agent
 
@@ -281,7 +283,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 201 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 205 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -298,7 +300,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.98.0 is deliberately small:
+0.99.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -380,6 +382,7 @@ Layout:
 - [x] Bulk tag removal (“Remove tags” in the bulk bar removes tags from many clips at once).
 - [x] Global highlight library (“Highlights” in the top bar lists annotations across clips, with search, color filters, click-to-locate and Markdown export).
 - [x] Daily highlight review (up to five older highlights per day, preferring never/long-unreviewed; review counts, skip and open-article actions).
+- [x] Obsidian export (one Markdown note per article with frontmatter/annotations, image attachments and a backlink index in one ZIP).
 - [x] Reading stats panel (“Stats” shows status/word/annotation/collection/trash counts, top tags and source sites; click to filter).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).

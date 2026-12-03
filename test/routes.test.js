@@ -856,6 +856,10 @@ test('markdown and EPUB export routes pass selected ids', async () => {
 测试,https://example.com
 `
     },
+    async exportObsidianVault(options) {
+      received.push(['obsidian', options])
+      return Buffer.from('PK-obsidian')
+    },
   }
   const [route] = createRoutes({ inbox, webDir: 'unused' })
 
@@ -874,6 +878,12 @@ test('markdown and EPUB export routes pass selected ids', async () => {
   assert.match(csv.headers['content-type'], /text\/csv/)
   assert.match(csv.body, /title,url/)
   assert.deepEqual(received[2], ['csv', { ids: ['clip-1'] }])
+
+  const obsidian = await call(route.handler, request('/dsh-reading-inbox/api/export?format=obsidian&ids=clip-2'))
+  assert.equal(obsidian.status, 200)
+  assert.equal(obsidian.headers['content-type'], 'application/zip')
+  assert.match(obsidian.headers['content-disposition'], /obsidian\.zip/)
+  assert.deepEqual(received[3], ['obsidian', { ids: ['clip-2'] }])
 })
 
 test('digest API forwards limit and returns markdown', async () => {

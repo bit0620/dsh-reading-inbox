@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-03** — Obsidian vault export: one Markdown note per article with frontmatter and annotations, local images under `阅读箱/attachments/` with rewritten links, plus a backlink index note in a downloadable ZIP (0.99.0)
 - **2026-12-03** — daily highlight review: the highlights panel resurfaces up to five older highlights each day, prefers never/long-unreviewed items, records review count and last-review time per annotation, and supports skip/open-article actions (0.98.0)
 - **2026-12-03** — evidence retrieval: `reading_evidence` returns ranked paragraph-level passages across clips and annotations, with heading context, Markdown citations, per-call character budget and `?open=`/`?annotation=` deep links into the reader (0.97.0)
 - **2026-12-03** — keyboard shortcuts and accessibility: `?` help panel, `/` search, `j`/`k` navigate, `m`/`a`/`p`/`t` act on the open article, focus returns to the reader, error toasts use `role="alert"`, reduced-motion support (0.96.0)

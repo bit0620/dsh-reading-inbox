@@ -17,6 +17,7 @@ import { buildEpub } from './epub.js'
 import { fetchBinary, fetchHtml } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, parseFrontmatter, renderMarkdown, renderedText } from './markdown.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
+import { obsidianFileName, rewriteObsidianAssetPaths, uniqueObsidianName } from './obsidian.js'
 import { buildCitation, extractParagraphs, matchTerms, packEvidence, rankEvidenceForClip, scoreTerms } from './evidence.js'
 import { parseReadLaterExport, READ_LATER_FORMAT_LABELS } from './readlater.js'
 
@@ -3223,6 +3224,47 @@ export class ReadingInbox {
       title: options.title || '阅读箱',
       items,
       assets,
+    })
+  }
+
+  async exportObsidianVault(options = {}) {
+    await this.ready()
+    const ids = Array.isArray(options.ids) && options.ids.length > 0
+      ? new Set(options.ids.map(value => String(value)))
+      : null
+    const zip = new JSZip()
+    const used = new Set()
+    const entries = []
+    let count = 0
+    for (const meta of this._clips) {
+      if (ids !== null && !ids.has(meta.id)) continue
+      const body = await this.readBody(meta.id).catch(() => '')
+      if (body === '') continue
+      const annotations = await this.listAnnotations(meta.id, body)
+      const base = obsidianFileName(meta.title)
+      const name = uniqueObsidianName(base, used)
+      const markdown = rewriteObsidianAssetPaths(exportMarkdown(meta, body, annotations), meta.id)
+      zip.file(`阅读箱/${name}.md`, markdown)
+      for (const asset of meta.assets ?? []) {
+        const file = basename(String(asset.path ?? ''))
+        if (file === '') continue
+        try {
+          const data = await this.readAsset(meta.id, file)
+          zip.file(`阅读箱/attachments/${meta.id}-${file}`, data.buffer)
+        } catch {
+          // A missing asset should not block a vault export.
+        }
+      }
+      entries.push(`- [[${name}]]${meta.site ? ` — ${meta.site}` : ''}`)
+      count += 1
+    }
+    if (count === 0) throw new Error('没有可导出的文章')
+    zip.file('阅读箱/阅读箱索引.md', `# 阅读箱导出\n\n${entries.join('\n')}\n`)
+    return zip.generateAsync({
+      type: 'nodebuffer',
+      mimeType: 'application/zip',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 6 },
     })
   }
 

@@ -292,7 +292,16 @@ async function handleApi(req, res, url, inbox) {
       res.end(buffer)
       return
     }
-    if (format !== 'json') return writeError(res, 400, 'format 只支持 json、markdown、csv、epub 或 zip')
+    if (format === 'obsidian') {
+      const buffer = await inbox.exportObsidianVault({ ids })
+      res.writeHead(200, {
+        ...commonHeaders('application/zip'),
+        'content-disposition': 'attachment; filename="dsh-reading-inbox-obsidian.zip"',
+      })
+      res.end(buffer)
+      return
+    }
+    if (format !== 'json') return writeError(res, 400, 'format 只支持 json、markdown、csv、epub、obsidian 或 zip')
     const bundle = await inbox.exportBundle({
       includeOriginal: url.searchParams.get('originals') === '1',
       ids,

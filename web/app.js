@@ -141,6 +141,7 @@ const els = {
   textCancel: $('#text-cancel'),
   exportAll: $('#export-all'),
   exportEpub: $('#export-epub'),
+  exportObsidian: $('#export-obsidian'),
   backupNow: $('#backup-now'),
   importToggle: $('#import-toggle'),
   importFile: $('#import-file'),
@@ -3508,6 +3509,25 @@ async function exportEpub() {
   }
 }
 
+async function exportObsidian() {
+  try {
+    const response = await fetch('./api/export?format=obsidian')
+    if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
+    const blob = await response.blob()
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'dsh-reading-inbox-obsidian.zip'
+    document.body.append(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1_000)
+    toast('已导出 Obsidian 库 ZIP')
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
 async function backupNow() {
   try {
     const data = await api('/backup', {
@@ -3640,6 +3660,7 @@ async function exportAll() {
 
 if (els.exportAll) els.exportAll.addEventListener('click', exportAll)
 if (els.exportEpub) els.exportEpub.addEventListener('click', () => { void exportEpub() })
+if (els.exportObsidian) els.exportObsidian.addEventListener('click', () => { void exportObsidian() })
 if (els.backupNow) els.backupNow.addEventListener('click', () => { void backupNow() })
 if (els.backupZip) els.backupZip.addEventListener('click', () => { void exportBackupZip() })
 if (els.backupRestore) els.backupRestore.addEventListener('click', () => { void setBackupPanelOpen(!state.backupOpen) })

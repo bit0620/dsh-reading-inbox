@@ -75,6 +75,7 @@ try {
   const selectedEpub = await inbox.exportEpub({ ids: [clip.id] })
   const originalHtml = await inbox.readOriginal(clip.id)
   const epub = await inbox.exportEpub()
+  const obsidian = await inbox.exportObsidianVault({ ids: [clip.id] })
   const collection = await inbox.createCollection('verify-list')
   await inbox.addItemToCollection(collection.id, clip.id)
   const collectionList = await inbox.list({ collection: 'verify-list' })
@@ -139,7 +140,8 @@ try {
       && reviewed.reviewCount === 1,
     annotationSearch: annotationSearch.total === 1 && noteFilter.total === 1,
     export: exported.markdown.startsWith('---\n') && exported.markdown.includes('## 批注')
-      && originalHtml.includes('<html') && epub.subarray(0, 2).toString() === 'PK',
+      && originalHtml.includes('<html') && epub.subarray(0, 2).toString() === 'PK'
+      && obsidian.subarray(0, 2).toString() === 'PK',
     selectedExport: selectedExport.clips.length === 1 && selectedExport.clips[0].meta.id === clip.id
       && selectedMarkdown.includes('## 批注')
       && selectedEpub.subarray(0, 2).toString() === 'PK',
