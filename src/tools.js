@@ -1585,6 +1585,58 @@ export function registerTools(ctx, { inbox }) {
   })
 
   ctx.tools.register({
+    name: 'reading_answer',
+    description:
+      'Answer a question from the local read-later library with evidence citations using the DSH default model. ' +
+      'Retrieves passages with reading_evidence, asks the model to answer only from those passages, and returns ' +
+      'answer plus citation deep links. Use this when the user wants a direct answer from their saved articles.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        question: { type: 'string', description: 'Question to answer from saved articles.' },
+        limit: { type: 'integer', minimum: 1, maximum: 20 },
+        maxChars: { type: 'integer', minimum: 500, maximum: 20_000 },
+      },
+      required: ['question'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          answer: { type: 'string' },
+          citations: { type: 'array', items: { type: 'object', additionalProperties: true } },
+          provider: { type: 'string' },
+          model: { type: 'string' },
+          evidenceCount: { type: 'integer' },
+        },
+        required: ['answer', 'citations', 'provider', 'model', 'evidenceCount'],
+      },
+      render: (_args, value) => {
+        const lines = [value.answer, '']
+        for (const citation of value.citations) {
+          lines.push(`[${citation.number}] 《${citation.title}》 ${citation.deepLink}`)
+        }
+        lines.push('', `model: ${value.provider}/${value.model}`)
+        return text(lines.join('\n'))
+      },
+    },
+    timeoutMs: 120_000,
+    isConcurrencySafe: () => false,
+    async execute(args, exec) {
+      if (typeof args?.question !== 'string' || args.question.trim() === '') {
+        throw new Error('reading_answer requires `question`')
+      }
+      return inbox.answer(args.question, {
+        limit: args.limit,
+        maxChars: args.maxChars,
+        signal: exec.signal,
+      })
+    },
+  })
+
+  ctx.tools.register({
     name: 'reading_repair',
     description:
       'Check and repair a clip\'s offline assets. Re-downloads missing local images from their recorded source URLs ' +
