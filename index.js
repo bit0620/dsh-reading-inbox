@@ -71,7 +71,7 @@ export function apply(ctx) {
           void inbox.refreshDueFeeds().catch(() => {})
         }, 60_000)
         timer.unref?.()
-      })
+      }).catch(() => {})
       return () => {
         stopped = true
         if (timer !== null) clearInterval(timer)

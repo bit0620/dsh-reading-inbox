@@ -1225,7 +1225,8 @@ export function registerTools(ctx, { inbox }) {
               filters.push(`排除 ${feed.excludeKeywords.join('/')}`)
             }
             const filterText = filters.length > 0 ? `，过滤：${filters.join('；')}` : ''
-            lines.push(`- [${feed.id}] ${feed.title}（${feed.count} 篇${auto}${filterText}，${feed.url}）`)
+            const schedule = Number(feed.refreshMinutes) > 0 ? `，每 ${feed.refreshMinutes} 分钟刷新` : ''
+            lines.push(`- [${feed.id}] ${feed.title}（${feed.count} 篇${auto}${schedule}${filterText}，${feed.url}）`)
             if (feed.lastError) lines.push(`  最近错误：${feed.lastError}`)
           }
           if (value.feeds.length === 0) lines.push('（还没有订阅源）')
