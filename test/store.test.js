@@ -342,6 +342,7 @@ test('export and import a bundle round-trips clips, annotations and views', asyn
   })
   await source.addAnnotation(note.id, { quote: '第一段正文', note: '批注内容', color: 'green' })
   await source.saveView('未读导出', 'is:unread tag:导出')
+  await source.createRule({ name: '导出规则', keywords: ['导出'], actions: { addTags: ['导出'] } })
   const bundle = await source.exportBundle()
   assert.equal(bundle.clips.length, 1)
   assert.equal(bundle.clips[0].annotations.length, 1)
@@ -354,6 +355,7 @@ test('export and import a bundle round-trips clips, annotations and views', asyn
   assert.equal((await target.get(note.id)).annotationCount, 1)
   assert.equal((await target.listAnnotations(note.id)).length, 1)
   assert.equal((await target.listViews()).length, 1)
+  assert.equal((await target.listRules()).length, 1)
 
   const again = await target.importBundle(bundle)
   assert.equal(again.imported, 0)

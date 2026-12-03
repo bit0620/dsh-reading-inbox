@@ -47,7 +47,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Tag sources** — every tag records whether it came from you, the default-tag setting, page extraction or AI. AI tags carry an “AI” badge in the list and detail view, hover shows the source, and regenerating a summary replaces only AI-sourced tags.
 - **Collections** — group clips into custom lists or reading queues; filter and rename from the left-panel collection bar, add or remove a clip in the detail view, and deleting a collection never deletes its clips. The agent manages collections with `reading_collections`; search accepts `collection:<name>`.
 - **Agent backup/restore** — `reading_export` writes all clips, or a view/id subset, as a JSON or Markdown file under the data directory and returns the path and sha256 instead of flooding model context; JSON backups include saved views, collections and RSS subscriptions. `reading_import` restores a JSON backup placed in `imports/` or `exports/`, skips duplicates and reports per-clip errors.
-- **One-click local backup** — the “Backup” button writes a snapshot into the data directory’s `exports/` and reports path, clip count and sha256; “Restore backup” lists `exports/*.json` for one-click restore, download or delete; “Full backup” exports a ZIP with `bundle.json`, original HTML and local images for another machine. Backups preserve read days, AI translations and feed keyword filters.
+- **One-click local backup** — the “Backup” button writes a snapshot into the data directory’s `exports/` and reports path, clip count and sha256; “Restore backup” lists `exports/*.json` for one-click restore, download or delete; “Full backup” exports a ZIP with `bundle.json`, original HTML and local images for another machine. Backups preserve read days, AI translations, feed keyword filters and automation rules.
 - **Automatic daily backup** — set `DSH_READING_INBOX_AUTO_BACKUP_DAYS` to create one `exports/auto-backup-<date>.json` snapshot per day at startup, keeping the latest `DSH_READING_INBOX_AUTO_BACKUP_KEEP` files.
 - **Archive integrity** — the first `original.html` is immutable; a re-clip stores the previous snapshot under `originals/` and records it in `meta.originalVersions`. The detail view lists download links for the current and archived originals so changes can be checked. `reading_repair` checks missing local images, downloads them again from their recorded source URLs and localizes any remaining remote images; `dryRun` reports without writing.
 - **Trash** — deleting a clip moves it to the trash, where it can be restored at any time; only “delete permanently” or “empty trash” removes files. Set `DSH_READING_INBOX_TRASH_RETENTION_DAYS` to purge entries older than the retention window at startup. Trashed clips are excluded from search, collection counts and backup exports.
@@ -93,7 +93,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.113.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.114.0`.
 
 From GitHub:
 
@@ -153,7 +153,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 36. For a direct “what do my saved articles say about X?” answer, `reading_answer` returns a grounded answer plus citation deep links; it explicitly says when no evidence is found.
 37. A feed chip's “Filter” action sets include/exclude keywords; refresh only imports matching entries, with exclude taking priority.
 38. The Stats panel's “Check links” button checks the latest 100 URLs and reports the broken count in a toast.
-39. JSON/full backups preserve reading-goal days, AI translations and feed filters across machines.
+39. JSON/full backups preserve reading-goal days, AI translations, feed filters and automation rules across machines.
 
 ### Ask the agent
 
@@ -322,7 +322,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.113.0 is deliberately small:
+0.114.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.

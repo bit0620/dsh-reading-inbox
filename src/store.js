@@ -4020,6 +4020,10 @@ export class ReadingInbox {
       views: await this.readViews(),
       collections: this._collections.map(collection => ({ ...collection })),
       feeds: this._feeds.map(feed => ({ ...feed })),
+      rules: this._rules.map(rule => ({
+        ...rule,
+        actions: { ...rule.actions, addTags: [...rule.actions.addTags] },
+      })),
     }
   }
 
@@ -4140,6 +4144,18 @@ export class ReadingInbox {
         }
       }
       if (feedsDirty) await this.writeFeeds()
+      let rulesImported = 0
+      if (Array.isArray(bundle.rules)) {
+        for (const rawRule of bundle.rules) {
+          if (rawRule === null || typeof rawRule !== 'object') continue
+          const rule = normalizeRule(rawRule, typeof rawRule.id === 'string' ? rawRule.id : '')
+          if (rule.id === '' || this._rules.some(existing => existing.id === rule.id)) continue
+          this._rules.push(rule)
+          rulesImported += 1
+          if (this._rules.length >= MAX_RULES) break
+        }
+        if (rulesImported > 0) await this.writeRules()
+      }
       for (let index = 0; index < bundle.clips.length; index += 1) {
         const raw = bundle.clips[index]
         try {
@@ -4341,7 +4357,7 @@ export class ReadingInbox {
       }
 
       if (imported > 0) await this.persist()
-      return { imported, skipped, viewsImported, collectionsImported, feedsImported, errors }
+      return { imported, skipped, viewsImported, collectionsImported, feedsImported, rulesImported, errors }
     })
   }
 

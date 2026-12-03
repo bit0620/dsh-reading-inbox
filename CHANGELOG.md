@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — automation rules in backups: JSON/full ZIP backups now include rules and restore them without duplicates (0.114.0)
 - **2026-12-04** — extension PDF fallback: PDF tabs are routed through the URL clip flow so the server extracts page text instead of saving the PDF viewer DOM (0.113.0)
 - **2026-12-04** — title/author search fields plus backup completeness: `title:` and `author:` filters; JSON/full backups preserve read days, AI translations and feed keyword filters (0.112.0)
 - **2026-12-04** — link-check UI: Stats panel button checks the latest 100 URLs and reports broken counts (0.111.0)
