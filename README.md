@@ -63,7 +63,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **列表排序**：支持按最新收藏、最早收藏、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
 - **阅读概览**：顶栏统计条显示总字数与批注数；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、合集、标签和主要来源。
 - **浏览器书签工具**：顶栏“书签”面板提供“保存到阅读箱”和“保存选中文字”两个书签按钮；拖到书签栏后，在任意页面一键剪藏当前链接或把选中文字填入粘贴文本面板，不需要安装浏览器扩展。
-- **浏览器扩展（可选）**：`extension/` 提供 Manifest V3 扩展，右键网页、链接或选中文字即可打开阅读箱并自动填入；右键网页会优先读取浏览器当前渲染后的 DOM 直接保存，SPA、登录页或反爬页也比服务端重新抓取更容易成功，受限页面自动回退到链接抓取。设置页只接受 `127.0.0.1` / `localhost` 地址。在 Chrome / Edge 的 `chrome://extensions` 开启开发者模式，选择“加载已解压的扩展程序”，指向 `extension/` 目录即可。
+- **浏览器扩展（可选）**：`extension/` 提供 Manifest V3 扩展，右键网页、链接或选中文字即可打开阅读箱并自动填入；右键网页会优先读取浏览器当前渲染后的 DOM 直接保存，SPA、登录页或反爬页也比服务端重新抓取更容易成功，受限页面和 PDF 页面自动回退到链接抓取。设置页只接受 `127.0.0.1` / `localhost` 地址。在 Chrome / Edge 的 `chrome://extensions` 开启开发者模式，选择“加载已解压的扩展程序”，指向 `extension/` 目录即可。
 - **阅读器设置**：详情页可调字号（A−/A/A+）、行距和阅读主题（跟随系统/浅色/护眼/深色），设置保存在浏览器 localStorage，下次打开继续生效。
 - **文章目录**：长文详情自动生成 H1–H3 目录，点击条目跳到对应小节。
 - **文内查找**：详情页输入关键词即可在当前文章中高亮所有命中并显示命中数，自动滚动到第一处。
@@ -94,7 +94,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.112.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.113.0`。
 
 直接从 GitHub 安装：
 
@@ -306,7 +306,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 228 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 229 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -323,7 +323,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.112.0，刻意不做大而全：
+当前版本是 0.113.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。

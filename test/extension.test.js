@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { buildClipUrl, buildImportHtmlUrl, normalizeBaseUrl } from '../extension/urls.js'
+import { buildClipUrl, buildImportHtmlUrl, normalizeBaseUrl, shouldUseRenderedDom } from '../extension/urls.js'
 
 test('extension manifest is a module service worker with required permissions', async () => {
   const manifest = JSON.parse(await readFile(new URL('../extension/manifest.json', import.meta.url), 'utf8'))
@@ -32,6 +32,13 @@ test('extension accepts only loopback inbox addresses', () => {
 test('extension builds the rendered-HTML import endpoint', () => {
   assert.equal(buildImportHtmlUrl('http://127.0.0.1:4191/'), 'http://127.0.0.1:4191/dsh-reading-inbox/api/import-html')
   assert.equal(buildImportHtmlUrl('https://example.com'), '')
+})
+
+test('extension routes PDF tabs through link clipping', () => {
+  assert.equal(shouldUseRenderedDom('https://example.com/article'), true)
+  assert.equal(shouldUseRenderedDom('https://example.com/paper.pdf'), false)
+  assert.equal(shouldUseRenderedDom('https://example.com/paper.pdf?download=1'), false)
+  assert.equal(shouldUseRenderedDom('chrome://extensions'), false)
 })
 
 test('extension builds bookmarklet-compatible clip URLs', () => {

@@ -62,7 +62,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **List sorting** — sort by newest, oldest, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
 - **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
 - **Browser bookmarklet** — the “Bookmark” panel provides two drag-to-bookmarks-bar buttons: clip the current page automatically, or fill the paste-text panel with the current selection, without a browser extension.
-- **Browser extension (optional)** — `extension/` is a Manifest V3 extension: right-click a page, link or selection to open the inbox with the content prefilled. For a page, it first reads the browser-rendered DOM and saves it directly, which works better on SPA/login/anti-bot pages, and falls back to URL fetching on restricted pages. Its options page accepts only `127.0.0.1` / `localhost`. Load it via `chrome://extensions` → developer mode → “Load unpacked” → select the `extension/` directory.
+- **Browser extension (optional)** — `extension/` is a Manifest V3 extension: right-click a page, link or selection to open the inbox with the content prefilled. For a page, it first reads the browser-rendered DOM and saves it directly, which works better on SPA/login/anti-bot pages, and falls back to URL fetching on restricted and PDF pages. Its options page accepts only `127.0.0.1` / `localhost`. Load it via `chrome://extensions` → developer mode → “Load unpacked” → select the `extension/` directory.
 - **Reader settings** — adjust font size (A−/A/A+), line height and theme (system/light/sepia/dark) in the detail view; preferences persist in localStorage.
 - **Article outline** — long articles get an automatic H1–H3 table of contents; click an entry to jump to that section.
 - **In-article find** — type a keyword in the detail view to highlight every match, show the match count and jump to the first hit.
@@ -93,7 +93,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.112.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.113.0`.
 
 From GitHub:
 
@@ -305,7 +305,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 228 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 229 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -322,7 +322,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.112.0 is deliberately small:
+0.113.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.

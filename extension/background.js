@@ -1,4 +1,4 @@
-import { buildClipUrl, buildImportHtmlUrl, normalizeBaseUrl } from './urls.js'
+import { buildClipUrl, buildImportHtmlUrl, normalizeBaseUrl, shouldUseRenderedDom } from './urls.js'
 
 function createMenus() {
   chrome.contextMenus.removeAll(() => {
@@ -41,6 +41,7 @@ async function flashBadge(text) {
  */
 async function saveRenderedPage(tab) {
   if (tab?.id === undefined) throw new Error('没有可读取的标签页')
+  if (!shouldUseRenderedDom(tab.url)) throw new Error('这个页面改用链接抓取')
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId: tab.id },
     func: () => ({

@@ -33,6 +33,21 @@ export function buildImportHtmlUrl(baseUrl) {
   return base === '' ? '' : `${base}api/import-html`
 }
 
+/**
+ * The PDF viewer exposes a chrome PDF extension page, not the document markup.
+ * Send PDF tabs through the normal URL clip flow so the server can extract text.
+ */
+export function shouldUseRenderedDom(value) {
+  const text = String(value ?? '').trim()
+  if (!/^https?:\/\//i.test(text)) return false
+  try {
+    const url = new URL(text)
+    return !/\.pdf$/i.test(url.pathname)
+  } catch {
+    return false
+  }
+}
+
 export function buildClipUrl(baseUrl, { url = '', title = '', selection = '' } = {}) {
   const base = normalizeBaseUrl(baseUrl)
   if (base === '') return ''
