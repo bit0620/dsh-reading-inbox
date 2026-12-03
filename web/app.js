@@ -254,6 +254,7 @@ const els = {
   digestOutput: $('#digest-output'),
   weeklyReport: $('#weekly-report'),
   weeklyReportDays: $('#weekly-report-days'),
+  weeklyReportCopy: $('#weekly-report-copy'),
   weeklyReportOutput: $('#weekly-report-output'),
   linkCheckResults: $('#link-check-results'),
   answerToggle: $('#answer-toggle'),
@@ -2131,6 +2132,7 @@ async function generateWeeklyReport() {
     const data = await api(`/reports/weekly?days=${days}`)
     els.weeklyReportOutput.textContent = data.markdown || '（这个时间段还没有阅读记录）'
     els.weeklyReportOutput.hidden = false
+    if (els.weeklyReportCopy) els.weeklyReportCopy.disabled = false
   } catch (error) {
     toast(error.message, true)
   } finally {
@@ -3837,6 +3839,21 @@ if (els.linkCheck) {
 }
 if (els.digestGenerate) els.digestGenerate.addEventListener('click', () => { void generateDigest() })
 if (els.weeklyReport) els.weeklyReport.addEventListener('click', () => { void generateWeeklyReport() })
+if (els.weeklyReportCopy) {
+  els.weeklyReportCopy.addEventListener('click', async () => {
+    const text = els.weeklyReportOutput?.textContent || ''
+    if (text.trim() === '') {
+      toast('先生成本周报告', true)
+      return
+    }
+    try {
+      await navigator.clipboard.writeText(text)
+      toast('已复制周报')
+    } catch {
+      toast('复制失败，请检查剪贴板权限', true)
+    }
+  })
+}
 if (els.digestCopy) {
   els.digestCopy.addEventListener('click', async () => {
     try {

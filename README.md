@@ -95,7 +95,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.138.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.139.0`。
 
 直接从 GitHub 安装：
 
@@ -326,7 +326,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.138.0，刻意不做大而全：
+当前版本是 0.139.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -421,7 +421,7 @@ npm run verify         # 端到端自检
 - [x] 每日高亮回顾（高亮面板每天挑最多 5 条旧高亮，优先未回顾/久未回顾；记录回顾次数，可跳过或打开原文）。
 - [x] Obsidian 导出（每篇一个带 frontmatter/批注的 Markdown，图片附件与双链索引一起打包）。
 - [x] 阅读统计面板（顶栏“统计”展示状态/字数/批注/合集/回收站、常用标签和来源站点，可点击筛选）。
-- [x] 本周报告（统计面板生成最近 7/14/30 天新增/读完/文章笔记/活跃天数和常用标签/来源，纯本地，无需 AI）。
+- [x] 本周报告（统计面板生成最近 7/14/30 天新增/读完/文章笔记/活跃天数和常用标签/来源，可一键复制，纯本地，无需 AI）。
 - [x] 阅读目标与连续阅读（统计面板显示今日已读/目标篇数和连续天数，目标由 `DSH_READING_INBOX_DAILY_GOAL` 配置）。
 
 ## 许可

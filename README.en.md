@@ -94,7 +94,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.138.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.139.0`.
 
 From GitHub:
 
@@ -325,7 +325,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.138.0 is deliberately small:
+0.139.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -415,7 +415,7 @@ Layout:
 - [x] Daily highlight review (up to five older highlights per day, preferring never/long-unreviewed; review counts, skip and open-article actions).
 - [x] Obsidian export (one Markdown note per article with frontmatter/annotations, image attachments and a backlink index in one ZIP).
 - [x] Reading stats panel (“Stats” shows status/word/annotation/collection/trash counts, top tags and source sites; click to filter).
-- [x] Weekly report (the stats panel produces a local 7/14/30-day summary of new/read clips, article notes, active days, top tags and sites; no AI needed).
+- [x] Weekly report (the stats panel produces a local 7/14/30-day summary of new/read clips, article notes, active days, top tags and sites, with one-click copy; no AI needed).
 - [x] Reading goal and streak (today’s read count vs. `DSH_READING_INBOX_DAILY_GOAL`, plus consecutive-day streak).
 - [x] Annotation quotes and article notes in full-text search (`has:note` filter).
 - [x] AI translation text in full-text search (translated clips are searchable in Chinese).

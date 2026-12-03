@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — copy weekly report: a “复制周报” button copies the generated report Markdown to the clipboard (0.139.0)
 - **2026-12-04** — daily goal in the top bar: the header now shows today’s read count against `DSH_READING_INBOX_DAILY_GOAL` (0.138.0)
 - **2026-12-04** — backup completeness for schedules: JSON/full ZIP backups now preserve each feed’s `refreshMinutes` on restore (0.137.0)
 - **2026-12-04** — per-feed refresh schedule: each subscription can set `refreshMinutes`; a minute timer refreshes due feeds automatically, and `reading_feeds update` / the feed filter dialog can configure it (0.136.0)

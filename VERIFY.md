@@ -774,6 +774,22 @@ dsh --profile inbox-web --no-open --port 4191
 4. `has:note` 应同时命中有批注笔记或文章笔记的文章。
 5. Markdown/EPUB/完整备份均包含「我的笔记」；Agent 调用 `reading_note` 保存或清空后，网页端应同步可见。
 
+### 3.91 周报时间范围
+
+1. 统计面板选择 7 / 14 / 30 天后点「本周报告」，报告标题日期范围和统计窗口应随之变化。
+2. `GET /api/reports/weekly?days=14` 应返回 14 天窗口；`reading_report` 传 `days` 也应一致。
+
+### 3.92 每订阅刷新间隔
+
+1. 订阅「过滤」对话框设置刷新分钟数（如 30），保存后订阅 chip 的 title 应显示自动刷新间隔。
+2. 将 `lastFetchedAt` 调整到超过间隔后，后台分钟计时器应只刷新到期订阅；未到期订阅不应被重复抓取。
+3. `reading_feeds update` 传 `refreshMinutes` 应更新订阅；导出 JSON/完整备份并恢复后该值应保留。
+
+### 3.93 顶栏每日目标
+
+1. 顶栏统计条应显示「今日 X/Y」，X 为今日已读篇数，Y 由 `DSH_READING_INBOX_DAILY_GOAL` 控制。
+2. 标记文章已读后顶栏数字应更新；打开统计面板应显示相同的今日/目标数据。
+
 ## 7. 清理
 
 测试 profile 可以保留，也可以删除：
