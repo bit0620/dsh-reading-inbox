@@ -36,6 +36,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage. Starting to read moves a clip from unread to reading; reaching 100% marks it read (archived stays archived); the detail view can reset progress.
 - **Listen (TTS)** — the “Listen” button in the detail view reads the article with the system voice, sentence by sentence, highlighting the current block; play/pause, previous/next sentence, 0.8–2× rate and system Chinese voices are supported, and the last heard sentence is remembered per article. The button is hidden when the browser has no speech synthesis.
 - **Daily review** — “Today” in the top bar picks five clips from the unread/reading pool, favouring older saves, short reads and articles already in progress; refresh for another batch or open one directly. Placeholders, read and archived clips are excluded.
+- **Chinese typography** — reader settings switch the body font (system/宋体/黑体/楷体), page width (narrow/normal/wide), paragraph spacing (compact/normal/relaxed) and first-line indent; font size, line height, theme and these typography choices are stored in the browser.
 - **Tag sources** — every tag records whether it came from you, the default-tag setting, page extraction or AI. AI tags carry an “AI” badge in the list and detail view, hover shows the source, and regenerating a summary replaces only AI-sourced tags.
 - **Collections** — group clips into custom lists or reading queues; filter and rename from the left-panel collection bar, add or remove a clip in the detail view, and deleting a collection never deletes its clips. The agent manages collections with `reading_collections`; search accepts `collection:<name>`.
 - **Agent backup/restore** — `reading_export` writes all clips, or a view/id subset, as a JSON or Markdown file under the data directory and returns the path and sha256 instead of flooding model context; JSON backups include saved views, collections and RSS subscriptions. `reading_import` restores a JSON backup placed in `imports/` or `exports/`, skips duplicates and reports per-clip errors.
@@ -79,7 +80,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.91.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.92.0`.
 
 From GitHub:
 
@@ -115,7 +116,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 12. “Bulk” in the top bar switches the list to multi-select: check several clips or select all to change status, add tags, add them to or remove them from a collection, or move them to the trash together. Press Esc to leave bulk mode.
 13. “RSS” in the top bar accepts an RSS/Atom feed URL, imports its latest entries and saves the subscription; the left panel shows feed chips, each can be refreshed individually, its “Full text” toggle enables automatic full-text fetching for that feed, “Refresh feeds” refreshes all, × unsubscribes while keeping imported clips, “Import” also accepts `.opml`, and “OPML” exports the subscription list.
 14. “Bookmark” opens the bookmarklet tool; drag its button to your bookmarks bar and click it on any page to open the inbox and clip the current URL.
-15. Use the reader settings in the detail view to change font size and line height; the choice is stored in the browser.
+15. Use the reader settings in the detail view to change font size, line height, body font (system/宋体/黑体/楷体), page width, paragraph spacing and first-line indent; the choices are stored in the browser.
 16. Articles with multiple headings get an automatic “Contents” outline; click an entry to jump to that section.
 17. Use “Find in article” in the detail view to highlight every match and show the match count.
 18. “Original HTML” in the detail view downloads the saved archive as an attachment; it is never rendered in the page.
@@ -279,7 +280,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.91.0 is deliberately small:
+0.92.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -306,6 +307,7 @@ Layout:
 - [x] Listen (TTS): system voices, sentence stepping, block highlight, pause/next/previous/rate/voice, per-article resume.
 - [x] Save the link first: instant placeholder, background fetch, failure reason and retry, resume after restart.
 - [x] Daily review: five picks from the unread/reading pool, favouring older, short and in-progress clips, with reshuffle.
+- [x] Chinese typography: font, page width, paragraph spacing and first-line indent stored in the browser.
 - [x] Tag sources (user / default / page extraction / AI), with AI tags marked and safely regenerated.
 - [x] Saved views for the agent (`reading_views` plus a `view` parameter).
 - [x] Collections/lists (`reading_collections`, `collection:` search, left-panel collection bar).

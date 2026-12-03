@@ -50,6 +50,13 @@ function nowIso() {
   return new Date().toISOString()
 }
 
+function localDayString(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 function digest(value, length = 12) {
   return createHash('sha256').update(String(value)).digest('hex').slice(0, length)
 }
@@ -2888,7 +2895,7 @@ export class ReadingInbox {
     const seed = Number.isInteger(Number(options.seed)) ? Number(options.seed) : 0
     const requestedDate = typeof options.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(options.date)
       ? options.date
-      : new Date().toISOString().slice(0, 10)
+      : localDayString()
     const todayMs = Date.parse(`${requestedDate}T00:00:00.000Z`)
     const pool = this._clips.filter(meta =>
       meta.bookmark !== true

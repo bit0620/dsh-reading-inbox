@@ -38,7 +38,20 @@ const state = {
   readerFont: storedNumber('dsh-reader-font', 16),
   readerLine: storedNumber('dsh-reader-line', 1.8),
   readerTheme: storedString('dsh-reader-theme', 'auto'),
+  readerFontFamily: storedString('dsh-reader-font-family', 'system'),
+  readerWidth: storedString('dsh-reader-width', 'normal'),
+  readerSpacing: storedString('dsh-reader-spacing', 'normal'),
+  readerIndent: storedString('dsh-reader-indent', '0') === '1',
 }
+
+const READER_FONT_STACKS = {
+  system: '',
+  serif: '"Noto Serif SC", "Songti SC", SimSun, serif',
+  sans: '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif',
+  kai: '"Kaiti SC", KaiTi, STKaiti, serif',
+}
+const READER_WIDTHS = { narrow: 640, normal: 780, wide: 920 }
+const READER_PARAGRAPH_GAPS = { compact: '0.65em', normal: '1em', relaxed: '1.4em' }
 
 const ANNOTATION_COLORS = ['yellow', 'green', 'blue', 'red']
 
@@ -1872,6 +1885,29 @@ function renderDetail() {
         <button type="button" class="button small" data-action="font-reset" aria-label="重置字号">A</button>
         <button type="button" class="button small" data-action="font-increase" aria-label="放大字号">A+</button>
         <button type="button" class="button small" data-action="line-height">行距</button>
+        <label class="reader-field">字体
+          <select id="reader-font-family" aria-label="正文字体">
+            <option value="system">系统</option>
+            <option value="serif">宋体</option>
+            <option value="sans">黑体</option>
+            <option value="kai">楷体</option>
+          </select>
+        </label>
+        <label class="reader-field">页宽
+          <select id="reader-width" aria-label="阅读页宽">
+            <option value="narrow">窄</option>
+            <option value="normal">标准</option>
+            <option value="wide">宽</option>
+          </select>
+        </label>
+        <label class="reader-field">段距
+          <select id="reader-spacing" aria-label="段落间距">
+            <option value="compact">紧凑</option>
+            <option value="normal">标准</option>
+            <option value="relaxed">宽松</option>
+          </select>
+        </label>
+        <label class="reader-field"><input id="reader-indent" type="checkbox"> 首行缩进</label>
         <select id="reader-theme" class="reader-theme" aria-label="阅读主题">
           <option value="auto">跟随系统</option>
           <option value="light">浅色</option>
@@ -1926,6 +1962,38 @@ function renderDetail() {
       tts.voiceURI = ttsVoice.value
       saveReaderSetting('dsh-tts-voice', tts.voiceURI)
       restartTtsForSettings()
+    })
+  }
+  const fontFamily = els.detail.querySelector('#reader-font-family')
+  if (fontFamily !== null) {
+    fontFamily.addEventListener('change', () => {
+      state.readerFontFamily = fontFamily.value
+      saveReaderSetting('dsh-reader-font-family', state.readerFontFamily)
+      applyReaderSettings()
+    })
+  }
+  const readerWidth = els.detail.querySelector('#reader-width')
+  if (readerWidth !== null) {
+    readerWidth.addEventListener('change', () => {
+      state.readerWidth = readerWidth.value
+      saveReaderSetting('dsh-reader-width', state.readerWidth)
+      applyReaderSettings()
+    })
+  }
+  const readerSpacing = els.detail.querySelector('#reader-spacing')
+  if (readerSpacing !== null) {
+    readerSpacing.addEventListener('change', () => {
+      state.readerSpacing = readerSpacing.value
+      saveReaderSetting('dsh-reader-spacing', state.readerSpacing)
+      applyReaderSettings()
+    })
+  }
+  const readerIndent = els.detail.querySelector('#reader-indent')
+  if (readerIndent !== null) {
+    readerIndent.addEventListener('change', () => {
+      state.readerIndent = readerIndent.checked
+      saveReaderSetting('dsh-reader-indent', state.readerIndent ? '1' : '0')
+      applyReaderSettings()
     })
   }
 }
@@ -2018,8 +2086,20 @@ function applyReaderSettings() {
   if (article === null) return
   article.style.fontSize = `${state.readerFont}px`
   article.style.lineHeight = String(state.readerLine)
+  article.style.fontFamily = READER_FONT_STACKS[state.readerFontFamily] ?? ''
+  article.style.maxWidth = `${READER_WIDTHS[state.readerWidth] ?? 780}px`
+  article.style.setProperty('--reader-paragraph-gap', READER_PARAGRAPH_GAPS[state.readerSpacing] ?? '1em')
+  article.classList.toggle('article-indent', state.readerIndent === true)
   const themeSelect = els.detail.querySelector('#reader-theme')
   if (themeSelect !== null) themeSelect.value = state.readerTheme
+  const fontSelect = els.detail.querySelector('#reader-font-family')
+  if (fontSelect !== null) fontSelect.value = state.readerFontFamily
+  const widthSelect = els.detail.querySelector('#reader-width')
+  if (widthSelect !== null) widthSelect.value = state.readerWidth
+  const spacingSelect = els.detail.querySelector('#reader-spacing')
+  if (spacingSelect !== null) spacingSelect.value = state.readerSpacing
+  const indentInput = els.detail.querySelector('#reader-indent')
+  if (indentInput !== null) indentInput.checked = state.readerIndent === true
 }
 
 function saveReaderSetting(key, value) {

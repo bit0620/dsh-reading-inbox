@@ -643,7 +643,9 @@ button.primary:disabled { opacity: .55; cursor: default; }
 .article h2 { font-size: 1.35em; }
 .article h3 { font-size: 1.15em; }
 
-.article p { margin: 0 0 1em; }
+.article p { margin: 0 0 var(--reader-paragraph-gap, 1em); }
+
+.article.article-indent p { text-indent: 2em; }
 .article a { color: var(--accent-text); text-decoration: none; }
 .article a:hover { text-decoration: underline; }
 
@@ -763,7 +765,7 @@ button.primary:disabled { opacity: .55; cursor: default; }
   .layout.detail-open .detail-pane { display: block; }
   .detail-head { padding: 16px; }
   .detail-head h2 { font-size: 20px; }
-  .article { padding: 18px 16px 70px; font-size: 15px; }
+  .article { padding: 18px 16px 70px; font-size: 15px; max-width: none !important; }
   .mobile-back { display: inline-flex; }
 }
 
@@ -1744,6 +1746,22 @@ mark.hl.pulse {
   width: 130px;
   height: 26px;
   padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.reader-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.reader-controls select {
+  height: 26px;
+  padding: 0 5px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--panel);
