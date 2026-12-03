@@ -64,6 +64,10 @@ test('feed keyword filters apply to imported entries', async (t) => {
   const due = await reopened.refreshDueFeeds()
   assert.equal(due.refreshed, 1)
   assert.deepEqual(scheduled, [{ id: feed.id }])
+  reopened._feeds[0].lastFetchedAt = '2000-01-01T00:00:00.000Z'
+  reopened.refreshFeeds = async () => ({ results: [{ error: 'network' }] })
+  const failed = await reopened.refreshDueFeeds()
+  assert.equal(failed.failed, 1)
   assert.equal(feed.unread, 1)
   const marked = await reopened.markFeedRead(feed.id)
   assert.equal(marked.affected, 1)

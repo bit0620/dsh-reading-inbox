@@ -1559,8 +1559,9 @@ export class ReadingInbox {
     let failed = 0
     for (const feed of due) {
       try {
-        await this.refreshFeeds({ id: feed.id })
-        refreshed += 1
+        const result = await this.refreshFeeds({ id: feed.id })
+        if ((result.results ?? []).some(item => item.error)) failed += 1
+        else refreshed += 1
       } catch {
         failed += 1
       }
