@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — notes count in statistics: the stats panel tile and `reading_stats` report how many clips have an article note (0.133.0)
 - **2026-12-04** — agent guidance polish: the system prompt now points to `reading_report`/`reading_note`, and `reading_read` renders the article note; VERIFY gains note/report checks (0.132.0)
 - **2026-12-04** — `reading_note` agent tool: agents can save or clear a per-article note (20k chars), with the note indexed for search and included in exports (0.131.0)
 - **2026-12-04** — review fixes: reindexing a clip now discards and re-adds synchronously after reading the translation cache, avoiding duplicate-ID races; published sorting parses non-ISO dates; feed mark-all-read refreshes the open article, note edits show a dirty state and guard switching, the AI answer panel scrolls and has ARIA status, broken-link results show URLs, and stats controls wrap on mobile (0.130.0)

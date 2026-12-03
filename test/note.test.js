@@ -18,6 +18,7 @@ test('article notes persist, search and export', async (t) => {
   assert.equal((await inbox.get(clip.id)).note, saved.note)
   assert.equal((await inbox.list({ q: '海风与灯塔' })).total, 1)
   assert.equal((await inbox.list({ q: 'has:note' })).total, 1)
+  assert.equal((await inbox.stats()).notes, 1)
   assert.match((await inbox.export(clip.id)).markdown, /## 我的笔记/)
 
   const reopened = new ReadingInbox(config)
@@ -31,4 +32,5 @@ test('article notes persist, search and export', async (t) => {
   assert.equal(cleared.note, '')
   assert.equal((await reopened.list({ q: '海风与灯塔' })).total, 0)
   assert.equal((await reopened.list({ q: 'has:note' })).total, 0)
+  assert.equal((await reopened.stats()).notes, 0)
 })

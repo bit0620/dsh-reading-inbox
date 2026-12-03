@@ -1707,6 +1707,7 @@ function renderStatsPanel() {
       ['已读', data.read ?? 0],
       ['归档', data.archived ?? 0],
       ['批注', data.annotations ?? 0],
+      ['笔记', data.notes ?? 0],
       ['合集', data.collections ?? 0],
       ['回收站', data.trash ?? 0],
     ]

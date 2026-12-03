@@ -61,7 +61,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **链接健康检查**：Agent 可用 `reading_links` 批量检查已保存文章的 URL 状态，找出 404/410/超时等失效链接，提前发现链接腐烂；统计面板的“检查链接”按钮可一键检查最近 100 篇，并列出异常链接和状态码。
 - **AI 证据问答**：网页顶栏「问答」面板或 Agent `reading_answer` 先检索证据，再让 DSH 默认模型基于证据回答，返回可直接打开的引用深链；证据不足时明确说没找到。
 - **列表排序**：支持按最新收藏、最早收藏、发布时间、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
-- **阅读概览**：顶栏统计条显示总字数与批注数；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、合集、标签和主要来源。
+- **阅读概览**：顶栏统计条显示总字数与批注数；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、文章笔记数、合集、标签和主要来源。
 - **浏览器书签工具**：顶栏“书签”面板提供“保存到阅读箱”和“保存选中文字”两个书签按钮；拖到书签栏后，在任意页面一键剪藏当前链接或把选中文字填入粘贴文本面板，不需要安装浏览器扩展。
 - **浏览器扩展（可选）**：`extension/` 提供 Manifest V3 扩展，右键网页、链接或选中文字即可打开阅读箱并自动填入；右键网页会优先读取浏览器当前渲染后的 DOM 直接保存，SPA、登录页或反爬页也比服务端重新抓取更容易成功，受限页面和 PDF 页面自动回退到链接抓取。设置页只接受 `127.0.0.1` / `localhost` 地址。在 Chrome / Edge 的 `chrome://extensions` 开启开发者模式，选择“加载已解压的扩展程序”，指向 `extension/` 目录即可。
 - **阅读器设置**：详情页可调字号（A−/A/A+）、行距和阅读主题（跟随系统/浅色/护眼/深色），设置保存在浏览器 localStorage，下次打开继续生效。
@@ -95,7 +95,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.132.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.133.0`。
 
 直接从 GitHub 安装：
 
@@ -196,7 +196,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 | `reading_list` | 按时间列出，支持状态/标签/合集过滤、`sort` 排序（recent/oldest/title/words/progress/published）和 `view` 保存视图。 |
 | `reading_views` | 列出保存的检索视图（名称、查询、id），供 Agent 选择后再传给 `reading_search` / `reading_list`。 |
 | `reading_tags` | 管理标签：`list` 查看计数，`rename` 传 `from`/`to` 全局重命名（自动合并已有标签），`delete` 传 `tag` 从所有文章移除。 |
-| `reading_stats` | 汇总阅读箱：各状态篇数、总字数、批注数、合集数、回收站数、热门标签和主要来源。 |
+| `reading_stats` | 汇总阅读箱：各状态篇数、总字数、批注数、文章笔记数、合集数、回收站数、热门标签和主要来源。 |
 | `reading_report` | 生成本地阅读周报（默认 7 天，可传 `days` 1–90）：新增收藏、字数、读完文章、活跃天数、常用标签/来源，不调用 AI。 |
 | `reading_note` | 保存或清空文章级笔记（最多 2 万字；传空字符串清空）；笔记进入全文检索并随导出保留。 |
 | `reading_audit` | 检查数据目录完整性：缺失正文/原文、原文哈希不一致、批注计数不一致、孤儿 clip 目录、缺失回收站目录。 |
@@ -326,7 +326,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.132.0，刻意不做大而全：
+当前版本是 0.133.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。

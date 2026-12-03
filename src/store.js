@@ -3695,10 +3695,12 @@ export class ReadingInbox {
     const readDays = new Set()
     let words = 0
     let annotations = 0
+    let notes = 0
     for (const item of this._clips) {
       if (counts[item.status] !== undefined) counts[item.status] += 1
       words += Number(item.wordCount) || 0
       annotations += Number(item.annotationCount) || 0
+      if (String(item.note ?? '').trim() !== '') notes += 1
       for (const tag of item.tags ?? []) tags.set(tag, (tags.get(tag) ?? 0) + 1)
       const site = String(item.site ?? '').trim()
       if (site !== '') sites.set(site, (sites.get(site) ?? 0) + 1)
@@ -3733,6 +3735,7 @@ export class ReadingInbox {
       ...counts,
       words,
       annotations,
+      notes,
       activity,
       readActivity,
       readToday,

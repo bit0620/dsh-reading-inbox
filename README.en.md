@@ -60,7 +60,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Link health check** — the agent can call `reading_links` to check saved URLs for 404/410/timeouts and surface link rot before it becomes a problem; the Stats panel also has a “Check links” button for the latest 100 clips and lists broken URLs with their status codes.
 - **AI evidence answer** — the top-bar “Ask” panel or the agent’s `reading_answer` retrieves evidence and asks the DSH default model for an answer grounded only in those passages, returning citation deep links; it says so when evidence is missing.
 - **List sorting** — sort by newest, oldest, publication time, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
-- **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
+- **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, article notes, collections, tags and top sources.
 - **Browser bookmarklet** — the “Bookmark” panel provides two drag-to-bookmarks-bar buttons: clip the current page automatically, or fill the paste-text panel with the current selection, without a browser extension.
 - **Browser extension (optional)** — `extension/` is a Manifest V3 extension: right-click a page, link or selection to open the inbox with the content prefilled. For a page, it first reads the browser-rendered DOM and saves it directly, which works better on SPA/login/anti-bot pages, and falls back to URL fetching on restricted and PDF pages. Its options page accepts only `127.0.0.1` / `localhost`. Load it via `chrome://extensions` → developer mode → “Load unpacked” → select the `extension/` directory.
 - **Reader settings** — adjust font size (A−/A/A+), line height and theme (system/light/sepia/dark) in the detail view; preferences persist in localStorage.
@@ -94,7 +94,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.132.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.133.0`.
 
 From GitHub:
 
@@ -195,7 +195,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_list` | List by date, filtered by status/tag/collection or a saved `view`, with `sort` (recent/oldest/title/words/progress). |
 | `reading_views` | List saved views (name, query, id) so the agent can choose one for `reading_search` / `reading_list`. |
 | `reading_tags` | Manage tags: `list` with counts, `rename` with `from`/`to` (merges into an existing tag), `delete` with `tag` to remove it everywhere. |
-| `reading_stats` | Summarize the inbox: status counts, total words, annotations, collections, trash, top tags and top sources. |
+| `reading_stats` | Summarize the inbox: status counts, total words, annotations, article notes, collections, trash, top tags and top sources. |
 | `reading_report` | Generate a local reading report for the last N days (default 7, 1–90): new clips, words, read articles, active days, top tags/sites, no AI call. |
 | `reading_note` | Save or clear a per-article note (up to 20k characters; empty string clears); notes are full-text indexed and kept in exports. |
 | `reading_audit` | Audit the data directory: missing article/original files, original hash mismatches, annotation-count mismatches, orphan clip directories and missing trash directories. |
@@ -325,7 +325,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.132.0 is deliberately small:
+0.133.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
