@@ -58,7 +58,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **订阅关键词过滤**：订阅 chip 的“过滤”可按标题/摘要设置包含或排除关键词，刷新时跳过不匹配条目；留空包含表示全部，排除优先。
 - **标签管理**：标签筛选中可直接重命名或删除标签，重命名会合并到已有标签并同步所有文章、检索索引和来源记录；标签输入框会根据现有标签自动补全；Agent 可用 `reading_tags` 查看/重命名/删除标签。
 - **自动整理规则**：顶栏“规则”面板可新建/编辑/启停/删除关键词规则，按标题/URL/站点/正文匹配（any/all），自动加标签、设置状态、置顶或加入合集；支持预览匹配数量和把当前规则应用到现有文章。规则保存在 `rules.json`，对新剪藏默认生效，Agent 也可用 `reading_rules` 管理。
-- **链接健康检查**：Agent 可用 `reading_links` 批量检查已保存文章的 URL 状态，找出 404/410/超时等失效链接，提前发现链接腐烂。
+- **链接健康检查**：Agent 可用 `reading_links` 批量检查已保存文章的 URL 状态，找出 404/410/超时等失效链接，提前发现链接腐烂；统计面板的“检查链接”按钮可一键检查最近 100 篇。
 - **AI 证据问答**：Agent 可用 `reading_answer` 先检索证据再让 DSH 默认模型基于证据回答，返回可直接打开的引用深链；证据不足时明确说没找到。
 - **列表排序**：支持按最新收藏、最早收藏、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
 - **阅读概览**：顶栏统计条显示总字数与批注数；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、合集、标签和主要来源。
@@ -94,7 +94,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.110.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.111.0`。
 
 直接从 GitHub 安装：
 
@@ -153,6 +153,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 35. 想检查收藏链接是否失效时，可以让 Agent 调用 `reading_links`；它会返回检查数、异常数和每个链接的状态。
 36. 让 Agent 直接回答“我收藏里关于 X 怎么说”时，可用 `reading_answer` 返回基于证据的回答和引用深链；没有证据时会明确说明。
 37. 订阅 chip 的“过滤”可以设置包含/排除关键词，刷新时只导入匹配条目；排除词优先于包含词。
+38. 统计面板的“检查链接”会检查最近 100 篇的 URL 状态，并在 toast 里报告异常数量。
 
 ### 让 Agent 帮你
 
@@ -304,7 +305,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 225 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 226 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -321,7 +322,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.110.0，刻意不做大而全：
+当前版本是 0.111.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -331,6 +332,7 @@ npm run verify         # 端到端自检
 - [x] 链接健康检查（`reading_links` 批量检测 URL 状态与异常链接）。
 - [x] AI 证据问答（`reading_answer` 基于证据回答并返回引用深链）。
 - [x] 订阅关键词过滤（每个订阅的包含/排除关键词）。
+- [x] 统计面板一键检查链接（`/api/links/check`）。
 - [x] 浏览器书签 HTML 导入（占位条目 + 详情页一键抓取）。
 - [x] 可选浏览器扩展（Manifest V3，右键网页优先保存渲染后 DOM、链接/选中文字打开阅读箱；只接受本机地址）。
 - [x] 本地备份/恢复已内置；跨设备同步暂不做，数据目录仍可直接复制。

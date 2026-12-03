@@ -243,6 +243,7 @@ const els = {
   statsToggle: $('#stats-toggle'),
   statsPanel: $('#stats-panel'),
   statsSummary: $('#stats-summary'),
+  linkCheck: $('#link-check'),
   statsGrid: $('#stats-grid'),
   statsActivity: $('#stats-activity'),
   statsTags: $('#stats-tags'),
@@ -3606,6 +3607,21 @@ if (els.reviewList) {
   })
 }
 if (els.statsClose) els.statsClose.addEventListener('click', () => { void setStatsOpen(false) })
+if (els.linkCheck) {
+  els.linkCheck.addEventListener('click', async () => {
+    els.linkCheck.disabled = true
+    els.linkCheck.textContent = '检查中…'
+    try {
+      const data = await api('/links/check', { method: 'POST', body: JSON.stringify({ limit: 100 }) })
+      toast(`链接检查：${data.checked} 个，${data.broken} 个异常`)
+    } catch (error) {
+      toast(error.message, true)
+    } finally {
+      els.linkCheck.disabled = false
+      els.linkCheck.textContent = '检查链接'
+    }
+  })
+}
 if (els.digestGenerate) els.digestGenerate.addEventListener('click', () => { void generateDigest() })
 if (els.digestCopy) {
   els.digestCopy.addEventListener('click', async () => {

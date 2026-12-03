@@ -142,6 +142,12 @@ async function handleApi(req, res, url, inbox) {
     })
   }
 
+  if (segments[0] === 'links' && segments.length === 2 && segments[1] === 'check') {
+    if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+    const body = await readJsonBody(req)
+    return writeJson(res, 200, { ok: true, ...await inbox.checkLinks({ ids: body.ids, limit: body.limit }) })
+  }
+
   if (segments[0] === 'rules' && segments.length === 1) {
     if (method === 'GET') {
       const rules = await inbox.listRules()

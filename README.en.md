@@ -57,7 +57,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **RSS keyword filters** — each feed chip has a “Filter” action for include/exclude keywords matched against entry titles and summaries; non-matching entries are skipped on refresh, with exclude taking priority.
 - **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. Tag inputs autocomplete from existing tags. The agent can manage tags with `reading_tags`.
 - **Automation rules** — the “Rules” panel lets you create, edit, enable/disable and delete keyword rules matching title/URL/site/body (any/all) and automatically add tags, set status, pin or add new clips to a collection; preview matches and apply the current rules to existing clips. Rules live in `rules.json` and apply to new clips by default. The agent can manage them with `reading_rules`.
-- **Link health check** — the agent can call `reading_links` to check saved URLs for 404/410/timeouts and surface link rot before it becomes a problem.
+- **Link health check** — the agent can call `reading_links` to check saved URLs for 404/410/timeouts and surface link rot before it becomes a problem; the Stats panel also has a “Check links” button for the latest 100 clips.
 - **AI evidence answer** — the agent can call `reading_answer` to retrieve evidence and ask the DSH default model for an answer grounded only in those passages, returning citation deep links; it says so when evidence is missing.
 - **List sorting** — sort by newest, oldest, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
 - **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
@@ -93,7 +93,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.110.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.111.0`.
 
 From GitHub:
 
@@ -152,6 +152,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 35. To check link rot, ask the agent to call `reading_links`; it returns checked/broken counts and per-link status.
 36. For a direct “what do my saved articles say about X?” answer, `reading_answer` returns a grounded answer plus citation deep links; it explicitly says when no evidence is found.
 37. A feed chip's “Filter” action sets include/exclude keywords; refresh only imports matching entries, with exclude taking priority.
+38. The Stats panel's “Check links” button checks the latest 100 URLs and reports the broken count in a toast.
 
 ### Ask the agent
 
@@ -303,7 +304,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 225 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 226 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -320,7 +321,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.110.0 is deliberately small:
+0.111.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -330,6 +331,7 @@ Layout:
 - [x] Link health check (`reading_links` batch URL status and broken-link report).
 - [x] AI evidence answer (`reading_answer` grounded answers with citation deep links).
 - [x] RSS keyword filters (include/exclude keywords per feed).
+- [x] One-click link check from the Stats panel (`/api/links/check`).
 - [x] Browser bookmark HTML import (placeholders with fetch-on-demand).
 - [x] Optional Manifest V3 browser extension (right-click a page to save its rendered DOM, or a link/selection to open the inbox; loopback addresses only).
 - [x] Local backup/restore is built in; cross-device sync is still out of scope and the directory remains portable.

@@ -73,6 +73,24 @@ test('rejects non-loopback requests before routing', async () => {
   assert.match(res.body, /loopback-only/)
 })
 
+test('link check API forwards ids and limit', async () => {
+  let received
+  const inbox = {
+    async checkLinks(options) {
+      received = options
+      return { checked: 2, broken: 1, results: [] }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/links/check', 'POST', {
+    ids: ['clip-1'],
+    limit: 5,
+  }))
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).broken, 1)
+  assert.deepEqual(received, { ids: ['clip-1'], limit: 5 })
+})
+
 test('rules API lists, creates, updates and deletes rules', async () => {
   const calls = []
   const inbox = {

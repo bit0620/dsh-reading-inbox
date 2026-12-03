@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — link-check UI: Stats panel button checks the latest 100 URLs and reports broken counts (0.111.0)
 - **2026-12-04** — RSS keyword filters: per-feed include/exclude keywords skip non-matching entries on refresh, with exclude taking priority (0.110.0)
 - **2026-12-04** — AI evidence answers: `reading_answer` retrieves evidence and asks the default model for a grounded answer with citation deep links (0.109.0)
 - **2026-12-04** — link health check: `reading_links` checks saved URLs with HEAD/ranged-GET fallback and reports broken links (0.108.0)
