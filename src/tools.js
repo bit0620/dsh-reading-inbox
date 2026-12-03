@@ -549,8 +549,9 @@ export function registerTools(ctx, { inbox }) {
       type: 'object',
       additionalProperties: false,
       properties: {
-        action: { type: 'string', enum: ['list', 'create', 'update', 'delete'] },
+        action: { type: 'string', enum: ['list', 'create', 'update', 'delete', 'preview', 'apply'] },
         ruleId: { type: 'string', description: 'Rule id for update/delete.' },
+        dryRun: { type: 'boolean', description: 'For apply: count matches without changing clips.' },
         name: { type: 'string', description: 'Rule name.' },
         keywords: { type: 'array', items: { type: 'string' }, description: 'Keywords to match, max 20.' },
         field: { type: 'string', enum: ['all', 'title', 'url', 'site', 'content'], description: 'Field to search; default all.' },
@@ -577,10 +578,18 @@ export function registerTools(ctx, { inbox }) {
           rules: { type: 'array', items: { type: 'object', additionalProperties: true } },
           rule: { type: 'object', additionalProperties: true },
           count: { type: 'integer' },
+          total: { type: 'integer' },
+          matched: { type: 'integer' },
+          updated: { type: 'integer' },
+          dryRun: { type: 'boolean' },
         },
         required: ['ok'],
       },
       render: (args, value) => {
+        if (args?.action === 'preview') {
+          return text(`规则预览：预计影响 ${value.total ?? 0} 篇\n${(value.rules ?? []).map(rule => `- ${rule.name}: ${rule.count}`).join('\n')}`)
+        }
+        if (args?.action === 'apply') return text(`规则应用：匹配 ${value.matched ?? 0} 篇，更新 ${value.updated ?? 0} 篇${value.dryRun ? '（dry-run）' : ''}`)
         if (Array.isArray(value.rules)) {
           if (value.rules.length === 0) return text('（还没有自动规则）')
           return text([
@@ -597,6 +606,8 @@ export function registerTools(ctx, { inbox }) {
     async execute(args) {
       const action = args?.action
       if (action === 'list') return { ok: true, rules: await inbox.listRules() }
+      if (action === 'preview') return { ok: true, ...await inbox.previewRules() }
+      if (action === 'apply') return { ok: true, ...await inbox.applyRulesToExisting({ dryRun: args.dryRun === true }) }
       if (action === 'create') {
         if (typeof args.name !== 'string' || args.name.trim() === '') throw new Error('reading_rules create requires `name`')
         return { ok: true, rule: await inbox.createRule({
@@ -1131,7 +1142,15 @@ export function registerTools(ctx, { inbox }) {
           const lines = [`订阅源：${value.feeds.length} 个`, '']
           for (const feed of value.feeds) {
             const auto = feed.fullText ? '，自动抓正文' : ''
-            lines.push(`- [${feed.id}] ${feed.title}（${feed.count} 篇${auto}，${feed.url}）`)
+            const filters = []
+            if (Array.isArray(feed.includeKeywords) && feed.includeKeywords.length > 0) {
+              filters.push(`包含 ${feed.includeKeywords.join('/')}`)
+            }
+            if (Array.isArray(feed.excludeKeywords) && feed.excludeKeywords.length > 0) {
+              filters.push(`排除 ${feed.excludeKeywords.join('/')}`)
+            }
+            const filterText = filters.length > 0 ? `，过滤：${filters.join('；')}` : ''
+            lines.push(`- [${feed.id}] ${feed.title}（${feed.count} 篇${auto}${filterText}，${feed.url}）`)
             if (feed.lastError) lines.push(`  最近错误：${feed.lastError}`)
           }
           if (value.feeds.length === 0) lines.push('（还没有订阅源）')

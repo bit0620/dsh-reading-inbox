@@ -73,6 +73,20 @@ test('rejects non-loopback requests before routing', async () => {
   assert.match(res.body, /loopback-only/)
 })
 
+test('extension origin is rejected outside import-html', async () => {
+  const [route] = createRoutes({ inbox: {}, webDir: 'unused' })
+  const response = await call(route.handler, request('/dsh-reading-inbox/api/highlights', {
+    headers: { host: '127.0.0.1:4191', origin: 'chrome-extension://abc123' },
+  }))
+  assert.equal(response.status, 403)
+  assert.match(response.body, /loopback-only/)
+  const dotSegment = await call(route.handler, request('/dsh-reading-inbox/api/import-html/../rules', {
+    method: 'POST',
+    headers: { host: '127.0.0.1:4191', origin: 'chrome-extension://abc123' },
+  }))
+  assert.equal(dotSegment.status, 403)
+})
+
 test('link check API forwards ids and limit', async () => {
   let received
   const inbox = {

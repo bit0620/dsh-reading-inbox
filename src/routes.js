@@ -776,13 +776,12 @@ export function createRoutes({ inbox, webDir }) {
     kind: 'prefix',
     path: PREFIX,
     handler: async (req, res) => {
-      const allowExtension = req.method === 'POST'
-        && String(req.url ?? '').startsWith(`${API_PREFIX}/import-html`)
+      const url = new URL(req.url ?? '/', 'http://localhost')
+      const allowExtension = req.method === 'POST' && url.pathname === `${API_PREFIX}/import-html`
       if (!isLoopbackRequest(req, { allowExtension })) {
         writeError(res, 403, 'forbidden: loopback-only')
         return
       }
-      const url = new URL(req.url ?? '/', 'http://localhost')
 
       if (url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`)) {
         try {
