@@ -3157,7 +3157,7 @@ export class ReadingInbox {
       if (parsed.after !== '' && day < parsed.after) return false
       if (parsed.before !== '' && day > parsed.before) return false
       if (parsed.hasHighlight && !(Number.isInteger(item.annotationCount) && item.annotationCount > 0)) return false
-      if (parsed.hasNote && !annotationNoteIds.has(item.id)) return false
+      if (parsed.hasNote && !annotationNoteIds.has(item.id) && String(item.note ?? '').trim() === '') return false
       if (parsed.hasImage && !(Number.isInteger(item.images) && item.images > 0)) return false
       if (parsed.bookmarkOnly && item.bookmark !== true) return false
       if (parsed.pinnedOnly && item.pinned !== true) return false
@@ -3295,7 +3295,7 @@ export class ReadingInbox {
       if (parsed.after !== '' && day < parsed.after) return false
       if (parsed.before !== '' && day > parsed.before) return false
       if (parsed.hasHighlight && !(Number.isInteger(meta.annotationCount) && meta.annotationCount > 0)) return false
-      if (parsed.hasNote && !annotationNoteIds.has(meta.id)) return false
+      if (parsed.hasNote && !annotationNoteIds.has(meta.id) && String(meta.note ?? '').trim() === '') return false
       if (parsed.hasImage && !(Number.isInteger(meta.images) && meta.images > 0)) return false
       if (parsed.bookmarkOnly && meta.bookmark !== true) return false
       if (parsed.pinnedOnly && meta.pinned !== true) return false
