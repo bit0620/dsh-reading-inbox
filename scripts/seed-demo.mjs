@@ -9,7 +9,7 @@ const fixture = await readFile(new URL('../test/fixtures/article.html', import.m
 const demos = [
   {
     path: '/designing-a-reading-inbox',
-    title: '如何设计一个真正会被使用的阅读收件箱',
+    title: '如何设计一个真正会被使用的阅读箱工具',
     site: '产品笔记',
     tags: ['产品', '阅读'],
     status: 'unread',

@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-03** — display name changed to 阅读箱; Chinese-first copy refresh (0.86.0)
 - **2026-12-01** `c5438ef` — feat: bulk export selected clips
 - **2026-12-01** `d5880c8` — feat: add global highlight library (0.44.0)
 - **2026-12-01** `5e53b0a` — feat: add reading stats panel (0.45.0)

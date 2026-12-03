@@ -1,6 +1,6 @@
 # dsh-reading-inbox
 
-> **A reading inbox for DeepSeek Harness.** Clip a web page into clean Markdown, keep the original HTML, tag it, search it, and let the agent use it.
+> **A local read-later library for DeepSeek Harness.** Clip a web page into clean Markdown, keep the original HTML, tag it, search it, annotate it, and let the agent use it.
 
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
@@ -9,9 +9,9 @@
 
 [中文](README.md) | English
 
-![Reading inbox](docs/demo.jpg)
+![Read-later library](docs/demo.jpg)
 
-## Why an inbox
+## Why a read-later library
 
 Pages disappear. Links rot. Bookmarks turn into a pile nobody opens again.
 
@@ -21,12 +21,12 @@ DSH already has `web_fetch` and `read_url` for reading a page once. They do not 
 2. **Find it later** — full-text search over title, body, tags and source; unread / reading / read / archived states.
 3. **Let the agent use it** — the model can clip, search, read and update clips instead of only seeing the current page.
 
-This plugin is the small implementation of those three things. Everything stays on your machine.
+This plugin is the local implementation of those three things. Everything stays on your machine.
 
 ## Features
 
 - **One-step clipping** — paste a URL; Readability extracts the article; Markdown + original HTML + title/author/date/source/excerpt are saved.
-- **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same inbox.
+- **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same read-later library.
 - **Import/export** — download all clips as JSON (optionally with original HTML), one Markdown, CSV, EPUB or full ZIP file (local images bundled); import JSON to restore clips, annotations and saved views, select multiple `.md` files, or paste multiple URLs into “Bulk URLs”.
 - **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.85.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.86.0`.
 
 From GitHub:
 
@@ -89,7 +89,7 @@ Local development:
 dsh plugin --profile web add file:/absolute/path/to/dsh-reading-inbox
 ```
 
-Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` is available in chat.
+Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/inbox` is available in chat.
 
 > DSH Desktop manages its own profile. If the row does not appear after a CLI install, install `dsh-reading-inbox` through **Plugins → Add plugin** in the desktop app, or install it into the profile the app uses.
 
@@ -120,7 +120,7 @@ Restart `dsh web`. A **Reading inbox** row appears in the sidebar, and `/inbox` 
 ### Ask the agent
 
 ```text
-Clip https://example.com/article into my reading inbox, tags: architecture, reading
+Clip https://example.com/article into my read-later library, tags: architecture, reading
 ```
 
 ```text
@@ -271,7 +271,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.85.0 is deliberately small:
+0.86.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.

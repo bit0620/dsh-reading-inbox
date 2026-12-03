@@ -1,6 +1,6 @@
-# dsh-reading-inbox
+# 阅读箱（dsh-reading-inbox）
 
-> **把网页剪进 DeepSeek Harness 的阅读收件箱。** 干净正文、原文快照、标签、全文检索，以及给 Agent 的 `reading_*` 工具。
+> **一键存下网页，稍后慢慢读：正文和原文都留在本机，随时搜、随时划线批注。** 这是给 DeepSeek Harness 用的阅读箱插件。
 
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
@@ -9,11 +9,13 @@
 
 中文 | [English](README.en.md)
 
-![阅读收件箱](docs/demo.jpg)
+![阅读箱](docs/demo.jpg)
 
-## 为什么是收件箱
+## 为什么需要它
 
 网页会消失，链接会失效，收藏夹会变成一个再也不打开的垃圾场。
+
+`dsh-reading-inbox` 是给 DeepSeek Harness 用的阅读箱插件：看到想读的文章，粘贴链接就会存下干净正文（Markdown）和一份原文 HTML，链接以后失效也能照常阅读。之后可以按未读/在读/已读/归档整理，用中文全文搜索找回任何一句话，划线写批注；也可以让 DSH 里的 Agent 帮你剪藏、检索和总结。所有数据只保存在你自己的电脑上，不需要账号，也不会上传正文。
 
 DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它们不解决三件事：
 
@@ -21,12 +23,11 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 2. **找得到**：标题、正文、标签、来源全文检索；按未读/在读/已读/归档管理。
 3. **Agent 能用**：模型可以剪藏、搜索、读取、改状态，而不是只能看当前这一页。
 
-`dsh-reading-inbox` 就是这三件事的最小实现。数据全部在本机，不经过任何第三方服务。
 
 ## 功能
 
 - **一键剪藏**：粘贴 URL → Readability 提取正文 → Markdown + 原文 HTML + 标题/作者/日期/来源/摘要。
-- **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一收件箱条目。
+- **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一阅读箱条目。
 - **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown、CSV、EPUB 或完整 ZIP（本地图片一并打包）；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入或用“批量 URL”一次粘贴多行网址。
 - **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
@@ -35,24 +36,24 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **标签来源**：标签会记录是手动添加、默认标签、网页自动提取还是 AI 生成；详情和列表里 AI 标签带 AI 徽标，鼠标悬停可看来源。重新生成摘要时只替换 AI 来源的标签，手动标签不会被覆盖。
 - **合集**：把文章加入自定义合集/清单/阅读队列；左侧合集栏一键筛选和重命名，详情页可加入或移出，删除合集不会删除文章。Agent 可用 `reading_collections` 管理合集，检索支持 `collection:合集名`。
 - **Agent 备份/恢复**：`reading_export` 把全部或按视图/ID 选中的文章导出成 JSON 或 Markdown 文件，返回路径与 sha256，不把整个备份塞进模型上下文；JSON 备份同时包含视图、合集和 RSS 订阅源。`reading_import` 从数据目录的 `imports/` 或 `exports/` 恢复 JSON 备份，重复项跳过并报告错误。
-- **本地一键备份**：顶栏“备份”把当前收件箱写入数据目录 `exports/`，返回备份路径、篇数与 sha256；“恢复备份”列出 `exports/*.json`，可直接恢复、下载或删除；“完整备份”导出含 `bundle.json`、原文和本地图片的 ZIP，可在另一台机器导入恢复。
+- **本地一键备份**：顶栏“备份”把当前阅读箱写入数据目录 `exports/`，返回备份路径、篇数与 sha256；“恢复备份”列出 `exports/*.json`，可直接恢复、下载或删除；“完整备份”导出含 `bundle.json`、原文和本地图片的 ZIP，可在另一台机器导入恢复。
 - **自动每日备份**：设置 `DSH_READING_INBOX_AUTO_BACKUP_DAYS` 后，启动时每天自动在 `exports/auto-backup-<日期>.json` 生成一次快照，并按 `DSH_READING_INBOX_AUTO_BACKUP_KEEP` 保留最近几份。
 - **归档完整性**：首次抓取的 `original.html` 不可变；重新抓取会把旧快照存进 `originals/` 并记入 `meta.originalVersions`。`reading_repair` 可检查缺失的本地图片，按记录的源地址重新下载，并把剩余远程图片本地化；`dryRun` 只报告不写入。
 - **回收站**：删除文章会先移入回收站，可以随时恢复；只有“彻底删除”或“清空回收站”才会移除文件。设置 `DSH_READING_INBOX_TRASH_RETENTION_DAYS` 后，启动时会自动清理超过保留天数的条目。回收站内容不参与检索、合集计数和备份导出。
 - **批量操作**：列表进入“批量”模式后可多选文章或一键全选，一次修改状态、置顶状态、加标签或移除标签、加入或移出合集、导出选中文章或移入回收站；Agent 可用 `reading_bulk` 完成同样的批量更新/删除。
-- **RSS/Atom 订阅导入**：点“RSS”粘贴订阅地址，即可把最新条目导入收件箱；条目先保存标题、摘要、作者、日期和来源，详情页再按需抓取完整正文，重复 URL 自动跳过。
+- **RSS/Atom 订阅导入**：点“RSS”粘贴订阅地址，即可把最新条目导入阅读箱；条目先保存标题、摘要、作者、日期和来源，详情页再按需抓取完整正文，重复 URL 自动跳过。
 - **RSS 订阅管理**：导入时可直接粘贴订阅地址或博客页面（自动发现 RSS/Atom/JSON Feed 链接），支持 RSS 2.0、Atom 和 JSON Feed，订阅保存在 `feeds.json`，左侧显示每个订阅的未读数/总数，列表上方可按订阅源筛选，可一键刷新全部或单个订阅；“抓取正文”可把书签/RSS 占位文章批量补全为完整正文；退订只删除订阅，已导入文章保留。支持导入/导出 OPML 订阅列表（OPML category 会保留为订阅标签），Markdown 导入会读取 YAML frontmatter 的 title/tags/url，也可设置 `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES` 定时刷新；Agent 可用 `reading_feeds` 查看、刷新和退订。
 - **标签管理**：标签筛选中可直接重命名或删除标签，重命名会合并到已有标签并同步所有文章、检索索引和来源记录；标签输入框会根据现有标签自动补全；Agent 可用 `reading_tags` 查看/重命名/删除标签。
 - **列表排序**：支持按最新收藏、最早收藏、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
 - **阅读概览**：顶栏统计条显示总字数与批注数；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、合集、标签和主要来源。
-- **浏览器书签工具**：顶栏“书签”面板提供“剪藏到阅读收件箱”和“保存选中文字”两个书签按钮；拖到书签栏后，在任意页面一键剪藏当前链接或把选中文字填入粘贴文本面板，不需要安装浏览器扩展。
+- **浏览器书签工具**：顶栏“书签”面板提供“保存到阅读箱”和“保存选中文字”两个书签按钮；拖到书签栏后，在任意页面一键剪藏当前链接或把选中文字填入粘贴文本面板，不需要安装浏览器扩展。
 - **阅读器设置**：详情页可调字号（A−/A/A+）、行距和阅读主题（跟随系统/浅色/护眼/深色），设置保存在浏览器 localStorage，下次打开继续生效。
 - **文章目录**：长文详情自动生成 H1–H3 目录，点击条目跳到对应小节。
 - **文内查找**：详情页输入关键词即可在当前文章中高亮所有命中并显示命中数，自动滚动到第一处。
 - **打印文章**：详情页“打印”按阅读版式输出干净正文，自动隐藏导航、标签、批注和侧栏。
 - **原文 HTML 下载**：详情页可直接下载该条目的 `original.html` 存档（作为附件，不在页面内渲染），适合长期本地归档。
 - **数据完整性审计**：`reading_audit` 检查缺失正文/原文、原文哈希、批注计数、孤儿目录和回收站目录；数据迁移前后可先跑一次。
-- **收件箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、排序、置顶、列表分页加载、回收站、RSS 导入、书签工具、阅读器设置、文章目录、详情阅读、上一篇/下一篇、图片灯箱、相关阅读推荐、复制链接、复制 Markdown、导出 Markdown；列表与详情显示字数和预计阅读时间。
+- **阅读箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、排序、置顶、列表分页加载、回收站、RSS 导入、书签工具、阅读器设置、文章目录、详情阅读、上一篇/下一篇、图片灯箱、相关阅读推荐、复制链接、复制 Markdown、导出 Markdown；列表与详情显示字数和预计阅读时间。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全局高亮库**：顶栏“高亮”汇总所有文章的批注，支持搜索引文/笔记、按颜色筛选，点击直接打开对应文章并定位到高亮；可把当前筛选结果导出为 Markdown。
 - **阅读统计**：顶栏“统计”展示各状态文章数、总字数、批注/合集/回收站数量、最近 14 天收藏活动（点柱子按日期筛选），以及常用标签和来源站点，点标签或站点可直接筛选列表。
@@ -75,7 +76,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.85.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.86.0`。
 
 直接从 GitHub 安装：
 
@@ -89,13 +90,13 @@ dsh plugin --profile web add github:Bit0620/dsh-reading-inbox
 dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 ```
 
-安装后重启 `dsh web`。侧栏会出现 **阅读收件箱**；也可以在对话里用 `/inbox`。
+安装后重启 `dsh web`。侧栏会出现 **阅读箱**；也可以在对话里用 `/inbox`。
 
 > DSH Desktop 的 profile 由桌面应用管理；如果命令行安装后侧栏没有出现，请用桌面应用的 **Plugins → Add plugin** 安装 `dsh-reading-inbox`，或在应用使用的 profile 里安装。
 
 ## 用法
 
-### 在收件箱里
+### 在阅读箱里
 
 1. 把网页链接粘贴到顶部的输入框，回车；没有链接的内容用“粘贴文本”保存。
 2. 顶部“导出”下载全部 JSON，“EPUB”导出可阅读的电子书，“备份”在数据目录 `exports/` 生成本地备份；“导入”可以恢复之前导出的 JSON，也可以直接选择浏览器导出的 HTML 书签文件或一次选择多个 `.md` 文件。左侧点击文章开始阅读；右侧可以标记已读、归档、复制链接、导出 Markdown、下载原始 HTML、编辑标签。
@@ -109,8 +110,8 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 10. 标签会显示来源：AI 生成的标签带“AI”徽标，手动、默认和自动提取的标签可在悬停提示里区分；再次生成摘要只会替换 AI 标签。
 11. 详情页“删除”会把文章移入回收站；顶栏“回收站”里可以恢复文章，或彻底删除、清空回收站。删除不会影响原文快照和批注，恢复后两者都会回来。
 12. 顶栏“批量”进入多选模式：勾选多篇文章或一键全选后，可以统一改状态、加标签、加入或移出合集，或一次移入回收站；按 Esc 退出批量模式。
-13. 顶栏“RSS”输入 RSS/Atom 订阅地址，会把最新条目导入收件箱并保存订阅；左侧订阅源 chip 可单独刷新，旁边“刷新订阅”刷新全部，× 退订但保留已导入文章；“导入”也接受 `.opml`，订阅栏的“OPML”可导出订阅列表。
-14. 顶栏“书签”打开书签工具，把按钮拖到浏览器书签栏；在任意网页点击即可打开收件箱并自动剪藏当前 URL。
+13. 顶栏“RSS”输入 RSS/Atom 订阅地址，会把最新条目导入阅读箱并保存订阅；左侧订阅源 chip 可单独刷新，旁边“刷新订阅”刷新全部，× 退订但保留已导入文章；“导入”也接受 `.opml`，订阅栏的“OPML”可导出订阅列表。
+14. 顶栏“书签”打开书签工具，把按钮拖到浏览器书签栏；在任意网页点击即可打开阅读箱并自动剪藏当前 URL。
 15. 详情页“阅读设置”可调整字号 A−/A/A+ 和行距；设置会保存在当前浏览器。
 16. 文章包含多个标题时会自动生成“目录”，点击条目跳转到对应小节。
 17. 详情页“文内查找”输入关键词会高亮当前文章中的所有命中，并显示命中数量。
@@ -120,7 +121,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 ### 让 Agent 帮你
 
 ```text
-把 https://example.com/article 收藏到阅读收件箱，标签：架构, 阅读
+把 https://example.com/article 收藏到阅读箱，标签：架构, 阅读
 ```
 
 ```text
@@ -150,7 +151,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `reading_list` | 按时间列出，支持状态/标签/合集过滤、`sort` 排序（recent/oldest/title/words/progress）和 `view` 保存视图。 |
 | `reading_views` | 列出保存的检索视图（名称、查询、id），供 Agent 选择后再传给 `reading_search` / `reading_list`。 |
 | `reading_tags` | 管理标签：`list` 查看计数，`rename` 传 `from`/`to` 全局重命名（自动合并已有标签），`delete` 传 `tag` 从所有文章移除。 |
-| `reading_stats` | 汇总收件箱：各状态篇数、总字数、批注数、合集数、回收站数、热门标签和主要来源。 |
+| `reading_stats` | 汇总阅读箱：各状态篇数、总字数、批注数、合集数、回收站数、热门标签和主要来源。 |
 | `reading_audit` | 检查数据目录完整性：缺失正文/原文、原文哈希不一致、批注计数不一致、孤儿 clip 目录、缺失回收站目录。 |
 | `reading_collections` | 管理合集（自定义清单）：`list` / `create` / `update` / `delete` / `add` / `remove`；`add`、`remove` 传合集 id 和 clip id。删除合集只移除归属，不删除文章。 |
 | `reading_export` | 备份导出到数据目录 `exports/`：`format` 为 `json` / `markdown`，可用 `ids` 或 `view` 选择子集，JSON 可含原文快照。返回路径、字节数、sha256，不返回全文。 |
@@ -266,12 +267,12 @@ npm run verify         # 端到端自检
 - `src/fetch.js`：逐跳重定向、SSRF 校验、编码识别、字节上限。
 - `src/routes.js`：回环限定的 HTTP 路由与 JSON API。
 - `src/tools.js`：`reading_*` 工具。
-- `web/`：收件箱界面（原生 HTML/CSS/JS，无构建）。
+- `web/`：阅读箱界面（原生 HTML/CSS/JS，无构建）。
 - `src/client.js`：DSH 侧栏入口，用 iframe 装载 `web/`。
 
 ## 限制与 Roadmap
 
-当前版本是 0.85.0，刻意不做大而全：
+当前版本是 0.86.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。

@@ -58,7 +58,7 @@ test('client bundle registers the sidebar row and main panel', () => {
   assert.ok(row, 'sidebar row registration')
   assert.equal(row.meta.id, 'dsh-reading-inbox')
   assert.equal(row.meta.order, 2)
-  assert.equal(row.meta.label(), '阅读收件箱')
+  assert.equal(row.meta.label(), '阅读箱')
 
   assert.ok(panel, 'main panel registration')
   assert.equal(panel.meta.key, 'dsh-reading-inbox')

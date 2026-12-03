@@ -4,9 +4,9 @@ export const name = 'dsh-reading-inbox-client'
 export const inject = ['slots']
 
 const ID = 'dsh-reading-inbox'
-const LABEL = '阅读收件箱'
+const LABEL = '阅读箱'
 
-function InboxIcon(owner = {}) {
+function ReadLaterIcon(owner = {}) {
   const size = owner.size ?? 16
   return h('svg', {
     width: size,
@@ -19,8 +19,9 @@ function InboxIcon(owner = {}) {
     strokeLinejoin: 'round',
     'aria-hidden': 'true',
   },
-  h('path', { d: 'M4 4h16v16H4z' }),
-  h('path', { d: 'M4 13h4l2 3h4l2-3h4' }))
+  h('path', { d: 'M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z' }),
+  h('path', { d: 'M4 5.5v16' }),
+  h('path', { d: 'M8 7h8M8 11h6' }))
 }
 
 /**
@@ -36,7 +37,7 @@ export function apply(ctx) {
     id: ID,
     order: 2,
     label: () => LABEL,
-  }, InboxIcon))
+  }, ReadLaterIcon))
 
   slots.inject('main', () => slots.register({
     name: 'main',

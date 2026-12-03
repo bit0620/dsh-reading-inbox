@@ -30,7 +30,7 @@ dsh --profile inbox-web --no-open --port 4191
 
 ## 2. 侧栏
 
-- 左侧栏应出现 **阅读收件箱**。
+- 左侧栏应出现 **阅读箱**。
 - 点开后应看到顶部“粘贴网页链接”输入框、左侧列表、右侧空状态。
 - 如果侧栏没有出现：
   - 看启动日志里 `dsh-reading-inbox` 是否 `pending` / `failed`；
@@ -120,12 +120,12 @@ dsh --profile inbox-web --no-open --port 4191
 3. 点左侧“本周必读”chip，列表应只显示该合集文章，并出现“合集：本周必读 清除”提示；点“清除”恢复全部。
 4. 在详情里点合集标签上的 ×，应移出合集，计数减 1。
 5. 搜索 `collection:本周必读`，应只返回该合集文章；`/api/items?collection=<id>` 同样只返回该合集。
-6. 删除合集（chip 上的 ×）应提示确认；确认后合集消失，但文章仍在收件箱里。
+6. 删除合集（chip 上的 ×）应提示确认；确认后合集消失，但文章仍在阅读箱里。
 7. 打开 `collections.json`，应能看到合集定义；`meta.json` 的 `collectionIds` 应记录文章归属。
 
 ### 3.10 Agent 备份与恢复
 
-1. 对 Agent 说“把阅读收件箱备份成 JSON”；期望调用 `reading_export`，在数据目录 `exports/` 生成 `dsh-reading-inbox-<时间>.json`，返回路径、字节数和 sha256，并确认文件存在。
+1. 对 Agent 说“把阅读箱备份成 JSON”；期望调用 `reading_export`，在数据目录 `exports/` 生成 `dsh-reading-inbox-<时间>.json`，返回路径、字节数和 sha256，并确认文件存在。
 2. 传入 `view` 或 `ids` 再导出一次，备份里应只包含对应文章；`format: markdown` 应生成可读的 Markdown 文件。
 3. 换一个数据目录启动，把备份复制到 `imports/`，对 Agent 说“从 imports/xxx.json 恢复”；期望 `reading_import` 返回导入/跳过计数，文章、批注、视图和合集都恢复。
 4. 再导入同一个文件，应全部跳过（重复 URL/ID）。
@@ -169,7 +169,7 @@ dsh --profile inbox-web --no-open --port 4191
 4. 再次导入同一订阅，应提示跳过重复条目，不会新增文章。
 5. 左侧“订阅源”出现该订阅 chip，并显示未读数/总数；点 chip 应刷新单个订阅，“刷新订阅”应刷新全部，成功/失败结果都应有提示。
 6. 点订阅 chip 上的 × 退订；已导入的文章应保留，只删除 `feeds.json` 里的订阅记录。
-7. 从一个 RSS 阅读器导出 `.opml`，在收件箱点“导入”选择该文件；应提示导入的订阅数量，订阅 chip 出现。点“OPML”应下载包含当前订阅的 OPML 文件。
+7. 从一个 RSS 阅读器导出 `.opml`，在阅读箱点“导入”选择该文件；应提示导入的订阅数量，订阅 chip 出现。点“OPML”应下载包含当前订阅的 OPML 文件。
 8. 列表上方“订阅”下拉选择某个订阅，应只显示该订阅导入的文章；切回“全部”恢复。
 9. 导入含 `category` 的 OPML 后，导出的 OPML 应保留该 category，订阅标签也应包含分类名。
 8. 对 Agent 说“导入这个 RSS：<订阅地址>”，期望调用 `reading_import_feed`，返回订阅标题、导入/跳过数量和错误列表；说“刷新我的订阅”，期望调用 `reading_feeds`（`action: refresh`）。
@@ -190,12 +190,12 @@ dsh --profile inbox-web --no-open --port 4191
 ### 3.17 阅读概览
 
 1. 顶栏统计条应显示总篇数、各状态数量、总字数和批注数；新增文章或批注后数字会更新。
-2. 对 Agent 说“帮我看看阅读收件箱的统计”，期望调用 `reading_stats`，返回篇数、字数、批注、合集、热门标签和主要来源。
+2. 对 Agent 说“帮我看看阅读箱的统计”，期望调用 `reading_stats`，返回篇数、字数、批注、合集、热门标签和主要来源。
 
 ### 3.18 浏览器书签工具
 
-1. 点顶栏“书签”，面板应出现“剪藏到阅读收件箱”和“保存选中文字”两个可拖拽按钮。
-2. 把“剪藏到阅读收件箱”拖到书签栏；在任意网页点击它，应打开收件箱并自动提交当前页面 URL 的剪藏。
+1. 点顶栏“书签”，面板应出现“保存到阅读箱”和“保存选中文字”两个可拖拽按钮。
+2. 把“保存到阅读箱”拖到书签栏；在任意网页点击它，应打开阅读箱并自动提交当前页面 URL 的剪藏。
 3. 在网页选中一段文字后点“保存选中文字”，应打开粘贴文本面板并填入标题、URL 和选中文字，确认后保存为文章。
 3. 也可以直接访问 `http://127.0.0.1:4191/dsh-reading-inbox/?clip=https%3A%2F%2Fexample.com%2Farticle`，页面应自动填表并开始剪藏。
 
@@ -213,7 +213,7 @@ dsh --profile inbox-web --no-open --port 4191
 
 ### 3.21 数据完整性审计
 
-1. 对 Agent 说“检查阅读收件箱的数据完整性”，期望调用 `reading_audit`，返回检查篇数和 `issues` 列表。
+1. 对 Agent 说“检查阅读箱的数据完整性”，期望调用 `reading_audit`，返回检查篇数和 `issues` 列表。
 2. 手动删除某篇 `clips/<id>/article.md`，再跑一次，应报告 `missing-article`。
 3. 在 `clips/` 下新建一个空目录，再跑一次，应报告 `orphan-clip`。
 4. 正常数据目录应返回 `ok: true`；迁移目录前后可各跑一次确认。
@@ -437,7 +437,7 @@ dsh --profile inbox-web --no-open --port 4191
 在对话里说：
 
 ```text
-把 https://example.com/article 收藏到阅读收件箱，标签：测试
+把 https://example.com/article 收藏到阅读箱，标签：测试
 ```
 
 期望：模型调用 `reading_clip`，返回 `id`、标题、字数、标签。
@@ -480,7 +480,7 @@ dsh --profile inbox-web --no-open --port 4191
 把刚才那篇标记为已读
 ```
 
-期望：`reading_update` 成功，收件箱里状态变为“已读”。
+期望：`reading_update` 成功，阅读箱里状态变为“已读”。
 
 再问：
 
@@ -488,7 +488,7 @@ dsh --profile inbox-web --no-open --port 4191
 把刚才那篇删掉
 ```
 
-期望：模型调用 `reading_trash`（`action: delete`），文章移入回收站；再说“恢复刚才误删的文章”，模型应调用 `restore`，文章回到收件箱。
+期望：模型调用 `reading_trash`（`action: delete`），文章移入回收站；再说“恢复刚才误删的文章”，模型应调用 `restore`，文章回到阅读箱。
 
 再问：
 
@@ -528,7 +528,7 @@ dsh --profile inbox-web --no-open --port 4191
 把刚才那篇里的“阅读不是收藏”划线，批注：这是全文的核心
 ```
 
-期望：模型调用 `reading_highlight`（`action: create`），收件箱里出现对应高亮和批注。
+期望：模型调用 `reading_highlight`（`action: create`），阅读箱里出现对应高亮和批注。
 
 再问：
 
@@ -536,7 +536,7 @@ dsh --profile inbox-web --no-open --port 4191
 给刚才那篇写个摘要，并自动打几个标签
 ```
 
-期望：模型调用 `reading_enrich`，收件箱详情出现 AI 摘要和自动标签；如果 profile 没有默认模型，应明确报“AI 摘要不可用”。
+期望：模型调用 `reading_enrich`，阅读箱详情出现 AI 摘要和自动标签；如果 profile 没有默认模型，应明确报“AI 摘要不可用”。
 
 ## 5. 斜杠命令
 
@@ -544,7 +544,7 @@ dsh --profile inbox-web --no-open --port 4191
 /inbox https://example.com/article 测试
 ```
 
-期望：界面显示“已保存《…》到阅读收件箱”，不把全文塞进模型上下文。
+期望：界面显示“已保存《…》到阅读箱”，不把全文塞进模型上下文。
 
 ## 6. 安全检查
 

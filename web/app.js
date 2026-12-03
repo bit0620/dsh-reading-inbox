@@ -729,7 +729,7 @@ function emptyListMessage() {
     const collection = state.collections.find(item => item.id === state.collection)
     return `合集“${collection?.name ?? ''}”里还没有文章。打开一篇文章，在详情里加入合集。`
   }
-  if (state.status === 'unread') return '收件箱是空的。把网页链接粘贴到上方开始收藏。'
+  if (state.status === 'unread') return '阅读箱是空的。把网页链接粘贴到上方开始收藏。'
   if (state.status === 'reading') return '没有正在读的文章。'
   if (state.status === 'archived') return '还没有归档的文章。'
   return '还没有文章。粘贴一个网页链接开始。'
@@ -923,7 +923,7 @@ async function exitTrash(reload = true) {
 async function restoreTrashItem(id) {
   try {
     const data = await api(`/trash/${encodeURIComponent(id)}/restore`, { method: 'POST' })
-    toast(data.urlConflict ? '已恢复；同 URL 已有其他条目，未覆盖' : '已恢复到收件箱')
+    toast(data.urlConflict ? '已恢复；同 URL 已有其他条目，未覆盖' : '已恢复到阅读箱')
     await loadStats()
     await loadTrash()
   } catch (error) {
@@ -1328,7 +1328,7 @@ function exportHighlights() {
     toast('没有可导出的高亮', true)
     return
   }
-  const lines = ['# 阅读收件箱高亮', '']
+  const lines = ['# 阅读箱高亮', '']
   for (const highlight of highlights) {
     lines.push(`## ${highlight.clipTitle || '未命名'}`)
     lines.push('')
@@ -2207,7 +2207,7 @@ els.clipForm.addEventListener('submit', async event => {
       }),
     })
     const clip = data.clip
-    toast(clip.duplicate ? '这个链接已经在收件箱里了' : '已保存到阅读收件箱')
+    toast(clip.duplicate ? '这个链接已经在阅读箱里了' : '已保存到阅读箱')
     els.clipUrl.value = ''
     els.clipTags.value = ''
     await loadStats()
@@ -2385,7 +2385,7 @@ if (els.textForm) {
       })
       const clip = data.clip
       hideTextPanel()
-      toast(clip.duplicate ? '这个链接已经在收件箱里了' : '已保存到阅读收件箱')
+      toast(clip.duplicate ? '这个链接已经在阅读箱里了' : '已保存到阅读箱')
       await loadStats()
       await loadList()
       await select(clip.id)

@@ -35,8 +35,8 @@ var import_react = require("react");
 var name = "dsh-reading-inbox-client";
 var inject = ["slots"];
 var ID = "dsh-reading-inbox";
-var LABEL = "\u9605\u8BFB\u6536\u4EF6\u7BB1";
-function InboxIcon(owner = {}) {
+var LABEL = "\u9605\u8BFB\u7BB1";
+function ReadLaterIcon(owner = {}) {
   const size = owner.size ?? 16;
   return (0, import_react.createElement)(
     "svg",
@@ -51,8 +51,9 @@ function InboxIcon(owner = {}) {
       strokeLinejoin: "round",
       "aria-hidden": "true"
     },
-    (0, import_react.createElement)("path", { d: "M4 4h16v16H4z" }),
-    (0, import_react.createElement)("path", { d: "M4 13h4l2 3h4l2-3h4" })
+    (0, import_react.createElement)("path", { d: "M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" }),
+    (0, import_react.createElement)("path", { d: "M4 5.5v16" }),
+    (0, import_react.createElement)("path", { d: "M8 7h8M8 11h6" })
   );
 }
 function apply(ctx) {
@@ -62,7 +63,7 @@ function apply(ctx) {
     id: ID,
     order: 2,
     label: () => LABEL
-  }, InboxIcon));
+  }, ReadLaterIcon));
   slots.inject("main", () => slots.register({
     name: "main",
     id: ID,

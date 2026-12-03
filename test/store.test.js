@@ -550,7 +550,7 @@ test('digest summarizes unread clips with a fake model', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-digest-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))
   const complete = async prompt => {
-    assert.match(prompt, /阅读收件箱文章清单/)
+    assert.match(prompt, /阅读箱文章清单/)
     return { text: `# 阅读简报
 
 优先阅读第一篇。`, provider: 'fake', model: 'fake-1' }

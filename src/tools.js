@@ -170,7 +170,7 @@ export function registerTools(ctx, { inbox }) {
   ctx.tools.register({
     name: 'reading_clip',
     description:
-      'Save a web page to the local reading inbox. Fetches the URL, extracts the main article, ' +
+      'Save a web page to the local read-later library. Fetches the URL, extracts the main article, ' +
       'stores a Markdown copy plus the original HTML, and indexes it for full-text search. ' +
       'Use this when the user asks to clip, save, bookmark, or read a page later. Returns the clip id ' +
       'and a short preview. Duplicate URLs return the existing clip unless force is true.',
@@ -275,7 +275,7 @@ export function registerTools(ctx, { inbox }) {
   ctx.tools.register({
     name: 'reading_search',
     description:
-      'Search the local reading inbox by full-text query, status, tag, and/or collection. ' +
+      'Search the local read-later library by full-text query, status, tag, and/or collection. ' +
       'Query filters: tag:security, is:unread, collection:AI-论文, site:example.com, after:2026-01-01, ' +
       'before:2026-12-31, has:highlight. Returns clip metadata plus a short snippet, not full bodies. ' +
       'Use reading_read to load an article.',
@@ -301,7 +301,7 @@ export function registerTools(ctx, { inbox }) {
     output: {
       schema: clipListSchema,
       render: (_args, value) => {
-        const lines = [`reading inbox: ${value.total} result(s)`, '']
+        const lines = [`read-later library: ${value.total} result(s)`, '']
         for (const item of value.items) {
           lines.push(`- [${item.id}] ${item.title}`)
           lines.push(`  ${item.site || item.url} · ${item.status} · ${item.clippedAt.slice(0, 10)} · ${item.tags.join(', ') || 'no tags'}`)
@@ -330,7 +330,7 @@ export function registerTools(ctx, { inbox }) {
   ctx.tools.register({
     name: 'reading_list',
     description:
-      'List clips in the local reading inbox by status/tag/collection, newest first. ' +
+      'List clips in the local read-later library by status/tag/collection, newest first. ' +
       'Use reading_search when you need full-text relevance.',
     parameters: {
       type: 'object',
@@ -352,7 +352,7 @@ export function registerTools(ctx, { inbox }) {
     output: {
       schema: clipListSchema,
       render: (_args, value) => {
-        const lines = [`reading inbox: ${value.total} clip(s)`, '']
+        const lines = [`read-later library: ${value.total} clip(s)`, '']
         for (const item of value.items) {
           lines.push(`- [${item.id}] ${item.title} (${item.status}) — ${item.site || item.url}`)
         }
@@ -505,7 +505,7 @@ export function registerTools(ctx, { inbox }) {
   ctx.tools.register({
     name: 'reading_stats',
     description:
-      'Show an overview of the reading inbox: clip counts by status, total words, annotations, collections, ' +
+      'Show an overview of the read-later library: clip counts by status, total words, annotations, collections, ' +
       'trash size, top tags and top sites. Use this when the user asks how much they have saved or for a reading summary.',
     parameters: {
       type: 'object',
@@ -569,7 +569,7 @@ export function registerTools(ctx, { inbox }) {
   ctx.tools.register({
     name: 'reading_collections',
     description:
-      'Manage collections (user-defined lists of clips) in the reading inbox. ' +
+      'Manage collections (user-defined lists of clips) in the read-later library. ' +
       'Actions: list all collections, create a collection, update its name/description, delete it, ' +
       'or add/remove a clip by itemId. Use this when the user asks to group articles into lists, ' +
       'reading queues, projects, or folders.',
@@ -668,7 +668,7 @@ export function registerTools(ctx, { inbox }) {
   ctx.tools.register({
     name: 'reading_export',
     description:
-      'Export the reading inbox to a backup file under the plugin data directory (exports/). ' +
+      'Export the read-later library to a backup file under the plugin data directory (exports/). ' +
       'JSON contains clips, annotations, views, collections and provenance; Markdown is a single readable file. ' +
       'By default exports everything; pass ids or a saved view to export a subset. Returns a manifest with the ' +
       'file path, byte size and sha256 instead of putting the whole archive into model context.',
@@ -782,7 +782,7 @@ export function registerTools(ctx, { inbox }) {
   ctx.tools.register({
     name: 'reading_import_feed',
     description:
-      'Import the latest entries from an RSS or Atom feed into the reading inbox. Each entry is saved as a ' +
+      'Import the latest entries from an RSS or Atom feed into the read-later library. Each entry is saved as a ' +
       'placeholder clip with its feed summary, title, author and date; the full article can be fetched later ' +
       'from the detail view. Duplicate URLs are skipped. Use this when the user gives a blog or news feed URL.',
     parameters: {
@@ -838,7 +838,7 @@ export function registerTools(ctx, { inbox }) {
           `共 ${value.feed.entries} 条，导入 ${value.imported} 条，跳过 ${value.skipped} 条`,
         ]
         if (value.errors.length > 0) lines.push(`错误 ${value.errors.length} 条：${value.errors[0].message}`)
-        lines.push('完整正文可在收件箱详情页点“抓取正文”获取。')
+        lines.push('完整正文可在阅读箱详情页点“抓取正文”获取。')
         return text(lines.join('\n'))
       },
     },

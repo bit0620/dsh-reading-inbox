@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>阅读收件箱</title>
+  <title>阅读箱</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -12,9 +12,9 @@
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">📥</div>
+        <div class="brand-icon" aria-hidden="true">📚</div>
         <div class="brand-copy">
-          <h1>阅读收件箱</h1>
+          <h1>阅读箱</h1>
           <p id="stats">正在加载…</p>
         </div>
       </div>
@@ -50,7 +50,7 @@
           <p>把下面的按钮拖到浏览器书签栏：第一个自动剪藏当前链接，第二个把选中文字填入粘贴文本面板，确认后保存。</p>
         </div>
         <div class="text-form-actions">
-          <a id="bookmarklet-link" class="button primary" href="javascript:void(0)">剪藏到阅读收件箱</a>
+          <a id="bookmarklet-link" class="button primary" href="javascript:void(0)">保存到阅读箱</a>
           <a id="bookmarklet-selection-link" class="button" href="javascript:void(0)">保存选中文字</a>
           <button type="button" id="bookmarklet-close" class="button ghost">关闭</button>
         </div>
@@ -136,7 +136,7 @@
         </div>
         <textarea id="text-body" rows="8" placeholder="粘贴正文、Markdown 或 HTML…" required></textarea>
         <div class="text-form-actions">
-          <button type="submit" class="button primary">保存到收件箱</button>
+          <button type="submit" class="button primary">保存到阅读箱</button>
           <button type="button" id="text-cancel" class="button ghost">取消</button>
         </div>
       </form>
@@ -200,7 +200,7 @@
           <div id="trash-bar" class="trash-bar" hidden>
             <span class="trash-title">🗑️ 回收站 <span id="trash-count">0</span></span>
             <button type="button" id="trash-empty" class="button small danger">清空回收站</button>
-            <button type="button" id="trash-close" class="button small">返回收件箱</button>
+            <button type="button" id="trash-close" class="button small">返回列表</button>
           </div>
           <div class="views-bar">
             <div id="views" class="views" aria-label="保存的视图"></div>
