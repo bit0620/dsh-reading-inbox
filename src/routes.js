@@ -702,6 +702,13 @@ async function handleApi(req, res, url, inbox) {
       return writeJson(res, 200, { ok: true, item })
     }
 
+    if (segments.length === 3 && segments[2] === 'note') {
+      if (method !== 'PATCH') return writeError(res, 405, 'method not allowed')
+      const body = await readJsonBody(req)
+      const result = await inbox.saveNote(id, body.note)
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+
     if (segments.length === 3 && segments[2] === 'enrich') {
       if (method !== 'POST') return writeError(res, 405, 'method not allowed')
       const item = await inbox.enrich(id)

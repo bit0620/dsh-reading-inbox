@@ -1980,6 +1980,46 @@ mark.hl.pulse {
 }
 
 
+.article-note-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.article-note-editor label {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.article-note-editor textarea {
+  width: 100%;
+  min-height: 64px;
+  resize: vertical;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.55;
+}
+
+.article-note-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.note-status {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .reader-controls {
   display: flex;
   align-items: center;

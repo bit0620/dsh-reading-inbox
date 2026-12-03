@@ -71,6 +71,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Data audit** — `reading_audit` checks missing article/original files, original hash mismatches, annotation-count mismatches, orphan clip directories and missing trash directories.
 - **Inbox UI** — unread / reading / read / archived, search, tag filters, collection filters, bulk actions, sorting, pinning, paged list loading, trash, RSS import, bookmarklet, reader settings, article outline, reading view, previous/next navigation, image lightbox, related-article suggestions, copy link, copy Markdown, export Markdown; list and detail show word count and estimated reading time.
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
+- **Article notes** — the detail view has a “My note” editor for up to 20k characters; notes are full-text indexed and travel with Markdown/EPUB exports and backups.
 - **Global highlight library** — “Highlights” in the top bar collects annotations from every clip, supports quote/note search and color filters, opens the matching article at the highlighted passage, and exports the current result as Markdown.
 - **Daily highlight review** — “Today’s review” in the highlights panel resurfaces up to five older highlights each day, preferring ones never reviewed or reviewed longest ago. “Got it” records a review count, “Skip” moves on, and “Open article” returns to the source passage. Fully local; no model call.
 - **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, a 14-day clipping activity chart (click a bar to filter by date), plus top tags and source sites that filter the list when clicked. It also shows today’s read count against `DSH_READING_INBOX_DAILY_GOAL` and the consecutive-day reading streak.
@@ -93,7 +94,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.126.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.127.0`.
 
 From GitHub:
 
@@ -306,7 +307,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 236 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 238 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -323,7 +324,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.126.0 is deliberately small:
+0.127.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.

@@ -209,12 +209,12 @@ function tokenize(text) {
 
 function createSearchIndex() {
   return new MiniSearch({
-    fields: ['title', 'excerpt', 'body', 'tags', 'site', 'summary', 'aiTags', 'annotations', 'translation'],
+    fields: ['title', 'excerpt', 'body', 'tags', 'site', 'summary', 'aiTags', 'annotations', 'translation', 'note'],
     storeFields: ['id'],
     idField: 'id',
     tokenize,
     searchOptions: {
-      boost: { title: 3, tags: 2, site: 1.5, summary: 1.5, aiTags: 2, annotations: 2, translation: 1.5 },
+      boost: { title: 3, tags: 2, site: 1.5, summary: 1.5, aiTags: 2, annotations: 2, translation: 1.5, note: 2 },
       prefix: true,
       fuzzy: 0.2,
       combineWith: 'AND',
@@ -241,6 +241,7 @@ function toSearchDoc(meta, body, annotations = [], translation = '') {
     aiTags: (meta.ai?.tags ?? []).join(' '),
     annotations: annotationsText(annotations).slice(0, 20_000),
     translation: String(translation ?? '').slice(0, 40_000),
+    note: String(meta.note ?? '').slice(0, 20_000),
   }
 }
 
@@ -317,6 +318,7 @@ function publicMeta(meta) {
     images: meta.images,
     truncated: meta.truncated === true,
     annotationCount: Number.isInteger(meta.annotationCount) ? meta.annotationCount : 0,
+    note: String(meta.note ?? '').slice(0, 20_000),
     pinned: meta.pinned === true,
     summary: meta.ai?.summary ?? '',
     aiTags: Array.isArray(meta.ai?.tags) ? meta.ai.tags : [],
@@ -3487,6 +3489,28 @@ export class ReadingInbox {
     }
   }
 
+  async saveNote(id, text) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const meta = this._byId.get(String(id))
+      if (meta === undefined) throw new Error(`找不到文章：${id}`)
+      const note = String(text ?? '').replace(/\r\n?/g, '\n').trim().slice(0, 20_000)
+      meta.note = note
+      meta.updatedAt = nowIso()
+      await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+      const body = await this.readBody(meta.id).catch(() => '')
+      const annotations = await this.readAnnotations(meta).catch(() => [])
+      try {
+        this._search.discard(meta.id)
+      } catch {
+        // A missing index document is fine.
+      }
+      await this.indexClip(meta, body, annotations)
+      await this.persist()
+      return { id: meta.id, note }
+    })
+  }
+
   async update(id, patch = {}) {
     await this.ready()
     const meta = this._byId.get(String(id))
@@ -3872,7 +3896,7 @@ export class ReadingInbox {
       const annotations = await this.listAnnotations(meta.id, body)
       const base = obsidianFileName(meta.title)
       const name = uniqueObsidianName(base, used)
-      const markdown = rewriteObsidianAssetPaths(exportMarkdown(meta, body, annotations), meta.id)
+      const markdown = rewriteObsidianAssetPaths(exportMarkdown(meta, body, annotations, meta.note), meta.id)
       zip.file(`阅读箱/${name}.md`, markdown)
       for (const asset of meta.assets ?? []) {
         const file = basename(String(asset.path ?? ''))
@@ -3965,7 +3989,7 @@ export class ReadingInbox {
     if (meta === undefined) throw new Error(`找不到文章：${id}`)
     const body = await this.readBody(meta.id)
     const annotations = await this.listAnnotations(meta.id, body)
-    return { meta: exportMeta(meta), markdown: exportMarkdown(meta, body, annotations) }
+    return { meta: exportMeta(meta), markdown: exportMarkdown(meta, body, annotations, meta.note) }
   }
 
   async autoBackupIfDue() {
@@ -4206,7 +4230,7 @@ export class ReadingInbox {
       const body = await this.readBody(meta.id).catch(() => '')
       if (body === '') continue
       const annotations = await this.listAnnotations(meta.id, body)
-      parts.push(exportMarkdown(meta, body, annotations))
+      parts.push(exportMarkdown(meta, body, annotations, meta.note))
     }
     return parts.join('\n\n---\n\n')
   }
@@ -4428,6 +4452,7 @@ export class ReadingInbox {
                 .filter(asset => /^assets\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(asset.path))
               : [],
             annotationCount: annotations.length,
+            note: String(metaIn.note ?? '').slice(0, 20_000),
             contentHash: digest(article, 16),
             manual: metaIn.manual === true,
             bookmark: metaIn.bookmark === true,

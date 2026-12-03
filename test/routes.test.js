@@ -342,6 +342,28 @@ test('progress API forwards the reading position and rejects GET', async () => {
   assert.equal(rejected.status, 405)
 })
 
+test('article note API saves plain text and rejects GET', async () => {
+  let received
+  const inbox = {
+    async saveNote(id, note) {
+      received = { id, note }
+      return { id, note }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const saved = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/items/clip-1/note',
+    'PATCH',
+    { note: '我的笔记' },
+  ))
+  assert.equal(saved.status, 200)
+  assert.deepEqual(received, { id: 'clip-1', note: '我的笔记' })
+  assert.equal(JSON.parse(saved.body).note, '我的笔记')
+
+  const rejected = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/note'))
+  assert.equal(rejected.status, 405)
+})
+
 test('repair API forwards dryRun and returns the report', async () => {
   let received
   const inbox = {

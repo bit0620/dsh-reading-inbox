@@ -488,7 +488,7 @@ export function renderMarkdown(markdown) {
   })
 }
 
-export function exportMarkdown(meta, body, annotations = []) {
+export function exportMarkdown(meta, body, annotations = [], note = '') {
   const frontmatter = dumpYaml({
     title: meta.title,
     url: meta.url,
@@ -511,11 +511,13 @@ export function exportMarkdown(meta, body, annotations = []) {
     .filter(annotation => annotation !== null && typeof annotation === 'object' && annotation.status !== 'stale')
   const annotationBlock = usable.length === 0 ? '' : `\n## 批注\n\n${usable.map(annotation => {
     const quote = String(annotation.quote ?? '').replaceAll('\n', '\n> ')
-    const note = String(annotation.note ?? '').trim()
-    return `> ${quote}${note === '' ? '' : `\n\n**笔记：** ${note}`}`
+    const annotationNote = String(annotation.note ?? '').trim()
+    return `> ${quote}${annotationNote === '' ? '' : `\n\n**笔记：** ${annotationNote}`}`
   }).join('\n\n')}\n`
+  const noteText = String(note ?? '').trim()
+  const noteBlock = noteText === '' ? '' : `\n## 我的笔记\n\n${noteText}\n`
 
-  return `---\n${frontmatter}\n---\n\n# ${safeTitle}\n\n${source}\n\n${String(body ?? '').trim()}\n${annotationBlock}`
+  return `---\n${frontmatter}\n---\n\n# ${safeTitle}\n\n${source}\n\n${String(body ?? '').trim()}\n${noteBlock}${annotationBlock}`
 }
 
 /**

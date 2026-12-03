@@ -2469,6 +2469,14 @@ function renderDetail() {
         <button type="button" class="button" data-action="print">打印</button>
         <button type="button" class="button danger" data-action="delete">删除</button>
       </div>
+      <div class="article-note-editor">
+        <label for="article-note">我的笔记</label>
+        <textarea id="article-note" rows="3" maxlength="20000" placeholder="给这篇文章写点笔记，保存后会进入全文检索…">${escapeHtml(item.note || '')}</textarea>
+        <div class="article-note-actions">
+          <button type="button" class="button small" data-action="save-note">保存笔记</button>
+          <span id="note-status" class="note-status"></span>
+        </div>
+      </div>
       <div class="reader-controls" aria-label="阅读设置">
         <span>阅读设置</span>
         ${ttsButton}
@@ -4744,6 +4752,28 @@ ${item.content ?? ''}`.trim())
     const input = $('#tag-edit')
     const tags = (input?.value ?? '').split(/[,，]/).map(value => value.trim()).filter(Boolean)
     await updateItem(item.id, { tags })
+    return
+  }
+  if (action === 'save-note') {
+    const editor = $('#article-note')
+    const status = $('#note-status')
+    const button = event.target.closest('[data-action="save-note"]')
+    if (editor === null) return
+    if (button !== null) button.disabled = true
+    try {
+      const data = await api(`/items/${encodeURIComponent(item.id)}/note`, {
+        method: 'PATCH',
+        body: JSON.stringify({ note: editor.value }),
+      })
+      item.note = data.note ?? ''
+      if (status !== null) status.textContent = '已保存'
+      toast(item.note === '' ? '笔记已清空' : '笔记已保存')
+      await loadStats()
+    } catch (error) {
+      toast(error.message, true)
+    } finally {
+      if (button !== null) button.disabled = false
+    }
     return
   }
   if (action === 'add-to-collection') {
