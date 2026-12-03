@@ -24,7 +24,7 @@ const CSP = [
   "form-action 'self'",
 ].join('; ')
 
-function isLoopbackRequest(req) {
+function isLoopbackRequest(req, options = {}) {
   const address = req.socket?.remoteAddress
   if (address !== '127.0.0.1' && address !== '::1' && address !== '::ffff:127.0.0.1') return false
   const host = req.headers?.host
@@ -36,11 +36,15 @@ function isLoopbackRequest(req) {
     return false
   }
   if (!['127.0.0.1', 'localhost', '[::1]'].includes(parsedHost.hostname)) return false
-  if (req.headers['sec-fetch-site'] === 'cross-site') return false
+  if (req.headers['sec-fetch-site'] === 'cross-site' && options.allowExtension !== true) return false
   const origin = req.headers.origin
   if (origin === undefined) return true
   try {
-    return new URL(origin).host === parsedHost.host
+    const originUrl = new URL(origin)
+    if (originUrl.host === parsedHost.host) return true
+    // The optional unpacked extension needs to POST rendered HTML directly.
+    // Keep this exception scoped to that one endpoint in the caller.
+    return options.allowExtension === true && originUrl.protocol === 'chrome-extension:'
   } catch {
     return false
   }
@@ -136,6 +140,21 @@ async function handleApi(req, res, url, inbox) {
       ai: inbox.aiEnabled === true,
       warnings: inbox.warnings,
     })
+  }
+
+  if (segments[0] === 'import-html' && segments.length === 1) {
+    if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+    const body = await readJsonBody(req, 8 * 1024 * 1024)
+    const url = typeof body.url === 'string' ? body.url.trim() : ''
+    const html = typeof body.html === 'string' ? body.html.trim() : ''
+    if (url === '' || html === '') return writeError(res, 400, 'url 和 html 不能为空')
+    if (!/^https?:\/\//i.test(url)) return writeError(res, 400, 'url 必须是 http/https 地址')
+    const clip = await inbox.saveText({
+      url,
+      title: typeof body.title === 'string' ? body.title : '',
+      html,
+    })
+    return writeJson(res, 200, { ok: true, clip })
   }
 
   if (segments[0] === 'stats' && segments.length === 1) {
@@ -687,7 +706,9 @@ export function createRoutes({ inbox, webDir }) {
     kind: 'prefix',
     path: PREFIX,
     handler: async (req, res) => {
-      if (!isLoopbackRequest(req)) {
+      const allowExtension = req.method === 'POST'
+        && String(req.url ?? '').startsWith(`${API_PREFIX}/import-html`)
+      if (!isLoopbackRequest(req, { allowExtension })) {
         writeError(res, 403, 'forbidden: loopback-only')
         return
       }

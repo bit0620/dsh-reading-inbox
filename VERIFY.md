@@ -633,6 +633,12 @@ dsh --profile inbox-web --no-open --port 4191
 2. 文章 Markdown 应带 YAML frontmatter（title/url/site/tags 等）和有效批注；含本地图片的文章，图片文件应在 `阅读箱/attachments/`，正文里的相对链接应能打开该图片。
 3. 同名文章应生成 `标题 2.md` 之类的不同文件名，索引中的 `[[标题]]` 双链与文件名对应；空库导出应报错而不是生成空 ZIP。
 
+### 3.67 浏览器扩展渲染页保存
+
+1. 在 `chrome://extensions` 重新加载 `extension/`，确认 manifest 权限包含 `activeTab` / `scripting`，设置页地址仍只接受本机。
+2. 打开一个有延迟渲染内容的页面，右键选择“保存当前页面到阅读箱（渲染后正文）”，扩展图标短暂显示 `✓`，阅读箱应新增文章，正文包含浏览器渲染后的内容。
+3. 打开 `chrome://extensions` 等受限页面执行同一操作，应回退到原链接抓取流程而不是报错卡住；扩展发起的请求只允许访问 `/api/import-html`，其他 API 仍保持 loopback 限制。
+
 ## 7. 清理
 
 测试 profile 可以保留，也可以删除：

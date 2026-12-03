@@ -28,6 +28,11 @@ export function normalizeBaseUrl(value) {
  * Build the web UI URL that the existing bookmarklet flow already understands:
  * ?clip=<url>&title=<page title>&selection=<selected text>.
  */
+export function buildImportHtmlUrl(baseUrl) {
+  const base = normalizeBaseUrl(baseUrl)
+  return base === '' ? '' : `${base}api/import-html`
+}
+
 export function buildClipUrl(baseUrl, { url = '', title = '', selection = '' } = {}) {
   const base = normalizeBaseUrl(baseUrl)
   if (base === '') return ''

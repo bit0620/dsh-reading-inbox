@@ -73,6 +73,28 @@ test('rejects non-loopback requests before routing', async () => {
   assert.match(res.body, /loopback-only/)
 })
 
+test('import-html API accepts rendered DOM from the extension origin', async () => {
+  let received
+  const inbox = {
+    async saveText(input) {
+      received = input
+      return { id: 'clip-1', title: input.title, url: input.url }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const req = jsonRequest('/dsh-reading-inbox/api/import-html', 'POST', {
+    url: 'https://example.com/article',
+    title: '示例',
+    html: '<html><body><article>正文</article></body></html>',
+  })
+  req.headers.origin = 'chrome-extension://abc123'
+  const response = await call(route.handler, req)
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).clip.id, 'clip-1')
+  assert.equal(received.url, 'https://example.com/article')
+  assert.match(received.html, /正文/)
+})
+
 test('annotation API lists and creates annotations', async () => {
   const annotation = {
     id: 'hl-1',

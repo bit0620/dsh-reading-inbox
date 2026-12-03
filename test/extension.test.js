@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { buildClipUrl, normalizeBaseUrl } from '../extension/urls.js'
+import { buildClipUrl, buildImportHtmlUrl, normalizeBaseUrl } from '../extension/urls.js'
 
 test('extension manifest is a module service worker with required permissions', async () => {
   const manifest = JSON.parse(await readFile(new URL('../extension/manifest.json', import.meta.url), 'utf8'))
   assert.equal(manifest.manifest_version, 3)
   assert.equal(manifest.background.type, 'module')
-  assert.deepEqual(manifest.permissions, ['contextMenus', 'storage'])
+  assert.deepEqual(manifest.permissions, ['activeTab', 'contextMenus', 'scripting', 'storage'])
+  assert.deepEqual(manifest.host_permissions, [
+    'http://127.0.0.1/*',
+    'http://localhost/*',
+    'https://127.0.0.1/*',
+    'https://localhost/*',
+  ])
   assert.equal(manifest.options_page, 'options.html')
 })
 
@@ -21,6 +27,11 @@ test('extension accepts only loopback inbox addresses', () => {
   assert.equal(normalizeBaseUrl('http://192.168.1.5:4191'), '')
   assert.equal(normalizeBaseUrl('https://example.com/dsh-reading-inbox/'), '')
   assert.equal(normalizeBaseUrl('not a url'), '')
+})
+
+test('extension builds the rendered-HTML import endpoint', () => {
+  assert.equal(buildImportHtmlUrl('http://127.0.0.1:4191/'), 'http://127.0.0.1:4191/dsh-reading-inbox/api/import-html')
+  assert.equal(buildImportHtmlUrl('https://example.com'), '')
 })
 
 test('extension builds bookmarklet-compatible clip URLs', () => {
