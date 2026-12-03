@@ -253,6 +253,7 @@ const els = {
   digestCopy: $('#digest-copy'),
   digestOutput: $('#digest-output'),
   weeklyReport: $('#weekly-report'),
+  weeklyReportDays: $('#weekly-report-days'),
   weeklyReportOutput: $('#weekly-report-output'),
   linkCheckResults: $('#link-check-results'),
   answerToggle: $('#answer-toggle'),
@@ -2114,8 +2115,9 @@ async function generateWeeklyReport() {
   els.weeklyReport.disabled = true
   els.weeklyReport.textContent = '统计中…'
   try {
-    const data = await api('/reports/weekly?days=7')
-    els.weeklyReportOutput.textContent = data.markdown || '（本周还没有阅读记录）'
+    const days = Number(els.weeklyReportDays?.value) || 7
+    const data = await api(`/reports/weekly?days=${days}`)
+    els.weeklyReportOutput.textContent = data.markdown || '（这个时间段还没有阅读记录）'
     els.weeklyReportOutput.hidden = false
   } catch (error) {
     toast(error.message, true)

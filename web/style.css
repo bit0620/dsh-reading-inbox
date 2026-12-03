@@ -2281,6 +2281,16 @@ mark.find-match {
   gap: 8px;
 }
 
+.stats-head-actions select {
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 12px;
+}
+
 .digest-output {
   max-height: 220px;
   margin: 0;

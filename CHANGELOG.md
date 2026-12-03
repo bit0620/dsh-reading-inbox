@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — weekly report range selector: the stats panel can generate the report for 7, 14 or 30 days (0.135.0)
 - **2026-12-04** — weekly report notes: the 7-day report and `reading_report` now include the number of clips with an article note (0.134.0)
 - **2026-12-04** — notes count in statistics: the stats panel tile and `reading_stats` report how many clips have an article note (0.133.0)
 - **2026-12-04** — agent guidance polish: the system prompt now points to `reading_report`/`reading_note`, and `reading_read` renders the article note; VERIFY gains note/report checks (0.132.0)
