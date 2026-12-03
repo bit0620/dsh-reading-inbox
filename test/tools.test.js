@@ -134,6 +134,7 @@ function collectTools() {
           site: 'https://example.com',
           tags: [],
           fullText: feedFullText,
+          refreshMinutes: 30,
           count: 2,
           lastFetchedAt: '',
           lastImportedAt: '',
@@ -218,7 +219,7 @@ function collectTools() {
         return { tag, affected: 2 }
       },
       async read(id) {
-        return { id, content: '正文', offset: 0, totalChars: 2, nextOffset: 2, hasMore: false, annotations: [annotation] }
+        return { id, content: '正文', note: '文章笔记', offset: 0, totalChars: 2, nextOffset: 2, hasMore: false, annotations: [annotation] }
       },
     },
   })
@@ -453,6 +454,7 @@ test('reading_read returns annotations in the tool shape', async () => {
   assert.equal(result.content, '正文')
   assert.equal(result.annotations[0].annotationId, 'hl-test')
   assert.equal(result.annotations[0].quote, '重点句')
+  assert.match(tool.output.render({}, result)[0].text, /\[我的笔记\]/)
 })
 
 test('reading_repair forwards the clip id and dryRun', async () => {
@@ -570,6 +572,7 @@ test('reading_feeds lists, refreshes and removes subscriptions', async () => {
   const listed = await tool.execute({ action: 'list' }, {})
   assert.equal(listed.feeds[0].title, '测试订阅')
   assert.match(tool.output.render({ action: 'list' }, listed)[0].text, /订阅源：1 个/)
+  assert.match(tool.output.render({ action: 'list' }, listed)[0].text, /每 30 分钟刷新/)
 
   const updated = await tool.execute({ action: 'update', id: 'feed-1', fullText: true }, {})
   assert.equal(updated.feeds[0].fullText, true)
