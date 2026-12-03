@@ -772,6 +772,7 @@ export function registerTools(ctx, { inbox }) {
           clipped: { type: 'integer' },
           words: { type: 'integer' },
           readArticles: { type: 'integer' },
+          notes: { type: 'integer' },
           activeDays: { type: 'integer' },
           topTags: {
             type: 'array',
@@ -793,7 +794,7 @@ export function registerTools(ctx, { inbox }) {
           },
           markdown: { type: 'string' },
         },
-        required: ['ok', 'start', 'end', 'days', 'clipped', 'words', 'readArticles', 'activeDays', 'topTags', 'topSites', 'markdown'],
+        required: ['ok', 'start', 'end', 'days', 'clipped', 'words', 'readArticles', 'notes', 'activeDays', 'topTags', 'topSites', 'markdown'],
       },
       render: (_args, value) => text(value.markdown),
     },

@@ -185,6 +185,7 @@ function collectTools() {
           clipped: 2,
           words: 120,
           readArticles: 1,
+          notes: 1,
           activeDays: 1,
           topTags: [{ name: '标签', count: 2 }],
           topSites: [{ name: 'example.com', count: 2 }],

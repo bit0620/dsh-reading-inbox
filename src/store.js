@@ -3767,11 +3767,13 @@ export class ReadingInbox {
     const clipped = this._clips.filter(meta => inRange(localDayFromTimestamp(meta.clippedAt)))
     let words = 0
     let readArticles = 0
+    let notes = 0
     const readDays = new Set()
     const tags = new Map()
     const sites = new Map()
     for (const meta of clipped) {
       words += Number(meta.wordCount) || 0
+      if (String(meta.note ?? '').trim() !== '') notes += 1
       for (const tag of meta.tags ?? []) tags.set(tag, (tags.get(tag) ?? 0) + 1)
       const site = String(meta.site ?? '').trim()
       if (site !== '') sites.set(site, (sites.get(site) ?? 0) + 1)
@@ -3795,6 +3797,7 @@ export class ReadingInbox {
       '',
       `- 新增收藏：${clipped.length} 篇，共 ${words} 字`,
       `- 读完文章：${readArticles} 篇`,
+      `- 文章笔记：${notes} 篇`,
       `- 阅读活跃：${readDays.size} / ${days} 天`,
     ]
     if (topTags.length > 0) {
@@ -3810,6 +3813,7 @@ export class ReadingInbox {
       clipped: clipped.length,
       words,
       readArticles,
+      notes,
       activeDays: readDays.size,
       topTags,
       topSites,
