@@ -104,6 +104,43 @@ const annotationSchema = {
   required: annotationRequired,
 }
 
+const evidenceAnnotationSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    annotationId: { type: 'string' },
+    quote: { type: 'string' },
+    note: { type: 'string' },
+    color: { type: 'string' },
+  },
+  required: ['annotationId', 'quote', 'note', 'color'],
+}
+
+const evidenceItemSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    kind: { type: 'string', enum: ['paragraph', 'annotation'] },
+    clipId: { type: 'string' },
+    title: { type: 'string' },
+    site: { type: 'string' },
+    url: { type: 'string' },
+    heading: { type: 'string' },
+    code: { type: 'boolean' },
+    text: { type: 'string' },
+    quote: { type: 'string' },
+    score: { type: 'number' },
+    annotationId: { type: 'string' },
+    annotations: { type: 'array', items: evidenceAnnotationSchema },
+    deepLink: { type: 'string' },
+    markdownCitation: { type: 'string' },
+  },
+  required: [
+    'kind', 'clipId', 'title', 'site', 'url', 'heading', 'code', 'text', 'quote',
+    'score', 'annotations', 'deepLink', 'markdownCitation',
+  ],
+}
+
 function toolAnnotation(annotation) {
   return {
     annotationId: annotation.id,
@@ -1052,6 +1089,70 @@ export function registerTools(ctx, { inbox }) {
       if (typeof args?.id !== 'string' || args.id.trim() === '') throw new Error('reading_read requires `id`')
       const result = await inbox.read(args.id, { offset: args.offset ?? 0, limit: args.limit ?? 12_000 })
       return { ...result, annotations: (result.annotations ?? []).map(toolAnnotation) }
+    },
+  })
+
+  ctx.tools.register({
+    name: 'reading_evidence',
+    description:
+      'Retrieve paragraph-level evidence from the local read-later library for a question. ' +
+      'Searches across clips, paragraphs and annotations, returns the best matching passages with ' +
+      'title, source, heading, Markdown citation and a deep link into the inbox. Use this before ' +
+      'reading_search plus reading_read when the user asks what their saved articles say. ' +
+      'Runs locally and never calls a model. Query filters such as tag:, is:, collection:, site: ' +
+      'and after:/before: are supported.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        query: { type: 'string', description: 'Question or keywords to find evidence for.' },
+        limit: { type: 'integer', description: 'Number of evidence passages, 1-20, default 8.' },
+        maxChars: {
+          type: 'integer',
+          description: 'Total character budget for returned text, 500-20000, default 6000.',
+        },
+        clipId: { type: 'string', description: 'Optional clip id to restrict evidence to one article.' },
+      },
+      required: ['query'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          query: { type: 'string' },
+          totalChars: { type: 'integer' },
+          clipped: { type: 'boolean' },
+          items: { type: 'array', items: evidenceItemSchema },
+        },
+        required: ['query', 'totalChars', 'clipped', 'items'],
+      },
+      render: (_args, value) => {
+        const suffix = value.clipped ? ' (budget capped)' : ''
+        const lines = [`read-later evidence: ${value.items.length} quote(s), ${value.totalChars} chars${suffix}`, '']
+        value.items.forEach((item, index) => {
+          const source = item.site ? `${item.title} · ${item.site}` : item.title
+          const label = item.kind === 'annotation' ? 'annotation' : (item.code ? 'code' : 'paragraph')
+          lines.push(`${index + 1}. ${source}${item.heading ? ` — ${item.heading}` : ''} [${label}]`)
+          lines.push(item.markdownCitation)
+          lines.push('')
+        })
+        if (value.items.length === 0) lines.push('No matching passages in the local library.')
+        return text(lines.join('\n'))
+      },
+    },
+    timeoutMs: 20_000,
+    isConcurrencySafe: () => true,
+    async execute(args) {
+      if (typeof args?.query !== 'string' || args.query.trim() === '') {
+        throw new Error('reading_evidence requires a non-empty `query`')
+      }
+      return inbox.evidence({
+        query: args.query,
+        limit: args.limit ?? 8,
+        maxChars: args.maxChars ?? 6000,
+        clipId: args.clipId,
+      })
     },
   })
 

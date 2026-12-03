@@ -17,6 +17,7 @@ import { buildEpub } from './epub.js'
 import { fetchBinary, fetchHtml } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, parseFrontmatter, renderMarkdown, renderedText } from './markdown.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
+import { buildCitation, extractParagraphs, matchTerms, packEvidence, rankEvidenceForClip, scoreTerms } from './evidence.js'
 import { parseReadLaterExport, READ_LATER_FORMAT_LABELS } from './readlater.js'
 
 const INDEX_VERSION = 1
@@ -32,6 +33,9 @@ const MAX_COLLECTIONS_PER_CLIP = 50
 const MAX_BULK_ITEMS = 200
 const MAX_FEEDS = 500
 const MAX_AUTO_FULLTEXT_PER_REFRESH = 10
+const MAX_EVIDENCE_CLIPS = 40
+const MAX_EVIDENCE_SCAN_CLIPS = 200
+const MAX_EVIDENCE_BODY_CHARS = 400_000
 const ASSET_EXTENSIONS = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -2685,6 +2689,157 @@ export class ReadingInbox {
     }
     scored.sort((a, b) => b.score - a.score || String(b.meta.clippedAt).localeCompare(String(a.meta.clippedAt)))
     return scored.slice(0, limit).map(entry => ({ ...publicMeta(entry.meta), score: Math.round(entry.score * 10) / 10 }))
+  }
+
+  async evidence(options = {}) {
+    await this.ready()
+    const rawQuery = String(options.query ?? '').trim()
+    if (rawQuery === '') throw new Error('reading_evidence requires a non-empty `query`')
+    const parsed = parseQuery(rawQuery)
+    const terms = matchTerms(parsed.text)
+    if (terms.length === 0) {
+      throw new Error('this query has no searchable terms; ask with concrete words or phrases')
+    }
+    const limit = Math.max(1, Math.min(20, Number(options.limit) || 8))
+    const maxChars = Math.max(500, Math.min(20_000, Number(options.maxChars) || 6000))
+    const requestedId = String(options.clipId ?? '').trim()
+
+    let selectedFeedIds = null
+    if (parsed.feeds.length > 0) {
+      selectedFeedIds = new Set()
+      for (const value of parsed.feeds) {
+        const feed = this._feeds.find(item => item.id === value)
+          ?? this._feeds.find(item => String(item.title ?? '').toLowerCase() === value.toLowerCase())
+          ?? this._feeds.find(item => String(item.url ?? '').toLowerCase() === value.toLowerCase())
+        if (feed === undefined) throw new Error(`找不到订阅源：${value}`)
+        selectedFeedIds.add(feed.id)
+      }
+    }
+
+    let annotationNoteIds = null
+    if (parsed.hasNote) {
+      annotationNoteIds = new Set()
+      for (const item of this._clips) {
+        const annotations = await this.readAnnotations(item).catch(() => [])
+        if (annotations.some(annotation => String(annotation.note ?? '').trim() !== '')) {
+          annotationNoteIds.add(item.id)
+        }
+      }
+    }
+
+    const matchesFilters = meta => {
+      if (parsed.statuses.length > 0 && !parsed.statuses.includes(meta.status)) return false
+      const tags = (meta.tags ?? []).map(value => String(value).toLowerCase())
+      if (parsed.tags.some(value => !tags.includes(value))) return false
+      const itemCollections = normalizeCollectionIds(meta.collectionIds)
+      if (parsed.collections.length > 0) {
+        for (const value of parsed.collections) {
+          const selected = this.findCollection(value)
+          if (selected === undefined || !itemCollections.includes(selected.id)) return false
+        }
+      }
+      if (selectedFeedIds !== null && !selectedFeedIds.has(meta.feedId)) return false
+      if (parsed.sites.length > 0) {
+        const site = String(meta.site ?? '').toLowerCase()
+        let host = ''
+        try { host = new URL(meta.url).hostname.toLowerCase() } catch { /* no host */ }
+        if (!parsed.sites.some(value => site.includes(value) || host.includes(value))) return false
+      }
+      const day = String(meta.clippedAt ?? '').slice(0, 10)
+      if (parsed.date !== '' && day !== parsed.date) return false
+      if (parsed.after !== '' && day < parsed.after) return false
+      if (parsed.before !== '' && day > parsed.before) return false
+      if (parsed.hasHighlight && !(Number.isInteger(meta.annotationCount) && meta.annotationCount > 0)) return false
+      if (parsed.hasNote && !annotationNoteIds.has(meta.id)) return false
+      if (parsed.hasImage && !(Number.isInteger(meta.images) && meta.images > 0)) return false
+      if (parsed.bookmarkOnly && meta.bookmark !== true) return false
+      if (parsed.pinnedOnly && meta.pinned !== true) return false
+      return true
+    }
+
+    let candidates
+    if (requestedId !== '') {
+      const meta = this._byId.get(requestedId)
+      if (meta === undefined) throw new Error(`找不到文章：${requestedId}`)
+      candidates = matchesFilters(meta) ? [meta] : []
+    } else {
+      let ranked = []
+      try {
+        ranked = this._search.search(parsed.text, { combineWith: 'OR' })
+      } catch {
+        ranked = []
+      }
+      if (ranked.length === 0) {
+        try {
+          ranked = this._search.search(parsed.text)
+        } catch {
+          ranked = []
+        }
+      }
+      const scoreById = new Map(ranked.map(item => [item.id, item.score]))
+      candidates = this._clips
+        .filter(meta => scoreById.has(meta.id) && matchesFilters(meta))
+        .sort((a, b) => (scoreById.get(b.id) ?? 0) - (scoreById.get(a.id) ?? 0))
+        .slice(0, MAX_EVIDENCE_CLIPS)
+      // The MiniSearch body field is capped at 40k chars, so terms that appear
+      // only near the end of a long article never reach the candidate set.
+      // Scan full bodies of the remaining recent clips as a bounded fallback.
+      if (candidates.length < MAX_EVIDENCE_CLIPS) {
+        const seen = new Set(candidates.map(meta => meta.id))
+        let scanned = 0
+        const fallbackClips = [...this._clips].sort((a, b) => String(b.clippedAt).localeCompare(String(a.clippedAt)))
+        for (const meta of fallbackClips) {
+          if (candidates.length >= MAX_EVIDENCE_CLIPS || scanned >= MAX_EVIDENCE_SCAN_CLIPS) break
+          if (seen.has(meta.id) || meta.bookmark === true || !matchesFilters(meta)) continue
+          scanned += 1
+          const body = await this.readBody(meta.id).catch(() => '')
+          if (body === '' || scoreTerms(body, terms) <= 0) continue
+          candidates.push(meta)
+        }
+      }
+    }
+
+    const encodePart = value => {
+      const text = String(value ?? '')
+      return encodeURIComponent(typeof text.toWellFormed === 'function' ? text.toWellFormed() : text)
+    }
+    const bodyLimit = Math.max(10_000, Math.min(MAX_EVIDENCE_BODY_CHARS, Number(this.config.maxMarkdownChars) || MAX_EVIDENCE_BODY_CHARS))
+
+    const items = []
+    for (const meta of candidates) {
+      // Bookmark/feed placeholders carry status text instead of article prose.
+      if (meta.bookmark === true) continue
+      let body = await this.readBody(meta.id).catch(() => '')
+      if (body.trim() === '') continue
+      if (body.length > bodyLimit) body = body.slice(0, bodyLimit)
+      const rawAnnotations = (Number(meta.annotationCount) || 0) > 0 ? await this.readAnnotations(meta) : []
+      const annotations = rawAnnotations.length === 0
+        ? []
+        : resolveAnnotations(renderedText(body), rawAnnotations)
+          .filter(annotation => annotation.status !== 'stale')
+      if (parsed.hasNote && !annotations.some(annotation => String(annotation.note ?? '').trim() !== '')) continue
+      const paragraphs = extractParagraphs(body)
+      if (paragraphs.length === 0) continue
+      const ranked = rankEvidenceForClip({ meta, paragraphs, annotations, terms })
+      for (const item of ranked.paragraphItems) items.push(item)
+      for (const item of ranked.annotationItems) items.push(item)
+    }
+
+    const packed = packEvidence(items, { limit, maxChars })
+    const resultItems = packed.items.map(item => {
+      const deepLink = item.kind === 'annotation' && typeof item.annotationId === 'string'
+        ? `/dsh-reading-inbox/?open=${encodePart(item.clipId)}&annotation=${encodePart(item.annotationId)}`
+        : `/dsh-reading-inbox/?open=${encodePart(item.clipId)}&quote=${encodePart(item.quote)}`
+      const withLink = { ...item, deepLink }
+      return { ...withLink, markdownCitation: buildCitation(withLink) }
+    })
+
+    return {
+      query: rawQuery,
+      totalChars: packed.totalChars,
+      clipped: packed.clipped,
+      items: resultItems,
+    }
   }
 
   async get(id) {

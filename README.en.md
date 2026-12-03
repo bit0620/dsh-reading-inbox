@@ -40,6 +40,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **First-run guide** — when the library is empty on first open, a three-step guide offers a sample article, the bookmarklet and an import path; “Guide” in the top bar reopens it at any time, and skipping or finishing is remembered.
 - **Read-later migration** — import Pocket CSV, Instapaper CSV and Wallabag JSON, keeping title, URL, tags, saved time and archived state; entries start as placeholders and can be fetched on demand.
 - **Keyboard and accessibility** — press `?` for shortcuts; `/` focuses search, `j`/`k` move between articles, `m` toggles read/unread, `a` archives, `p` pins and `t` toggles listening. Opening an article moves focus to the reader, errors use `role="alert"`, and the system “reduce motion” preference is honoured.
+- **Evidence retrieval** — when the user asks what their saved articles say about a topic, the agent calls `reading_evidence`; it splits the question into Chinese/Latin terms, ranks paragraphs and annotations across clips, and returns passages with heading context, source, Markdown citation and a deep link. The link opens the reader and highlights the quote (or jumps to the matching annotation). Retrieval is fully local and never calls a model.
 - **Tag sources** — every tag records whether it came from you, the default-tag setting, page extraction or AI. AI tags carry an “AI” badge in the list and detail view, hover shows the source, and regenerating a summary replaces only AI-sourced tags.
 - **Collections** — group clips into custom lists or reading queues; filter and rename from the left-panel collection bar, add or remove a clip in the detail view, and deleting a collection never deletes its clips. The agent manages collections with `reading_collections`; search accepts `collection:<name>`.
 - **Agent backup/restore** — `reading_export` writes all clips, or a view/id subset, as a JSON or Markdown file under the data directory and returns the path and sha256 instead of flooding model context; JSON backups include saved views, collections and RSS subscriptions. `reading_import` restores a JSON backup placed in `imports/` or `exports/`, skips duplicates and reports per-clip errors.
@@ -84,7 +85,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.96.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.97.0`.
 
 From GitHub:
 
@@ -132,6 +133,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 24. Importing Pocket CSV, Instapaper CSV or Wallabag JSON keeps title, URL, tags, saved time and archived state, creating placeholders that can be fetched on demand.
 25. (Optional) Load the `extension/` directory via `chrome://extensions`, click the extension icon to set the inbox address, then right-click a page, link or selection to open the inbox with the content prefilled.
 26. Outside input fields, press `?` for the shortcut panel; `/` searches, `j`/`k` move between articles, `m` toggles read/unread, `a` archives, `p` pins and `t` starts or pauses listening. Esc closes panels or returns to the list, and shortcuts are ignored while typing.
+27. Ask the agent “what do my saved articles say about X?” and it can call `reading_evidence` for cited passages. Deep links (`?open=<id>&quote=<text>` or `?annotation=<id>`) open the reader, highlight the quote or jump to the annotation.
 
 ### Ask the agent
 
@@ -142,6 +144,12 @@ Clip https://example.com/article into my read-later library, tags: architecture,
 ```text
 Search my saved articles about SSRF and read the key paragraphs
 ```
+
+```text
+What do my saved articles say about SSRF defence? Quote the source text.
+```
+
+The agent calls `reading_evidence` and answers with cited passages, sources and deep links instead of relying on memory.
 
 ```text
 Mark that article as read and add the tag security
@@ -271,7 +279,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 177 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 199 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -288,7 +296,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.96.0 is deliberately small:
+0.97.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -319,6 +327,7 @@ Layout:
 - [x] First-run guide: three-step empty-library onboarding with a sample article, reopenable any time.
 - [x] Read-later migration: Pocket / Instapaper CSV and Wallabag JSON, keeping tags, time and archive state.
 - [x] Keyboard shortcuts and accessibility (`?` help, j/k navigation, m/a/p/t actions, focus returns to the reader, `role="alert"` errors, reduced motion).
+- [x] Agent evidence retrieval (`reading_evidence`: cross-clip paragraph ranking, annotation merge, character budget, Markdown citations and `?open=` deep links; fully local).
 - [x] Tag sources (user / default / page extraction / AI), with AI tags marked and safely regenerated.
 - [x] Saved views for the agent (`reading_views` plus a `view` parameter).
 - [x] Collections/lists (`reading_collections`, `collection:` search, left-panel collection bar).

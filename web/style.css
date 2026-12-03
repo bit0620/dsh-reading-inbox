@@ -2076,3 +2076,11 @@ mark.find-match {
     scroll-behavior: auto !important;
   }
 }
+
+.article mark.quote-flash {
+  border-radius: 3px;
+  color: inherit;
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

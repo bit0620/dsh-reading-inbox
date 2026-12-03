@@ -41,6 +41,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **首启引导**：第一次打开且阅读箱为空时显示三步引导：加载示例文章、打开书签工具、导入旧收藏；顶栏“引导”可随时重开，跳过或完成后会记住。
 - **旧收藏迁移**：导入文件支持 Pocket CSV、Instapaper CSV 和 Wallabag JSON；保留标题、URL、标签、收藏时间和归档状态，先保存为占位条目，之后可按需抓取正文。
 - **键盘与无障碍**：按 `?` 查看快捷键；`/` 聚焦搜索，`j`/`k` 切换文章，`m` 已读/未读，`a` 归档，`p` 置顶，`t` 朗读/暂停。打开文章后焦点移到正文，错误提示使用 `role="alert"`，并遵循系统的“减少动态效果”设置。
+- **证据检索**：Agent 调用 `reading_evidence` 回答“我收藏的文章里怎么说…”时，会把问题拆成中英文词项，在已保存文章和批注里跨篇挑出最相关的段落，按字符预算返回原文、标题与小节、出处、Markdown 引用和深链；点击深链会打开原文并定位、高亮引文。纯本地检索，不调用模型。
 - **标签来源**：标签会记录是手动添加、默认标签、网页自动提取还是 AI 生成；详情和列表里 AI 标签带 AI 徽标，鼠标悬停可看来源。重新生成摘要时只替换 AI 来源的标签，手动标签不会被覆盖。
 - **合集**：把文章加入自定义合集/清单/阅读队列；左侧合集栏一键筛选和重命名，详情页可加入或移出，删除合集不会删除文章。Agent 可用 `reading_collections` 管理合集，检索支持 `collection:合集名`。
 - **Agent 备份/恢复**：`reading_export` 把全部或按视图/ID 选中的文章导出成 JSON 或 Markdown 文件，返回路径与 sha256，不把整个备份塞进模型上下文；JSON 备份同时包含视图、合集和 RSS 订阅源。`reading_import` 从数据目录的 `imports/` 或 `exports/` 恢复 JSON 备份，重复项跳过并报告错误。
@@ -85,7 +86,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.96.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.97.0`。
 
 直接从 GitHub 安装：
 
@@ -133,6 +134,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 24. 导入 Pocket CSV、Instapaper CSV 或 Wallabag JSON 时，会保留标题、URL、标签、收藏时间和归档状态，先存为占位条目，再按需抓正文。
 25. （可选）在 Chrome / Edge 的 `chrome://extensions` 加载 `extension/` 目录，点扩展图标填写阅读箱地址；之后右键网页、链接或选中文字即可打开阅读箱并自动填入。
 26. 不在输入框时按 `?` 打开快捷键帮助；`/` 搜索、`j`/`k` 切换文章、`m` 已读/未读、`a` 归档、`p` 置顶、`t` 朗读/暂停，Esc 关闭面板或返回列表。输入框里的按键不会被当成快捷键。
+27. 问 Agent “我收藏的文章里关于 X 是怎么说的”时，Agent 可以调用 `reading_evidence` 得到带出处和 Markdown 引用的原文段落；引用里的深链 `?open=<id>&quote=<引文>` 会打开阅读箱并定位高亮该句，批注命中的深链会直接定位到批注。
 
 ### 让 Agent 帮你
 
@@ -143,6 +145,12 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 ```text
 搜索我收藏的关于 SSRF 的文章，读出关键段落
 ```
+
+```text
+我收藏的文章里，关于 SSRF 防护是怎么说的？给我原文引用
+```
+
+Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的原文段落，而不是凭记忆回答。
 
 ```text
 把刚才那篇标记为已读，再加一个标签：security
@@ -272,7 +280,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 177 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 199 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -289,7 +297,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.96.0，刻意不做大而全：
+当前版本是 0.97.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -320,6 +328,7 @@ npm run verify         # 端到端自检
 - [x] 首启引导（空库三步引导 + 示例文章，可随时从顶栏重开）。
 - [x] 旧收藏迁移（Pocket / Instapaper CSV、Wallabag JSON，保留标签、时间与归档状态）。
 - [x] 键盘快捷键与无障碍（`?` 帮助、j/k 切换、m/a/p/t 操作、焦点回到正文、错误 `role="alert"`、减少动态效果）。
+- [x] Agent 证据检索（`reading_evidence`：跨文章段落级排序、批注合并、字符预算、Markdown 引用与 `?open=` 深链；纯本地）。
 - [x] 标签来源（手动 / 默认 / 自动提取 / AI），AI 标签单独标记并可安全重生成。
 - [x] 保存视图可供 Agent 复用（`reading_views` + `view` 参数）。
 - [x] 合集/清单（`reading_collections`、`collection:` 检索、左侧合集栏）。

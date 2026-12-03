@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import JSZip from 'jszip'
 import { loadConfig } from '../src/config.js'
+import { renderedText } from '../src/markdown.js'
 import { ReadingInbox } from '../src/store.js'
 
 const fixture = await readFile(new URL('./fixtures/article.html', import.meta.url), 'utf8')
@@ -1995,4 +1996,153 @@ test('exportEpub writes an EPUB buffer for selected clips', async (t) => {
   const buffer = await inbox.exportEpub({ ids: [one.id] })
   assert.equal(buffer.subarray(0, 2).toString(), 'PK')
   assert.ok(buffer.length > 100)
+})
+
+test('evidence returns ranked paragraph quotes with citations and deep links', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-evidence-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({ DSH_READING_INBOX_DIR: dir })
+  const inbox = new ReadingInbox(config)
+  const first = await inbox.saveText({
+    title: '阅读收件箱设计',
+    tags: ['设计'],
+    markdown: [
+      '## 检索',
+      '',
+      '全文检索使用 MiniSearch，支持本地段落检索和中文分词。',
+      '',
+      '## 缓存',
+      '',
+      '缓存策略与检索无关，这一段只是干扰项。',
+    ].join('\n'),
+  })
+  const second = await inbox.saveText({
+    title: 'RSS 全文抓取',
+    tags: ['订阅'],
+    markdown: [
+      '刷新订阅时每轮最多抓取十篇，失败的文章留到下一次重试。',
+      '',
+      '抓取正文会保留订阅源提供的作者和日期。',
+    ].join('\n'),
+  })
+  const annotation = await inbox.addAnnotation(first.id, {
+    quote: '全文检索使用 MiniSearch',
+    note: '本地检索方案',
+  })
+
+  const result = await inbox.evidence({ query: 'MiniSearch 检索', limit: 5 })
+  assert.ok(result.items.length > 0)
+  assert.ok(result.totalChars > 0)
+  const top = result.items[0]
+  assert.equal(top.clipId, first.id)
+  assert.match(top.text, /MiniSearch/)
+  assert.equal(top.kind, 'paragraph')
+  assert.equal(top.heading, '检索')
+  assert.match(top.deepLink, /\/dsh-reading-inbox\/\?open=/)
+  assert.match(top.deepLink, /quote=/)
+  assert.match(top.markdownCitation, /MiniSearch/)
+  assert.ok(top.annotations.some(item => item.annotationId === annotation.id))
+  const rendered = renderedText(await inbox.readBody(first.id)).replace(/\s+/g, '')
+  assert.ok(rendered.includes(top.quote.replace(/\s+/g, '')))
+
+  const restricted = await inbox.evidence({ query: '抓取 正文', clipId: second.id })
+  assert.ok(restricted.items.length > 0)
+  assert.ok(restricted.items.every(item => item.clipId === second.id))
+
+  const tagged = await inbox.evidence({ query: 'tag:设计 检索' })
+  assert.ok(tagged.items.length > 0)
+  assert.ok(tagged.items.every(item => item.clipId === first.id))
+
+  const budgeted = await inbox.evidence({ query: '检索', limit: 1, maxChars: 500 })
+  assert.ok(budgeted.items.length <= 1)
+  assert.ok(budgeted.totalChars <= 500)
+
+  const noteOnly = await inbox.evidence({ query: '方案' })
+  const annotationItem = noteOnly.items.find(item => item.kind === 'annotation')
+  assert.ok(annotationItem)
+  assert.equal(annotationItem.clipId, first.id)
+  assert.equal(annotationItem.annotationId, annotation.id)
+  assert.match(annotationItem.deepLink, /annotation=/)
+
+  await assert.rejects(() => inbox.evidence({ query: '' }), /query/)
+  await assert.rejects(() => inbox.evidence({ query: '如何' }), /searchable terms/)
+  await assert.rejects(() => inbox.evidence({ query: '检索', clipId: 'missing-clip' }), /找不到文章/)
+})
+
+test('evidence skips bookmark placeholders and keeps technical identifiers searchable', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-evidence-tech-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  await inbox.saveText({
+    bookmark: true,
+    title: 'Feed placeholder',
+    text: '订阅导入，尚未抓取正文。\n\nhttps://example.com/feed-item',
+  })
+  const placeholder = await inbox.evidence({ query: '抓取正文' })
+  assert.equal(placeholder.items.length, 0)
+
+  const technical = await inbox.saveText({
+    title: 'Deploy guide',
+    markdown: '# Deploy guide\n\nSet `user_id` and `api_key` before deploying this service.\n\n在代码里要检查 x < y and y > z 这个条件是否成立。',
+  })
+  const identifiers = await inbox.evidence({ query: 'user_id', clipId: technical.id })
+  assert.ok(identifiers.items.length > 0)
+  assert.match(identifiers.items[0].text, /user_id/)
+  const angle = await inbox.evidence({ query: 'y', clipId: technical.id })
+  assert.ok(angle.items.length > 0)
+  assert.match(angle.items[0].text, /y > z/)
+
+  const imageClip = await inbox.saveText({
+    title: '图片段落',
+    markdown: '第一句有重要内容！![图](https://example.com/a.png)第二句同样重要。',
+  })
+  const imageResult = await inbox.evidence({ query: '第二句', clipId: imageClip.id })
+  assert.ok(imageResult.items.length > 0)
+  assert.match(imageResult.items[0].quote, /第二句同样重要/)
+  const imageRendered = renderedText(await inbox.readBody(imageClip.id)).replace(/\s+/g, '')
+  assert.ok(imageRendered.includes(imageResult.items[0].quote.replace(/\s+/g, '')))
+
+  const filtered = await inbox.saveText({ title: 'Tag test', tags: ['x'], markdown: '缓存策略内容。' })
+  assert.equal((await inbox.evidence({ query: 'tag:不存在 缓存', clipId: filtered.id })).items.length, 0)
+})
+
+test('evidence ignores stale annotations after the article body changes', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-evidence-stale-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const clip = await inbox.saveText({
+    title: '旧文重抓测试',
+    markdown: '原始版本里有一句关于量子纠缠的说明文字。',
+  })
+  await inbox.addAnnotation(clip.id, { quote: '原始版本里有一句关于量子纠缠的说明文字' })
+  await writeFile(join(dir, 'clips', clip.id, 'article.md'), '# 旧文重抓测试\n\n改版后正文完全不同。\n', 'utf8')
+  const result = await inbox.evidence({ query: '量子纠缠' })
+  assert.equal(result.items.length, 0)
+})
+
+test('evidence finds terms beyond the 40k search-index body cap', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-evidence-long-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const filler = '这是很长的填充段落，用来把检索词推到正文很后面的位置。'.repeat(2_000)
+  const clip = await inbox.saveText({
+    title: '城市观察笔记',
+    markdown: `${filler}\n\n## 结论\n\n量子纠缠是本次实验的核心发现。`,
+  })
+  const result = await inbox.evidence({ query: '量子纠缠' })
+  assert.ok(result.items.length > 0)
+  assert.equal(result.items[0].clipId, clip.id)
+  assert.match(result.items[0].text, /量子纠缠/)
 })

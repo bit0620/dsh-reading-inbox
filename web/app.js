@@ -1564,8 +1564,9 @@ function setShortcutsOpen(open) {
 
 function maybeShowOnboarding() {
   if (onboardingDismissed() || state.items.length > 0) return
+  if (state.selected !== null || deepLinkPending) return
   const params = new URLSearchParams(window.location.search)
-  if (params.has('clip') || params.has('text')) return
+  if (params.has('clip') || params.has('text') || params.has('open')) return
   void setOnboardingOpen(true)
 }
 
@@ -2590,7 +2591,12 @@ async function select(id, options = {}) {
     els.layout.classList.add('detail-open')
     void loadRelated(data.item.id)
     if (changed) {
-      restoreProgress(data.item)
+      if (options.skipRestore === true) {
+        progressRestoring = false
+        els.detail.scrollTop = 0
+      } else {
+        restoreProgress(data.item)
+      }
       if (options.focus !== false) els.detail.focus({ preventScroll: true })
     }
   } catch (error) {
@@ -2646,6 +2652,105 @@ function articleTextNodes(root) {
     if (node.nodeValue !== null && node.nodeValue !== '') nodes.push(node)
   }
   return nodes
+}
+
+function normalizeQuoteForMatch(value) {
+  // Rendered articles and Markdown differ in whether an image, <br> or hard
+  // break contributes whitespace. Ignoring all whitespace on both sides keeps
+  // evidence quotes anchored even when the reader shows none.
+  return String(value ?? '').replace(/\s+/g, '').trim().toLowerCase()
+}
+
+function findQuoteRange(root, quote) {
+  const article = root.querySelector('.article')
+  if (article === null) return null
+  const wanted = normalizeQuoteForMatch(quote).slice(0, 200)
+  if (wanted.length < 4) return null
+  const nodes = articleTextNodes(article)
+  const points = []
+  let text = ''
+  for (const node of nodes) {
+    const value = node.nodeValue ?? ''
+    for (let index = 0; index < value.length; index += 1) {
+      const char = value[index]
+      if (/\s/.test(char)) continue
+      text += char.toLowerCase()
+      points.push({ node, offset: index })
+    }
+  }
+  const found = text.indexOf(wanted)
+  if (found === -1) return null
+  const start = points[found]
+  const end = points[found + wanted.length - 1]
+  if (start === undefined || end === undefined) return null
+  return {
+    startNode: start.node,
+    startOffset: start.offset,
+    endNode: end.node,
+    endOffset: end.offset + 1,
+  }
+}
+
+function unwrapQuoteFlash(mark) {
+  const parent = mark.parentNode
+  if (parent === null) return
+  while (mark.firstChild !== null) parent.insertBefore(mark.firstChild, mark)
+  parent.removeChild(mark)
+  parent.normalize()
+}
+
+function wrapQuoteFlash(info) {
+  const article = els.detail.querySelector('.article')
+  if (article === null) return []
+  const range = document.createRange()
+  range.setStart(info.startNode, info.startOffset)
+  range.setEnd(info.endNode, info.endOffset)
+  const nodes = articleTextNodes(article).filter(node => range.intersectsNode(node))
+  const marks = []
+  for (const node of nodes) {
+    const start = node === info.startNode ? info.startOffset : 0
+    const end = node === info.endNode ? info.endOffset : node.nodeValue.length
+    if (end <= start) continue
+    let target = node
+    if (start > 0) target = target.splitText(start)
+    if (end - start < target.nodeValue.length) target.splitText(end - start)
+    if (target.nodeValue === '' || /^\s*$/.test(target.nodeValue)) continue
+    const mark = document.createElement('mark')
+    mark.className = 'quote-flash'
+    target.parentNode.insertBefore(mark, target)
+    mark.append(target)
+    marks.push(mark)
+  }
+  return marks
+}
+
+function flashQuote(quote) {
+  const info = findQuoteRange(els.detail, quote)
+  if (info === null) {
+    toast('正文里没找到这段引文，已打开文章', true)
+    els.detail.focus({ preventScroll: true })
+    return
+  }
+  const marks = wrapQuoteFlash(info)
+  if (marks.length === 0) {
+    const range = document.createRange()
+    range.setStart(info.startNode, info.startOffset)
+    range.setEnd(info.endNode, info.endOffset)
+    const detailRect = els.detail.getBoundingClientRect()
+    const rect = range.getBoundingClientRect()
+    if (rect.height > 0) {
+      els.detail.scrollTop += rect.top - detailRect.top - Math.max(80, els.detail.clientHeight / 2)
+    }
+    els.detail.focus({ preventScroll: true })
+    return
+  }
+  scrollIntoViewRespectingMotion(marks[0], { block: 'center' })
+  els.detail.focus({ preventScroll: true })
+  setTimeout(() => {
+    for (const mark of marks) {
+      if (mark.parentNode !== null) unwrapQuoteFlash(mark)
+    }
+  }, 2600)
 }
 
 function codePointLengthOf(value) {
@@ -3203,6 +3308,36 @@ function consumeClipParam() {
   }
   els.clipUrl.value = clip
   els.clipForm.requestSubmit()
+}
+
+let deepLinkPending = false
+
+async function consumeOpenParam() {
+  const params = new URLSearchParams(location.search)
+  if (params.has('clip') || params.has('text')) return
+  const id = (params.get('open') ?? '').trim()
+  if (id === '') return
+  const quote = params.get('quote') ?? ''
+  const annotationId = (params.get('annotation') ?? '').trim()
+  const targeted = annotationId !== '' || quote.trim() !== ''
+  deepLinkPending = true
+  await select(id, { focus: false, skipRestore: targeted })
+  if (state.selected?.id !== id) {
+    deepLinkPending = false
+    return
+  }
+  history.replaceState({}, '', location.pathname)
+  deepLinkPending = false
+  if (annotationId !== '') {
+    scrollToAnnotation(annotationId)
+    els.detail.focus({ preventScroll: true })
+    return
+  }
+  if (quote.trim() !== '') {
+    setTimeout(() => flashQuote(quote), 150)
+    return
+  }
+  els.detail.focus({ preventScroll: true })
 }
 
 async function importFeed() {
@@ -4154,10 +4289,11 @@ document.addEventListener('keydown', event => {
 
 applyReaderTheme()
 updateTabs()
-loadHealth()
-loadStats()
-loadViews()
-loadCollections()
-loadFeeds()
-void loadList().then(maybeShowOnboarding)
+void loadStats()
+void loadViews()
+void loadFeeds()
+void Promise.allSettled([loadList(), loadCollections(), loadHealth()]).then(() => {
+  maybeShowOnboarding()
+  void consumeOpenParam()
+})
 setTimeout(consumeClipParam, 0)

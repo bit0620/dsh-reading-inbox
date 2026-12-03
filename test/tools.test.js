@@ -529,3 +529,57 @@ test('reading_audit reports a clean data directory', async () => {
   assert.equal(result.checked, 2)
   assert.match(tool.output.render({}, result)[0].text, /数据检查通过/)
 })
+
+test('reading_evidence forwards the evidence options and renders citations', async () => {
+  const calls = []
+  const tools = new Map()
+  registerTools({
+    tools: {
+      register(definition) {
+        tools.set(definition.name, definition)
+      },
+    },
+  }, {
+    inbox: {
+      async evidence(options) {
+        calls.push(options)
+        return {
+          query: options.query,
+          totalChars: 12,
+          clipped: false,
+          items: [{
+            kind: 'paragraph',
+            clipId: options.clipId ?? 'clip-1',
+            title: '文章',
+            site: 'example.com',
+            url: 'https://example.com',
+            heading: '检索',
+            code: false,
+            text: '证据段落引文',
+            quote: '证据段落引文',
+            score: 6,
+            annotations: [],
+            deepLink: '/dsh-reading-inbox/?open=clip-1&quote=evidence',
+            markdownCitation: '> 证据段落引文\n>\n> — 《文章》 · example.com\n> /dsh-reading-inbox/?open=clip-1&quote=evidence',
+          }],
+        }
+      },
+    },
+  })
+
+  const tool = tools.get('reading_evidence')
+  assert.ok(tool)
+  assert.deepEqual(tool.parameters.required, ['query'])
+  assert.ok(tool.output.schema.properties.items.items.required.includes('markdownCitation'))
+
+  const result = await tool.execute({ query: '检索', limit: 3, maxChars: 800, clipId: 'clip-1' }, {})
+  assert.equal(result.items[0].clipId, 'clip-1')
+  assert.deepEqual(calls.at(-1), { query: '检索', limit: 3, maxChars: 800, clipId: 'clip-1' })
+
+  const rendered = tool.output.render({}, result)
+  assert.match(rendered[0].text, /read-later evidence: 1 quote/)
+  assert.match(rendered[0].text, /证据段落引文/)
+  assert.match(rendered[0].text, /dsh-reading-inbox/)
+
+  await assert.rejects(() => tool.execute({ query: '   ' }, {}), /requires a non-empty `query`/)
+})

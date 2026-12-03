@@ -63,6 +63,7 @@ try {
     color: 'green',
   })
   const annotations = await inbox.listAnnotations(clip.id)
+  const evidence = await inbox.evidence({ query: '收件箱 第一段正文', limit: 3 })
   const highlights = await inbox.listHighlights()
   const annotationSearch = await inbox.list({ q: 'verify annotation' })
   const noteFilter = await inbox.list({ q: 'has:note' })
@@ -127,6 +128,10 @@ try {
     search: list.total === 1 && list.items[0].id === clip.id,
     read: read.content.length > 0 && read.totalChars >= read.content.length,
     highlight: annotation.status === 'active' && annotations.length === 1,
+    evidence: evidence.items.length > 0
+      && evidence.items[0].clipId === clip.id
+      && evidence.items[0].deepLink.includes('open=')
+      && evidence.items[0].markdownCitation.length > 0,
     highlights: highlights.length === 1 && highlights[0].clipId === clip.id,
     annotationSearch: annotationSearch.total === 1 && noteFilter.total === 1,
     export: exported.markdown.startsWith('---\n') && exported.markdown.includes('## 批注')
