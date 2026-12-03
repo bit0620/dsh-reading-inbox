@@ -423,7 +423,7 @@ function updateTabs() {
     const trash = Number(stats.trash) || 0
     const words = Number(stats.words) || 0
     const annotations = Number(stats.annotations) || 0
-    els.stats.textContent = `共 ${stats.all ?? 0} 篇 · 未读 ${stats.unread ?? 0} · 在读 ${stats.reading ?? 0} · 已读 ${stats.read ?? 0} · 归档 ${stats.archived ?? 0} · ${fmtWords(words)} · ${annotations} 批注${trash > 0 ? ` · 回收站 ${trash}` : ''}`
+    els.stats.textContent = `共 ${stats.all ?? 0} 篇 · 未读 ${stats.unread ?? 0} · 在读 ${stats.reading ?? 0} · 已读 ${stats.read ?? 0} · 归档 ${stats.archived ?? 0} · ${fmtWords(words)} · ${annotations} 批注 · 今日 ${stats.readToday ?? 0}/${stats.dailyGoal ?? 3}${trash > 0 ? ` · 回收站 ${trash}` : ''}`
   }
 }
 
