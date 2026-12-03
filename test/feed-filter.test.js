@@ -45,4 +45,12 @@ test('feed keyword filters apply to imported entries', async (t) => {
   const clips = await inbox.list({ limit: 10 })
   assert.equal(clips.total, 1)
   assert.equal(clips.items[0].title, 'AI 与机器学习')
+  const reopened = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+  }))
+  await reopened.ready()
+  const feed = (await reopened.listFeeds())[0]
+  assert.deepEqual(feed.includeKeywords, ['ai'])
+  assert.deepEqual(feed.excludeKeywords, ['新闻'])
 })

@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — review fixes: feed PATCH keyword filters, feed-filter persistence, deferred-clip rule evaluation, blank PDF errors and PDF size caps, newest-first link checks with cancellation, rule preview diffing, archived-original backup/restore, rule-form hiding and originals pruning (0.115.0)
 - **2026-12-04** — automation rules in backups: JSON/full ZIP backups now include rules and restore them without duplicates (0.114.0)
 - **2026-12-04** — extension PDF fallback: PDF tabs are routed through the URL clip flow so the server extracts page text instead of saving the PDF viewer DOM (0.113.0)
 - **2026-12-04** — title/author search fields plus backup completeness: `title:` and `author:` filters; JSON/full backups preserve read days, AI translations and feed keyword filters (0.112.0)

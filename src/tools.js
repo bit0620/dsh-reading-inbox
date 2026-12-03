@@ -658,10 +658,10 @@ export function registerTools(ctx, { inbox }) {
         return text(lines.join('\n'))
       },
     },
-    timeoutMs: 120_000,
+    timeoutMs: 600_000,
     isConcurrencySafe: () => false,
-    async execute(args) {
-      return inbox.checkLinks({ ids: args?.ids, limit: args?.limit })
+    async execute(args, exec) {
+      return inbox.checkLinks({ ids: args?.ids, limit: args?.limit, signal: exec?.signal })
     },
   })
 

@@ -48,7 +48,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **标签来源**：标签会记录是手动添加、默认标签、网页自动提取还是 AI 生成；详情和列表里 AI 标签带 AI 徽标，鼠标悬停可看来源。重新生成摘要时只替换 AI 来源的标签，手动标签不会被覆盖。
 - **合集**：把文章加入自定义合集/清单/阅读队列；左侧合集栏一键筛选和重命名，详情页可加入或移出，删除合集不会删除文章。Agent 可用 `reading_collections` 管理合集，检索支持 `collection:合集名`。
 - **Agent 备份/恢复**：`reading_export` 把全部或按视图/ID 选中的文章导出成 JSON 或 Markdown 文件，返回路径与 sha256，不把整个备份塞进模型上下文；JSON 备份同时包含视图、合集和 RSS 订阅源。`reading_import` 从数据目录的 `imports/` 或 `exports/` 恢复 JSON 备份，重复项跳过并报告错误。
-- **本地一键备份**：顶栏“备份”把当前阅读箱写入数据目录 `exports/`，返回备份路径、篇数与 sha256；“恢复备份”列出 `exports/*.json`，可直接恢复、下载或删除；“完整备份”导出含 `bundle.json`、原文和本地图片的 ZIP，可在另一台机器导入恢复。备份会保留阅读天数、AI 译文、订阅关键词过滤和自动整理规则等本机状态。
+- **本地一键备份**：顶栏“备份”把当前阅读箱写入数据目录 `exports/`，返回备份路径、篇数与 sha256；“恢复备份”列出 `exports/*.json`，可直接恢复、下载或删除；“完整备份”导出含 `bundle.json`、原文、本地图片和历史原文快照的 ZIP，可在另一台机器导入恢复。备份会保留阅读天数、AI 译文、订阅关键词过滤和自动整理规则等本机状态。
 - **自动每日备份**：设置 `DSH_READING_INBOX_AUTO_BACKUP_DAYS` 后，启动时每天自动在 `exports/auto-backup-<日期>.json` 生成一次快照，并按 `DSH_READING_INBOX_AUTO_BACKUP_KEEP` 保留最近几份。
 - **归档完整性**：首次抓取的 `original.html` 不可变；重新抓取会把旧快照存进 `originals/` 并记入 `meta.originalVersions`。详情页会列出当前和历次归档原文的下载入口，便于核对改动。`reading_repair` 可检查缺失的本地图片，按记录的源地址重新下载，并把剩余远程图片本地化；`dryRun` 只报告不写入。
 - **回收站**：删除文章会先移入回收站，可以随时恢复；只有“彻底删除”或“清空回收站”才会移除文件。设置 `DSH_READING_INBOX_TRASH_RETENTION_DAYS` 后，启动时会自动清理超过保留天数的条目。回收站内容不参与检索、合集计数和备份导出。
@@ -94,7 +94,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.114.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.115.0`。
 
 直接从 GitHub 安装：
 
@@ -154,7 +154,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 36. 让 Agent 直接回答“我收藏里关于 X 怎么说”时，可用 `reading_answer` 返回基于证据的回答和引用深链；没有证据时会明确说明。
 37. 订阅 chip 的“过滤”可以设置包含/排除关键词，刷新时只导入匹配条目；排除词优先于包含词。
 38. 统计面板的“检查链接”会检查最近 100 篇的 URL 状态，并在 toast 里报告异常数量。
-39. JSON/完整备份会保留阅读目标记录、AI 译文、订阅过滤条件和自动规则，换机器恢复后仍可继续使用。
+39. JSON/完整备份会保留阅读目标记录、AI 译文、订阅过滤条件、自动规则和历史原文快照，换机器恢复后仍可继续使用。
 
 ### 让 Agent 帮你
 
@@ -323,7 +323,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.114.0，刻意不做大而全：
+当前版本是 0.115.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。

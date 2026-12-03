@@ -468,6 +468,12 @@ async function handleApi(req, res, url, inbox) {
       if (typeof body.fullText === 'boolean') patch.fullText = body.fullText
       if (typeof body.title === 'string') patch.title = body.title
       if (Array.isArray(body.tags)) patch.tags = body.tags
+      if (Array.isArray(body.includeKeywords) || typeof body.includeKeywords === 'string') {
+        patch.includeKeywords = body.includeKeywords
+      }
+      if (Array.isArray(body.excludeKeywords) || typeof body.excludeKeywords === 'string') {
+        patch.excludeKeywords = body.excludeKeywords
+      }
       const feed = await inbox.updateFeed(decodeSegment(segments[1]), patch)
       return writeJson(res, 200, { ok: true, feed })
     }

@@ -507,6 +507,13 @@ test('clip with local assets stores images and provenance', async (t) => {
   assert.equal(repaired.repaired, 1)
   assert.equal(repaired.missing, 1)
   assert.deepEqual(await readFile(join(dir, 'clips', clip.id, 'assets', file)), image)
+
+  const backupDir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-assets-backup-'))
+  t.after(() => rm(backupDir, { recursive: true, force: true }))
+  const backup = await inbox.exportBackupZip({ ids: [clip.id] })
+  const restored = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: backupDir }))
+  await restored.importBackupZip(backup)
+  assert.equal((await restored.listOriginalVersions(clip.id)).length, 2)
 })
 
 test('local image downloads use the canonical article URL as Referer', async (t) => {

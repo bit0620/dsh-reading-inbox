@@ -726,9 +726,17 @@ test('feeds API lists, refreshes and removes subscriptions', async () => {
   assert.equal(refreshed.status, 200)
   assert.deepEqual(calls.at(-1), ['refresh', { id: 'feed-1', limit: 5 }])
 
-  const updated = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/feeds/feed-1', 'PATCH', { fullText: true }))
+  const updated = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/feeds/feed-1', 'PATCH', {
+    fullText: true,
+    includeKeywords: ['AI'],
+    excludeKeywords: ['广告'],
+  }))
   assert.equal(updated.status, 200)
-  assert.deepEqual(calls.at(-1), ['update', 'feed-1', { fullText: true }])
+  assert.deepEqual(calls.at(-1), ['update', 'feed-1', {
+    fullText: true,
+    includeKeywords: ['AI'],
+    excludeKeywords: ['广告'],
+  }])
   assert.equal(JSON.parse(updated.body).feed.fullText, true)
 
   const removed = await call(route.handler, request('/dsh-reading-inbox/api/feeds/feed-1', { method: 'DELETE' }))

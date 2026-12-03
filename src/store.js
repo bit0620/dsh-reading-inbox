@@ -360,6 +360,23 @@ function exportMeta(meta) {
       version: 1,
     }
   }
+  if (Array.isArray(meta.originalVersions) && meta.originalVersions.length > 0) {
+    exported.originalVersions = meta.originalVersions
+      .filter(version => version !== null && typeof version === 'object'
+        && typeof version.path === 'string'
+        && version.path.startsWith('originals/')
+        && !version.path.includes('..'))
+      .map(version => ({
+        path: version.path.slice(0, 300),
+        bytes: Number(version.bytes) || 0,
+        sha256: String(version.sha256 ?? '').slice(0, 64),
+        fetchedAt: typeof version.fetchedAt === 'string' ? version.fetchedAt : '',
+        contentType: String(version.contentType ?? 'text/html').slice(0, 200),
+        charset: String(version.charset ?? '').slice(0, 40),
+        status: Number.isInteger(version.status) ? version.status : 0,
+        reason: String(version.reason ?? 'refresh').slice(0, 20),
+      }))
+  }
   if (Array.isArray(meta.assets) && meta.assets.length > 0) {
     exported.assets = meta.assets
       .filter(asset => asset !== null && typeof asset === 'object' && typeof asset.path === 'string')
@@ -965,14 +982,14 @@ export class ReadingInbox {
     })
   }
 
-  applyRulesToMeta(meta, markdown) {
+  applyRulesToMeta(meta, markdown, rules = this._rules) {
     const haystack = ruleHaystack({
       title: meta.title,
       url: meta.url,
       site: meta.site,
       content: markdown,
     })
-    for (const rule of this._rules) {
+    for (const rule of rules) {
       if (rule.enabled !== true || !ruleMatches(rule, haystack)) continue
       const tags = normalizeTags([...(meta.tags ?? []), ...rule.actions.addTags])
       if (tags.length !== (meta.tags ?? []).length) {
@@ -1005,8 +1022,9 @@ export class ReadingInbox {
       ? new Set(options.ids.map(value => String(value)))
       : null
     const limit = Math.max(1, Math.min(200, Number(options.limit) || 100))
-    const targets = this._clips
+    const targets = [...this._clips]
       .filter(meta => meta.url !== '' && (ids === null || ids.has(meta.id)))
+      .sort((a, b) => String(b.clippedAt ?? '').localeCompare(String(a.clippedAt ?? '')))
       .slice(0, limit)
     const results = new Array(targets.length)
     let cursor = 0
@@ -1017,7 +1035,7 @@ export class ReadingInbox {
         if (index >= targets.length) return
         const meta = targets[index]
         try {
-          const result = await fetchLinkStatus(meta.url, this.config)
+          const result = await fetchLinkStatus(meta.url, this.config, { signal: options.signal })
           results[index] = { id: meta.id, title: meta.title, url: meta.url, ...result }
         } catch (error) {
           results[index] = {
@@ -1046,12 +1064,22 @@ export class ReadingInbox {
       const clipIds = []
       for (const meta of this._clips) {
         const body = await this.readBody(meta.id).catch(() => '')
-        if (ruleMatches(rule, ruleHaystack({
+        if (!ruleMatches(rule, ruleHaystack({
           title: meta.title,
           url: meta.url,
           site: meta.site,
           content: body,
-        }))) clipIds.push(meta.id)
+        }))) continue
+        const target = {
+          ...meta,
+          tags: [...(meta.tags ?? [])],
+          tagSources: { ...(meta.tagSources ?? {}) },
+          collectionIds: normalizeCollectionIds(meta.collectionIds),
+        }
+        const before = JSON.stringify([target.tags, target.status, target.pinned, target.collectionIds])
+        this.applyRulesToMeta(target, body, [rule])
+        const after = JSON.stringify([target.tags, target.status, target.pinned, target.collectionIds])
+        if (before !== after) clipIds.push(meta.id)
       }
       matches.push({ id: rule.id, name: rule.name, count: clipIds.length, clipIds: clipIds.slice(0, 100) })
     }
@@ -1303,6 +1331,8 @@ export class ReadingInbox {
           lastSkipped: Number.isInteger(item.lastSkipped) ? item.lastSkipped : 0,
           lastError: String(item.lastError ?? '').slice(0, 500),
           fullText: item.fullText === true,
+          includeKeywords: normalizeFeedKeywords(item.includeKeywords),
+          excludeKeywords: normalizeFeedKeywords(item.excludeKeywords),
         })
         if (result.length >= MAX_FEEDS) break
       }
@@ -2585,6 +2615,13 @@ export class ReadingInbox {
     let parsed
     if (fetched.pdf !== undefined) {
       const pdf = await extractPdfDocument(fetched.pdf, { maxPages: this.config.pdfMaxPages })
+      if (pdf.plain.trim() === '') throw new Error('PDF 无法提取文字，可能是扫描版或加密 PDF')
+      let pdfMarkdown = pdf.markdown
+      let truncated = false
+      if (pdfMarkdown.length > this.config.maxMarkdownChars) {
+        pdfMarkdown = `${pdfMarkdown.slice(0, this.config.maxMarkdownChars)}\n\n> 内容过长，已截断。`
+        truncated = true
+      }
       const counts = countWords(pdf.plain)
       let title = 'PDF 文档'
       try {
@@ -2596,7 +2633,7 @@ export class ReadingInbox {
       parsed = {
         ok: true,
         title,
-        markdown: pdf.markdown,
+        markdown: pdfMarkdown,
         excerpt: pdf.plain.slice(0, 240),
         wordCount: counts.wordCount,
         charCount: counts.charCount,
@@ -2607,10 +2644,10 @@ export class ReadingInbox {
         byline: '',
         published: '',
         canonicalUrl: fetched.finalUrl,
-        truncated: false,
+        truncated,
         pageCount: pdf.pageCount,
       }
-      fetched.html = `<!doctype html><html><head><meta charset="utf-8"><title>PDF</title></head><body>${renderMarkdown(pdf.markdown)}</body></html>`
+      fetched.html = `<!doctype html><html><head><meta charset="utf-8"><title>PDF</title></head><body>${renderMarkdown(pdfMarkdown)}</body></html>`
       fetched.contentType = 'text/html'
     } else {
       parsed = parseArticle(fetched.html, {
@@ -2774,7 +2811,13 @@ export class ReadingInbox {
       reason: 'refresh',
     }
     const versions = Array.isArray(meta.originalVersions) ? meta.originalVersions : []
-    meta.originalVersions = [...versions, record].slice(-50)
+    const combined = [...versions, record]
+    meta.originalVersions = combined.slice(-50)
+    for (const dropped of combined.slice(0, -50)) {
+      const path = typeof dropped?.path === 'string' ? dropped.path : ''
+      if (!path.startsWith('originals/') || path.includes('..')) continue
+      await rm(join(this.clipsDir, meta.id, path), { force: true }).catch(() => {})
+    }
   }
 
   async refreshClip(meta, parsed, fetched, options = {}) {
@@ -2803,6 +2846,7 @@ export class ReadingInbox {
       assetWarnings = localized.warnings
     }
     const now = nowIso()
+    const wasBookmark = meta.bookmark === true
     await this.archivePreviousOriginal(meta, now)
     meta.url = fetched.finalUrl
     meta.canonicalUrl = canonicalUrl
@@ -2820,6 +2864,7 @@ export class ReadingInbox {
     meta.truncated = parsed.truncated === true
     meta.annotationCount = (await this.readAnnotations(meta)).length
     meta.updatedAt = now
+    if (wasBookmark) this.applyRulesToMeta(meta, markdown)
     delete meta.bookmark
     delete meta.fetchStartedAt
     delete meta.fetchFailedAt
@@ -3783,10 +3828,13 @@ export class ReadingInbox {
     }]
     for (const version of Array.isArray(meta.originalVersions) ? meta.originalVersions : []) {
       if (version === null || typeof version !== 'object' || typeof version.path !== 'string') continue
+      const versionPath = String(version.path)
+      if (!versionPath.startsWith('originals/') || versionPath.includes('..')) continue
+      if (!(await pathExists(join(this.clipsDir, meta.id, versionPath)))) continue
       versions.push({
         kind: 'archived',
-        version: version.path,
-        path: version.path,
+        version: versionPath,
+        path: versionPath,
         bytes: Number(version.bytes) || 0,
         sha256: String(version.sha256 ?? ''),
         fetchedAt: String(version.fetchedAt ?? ''),
@@ -3896,6 +3944,18 @@ export class ReadingInbox {
           // A missing asset should not break the backup.
         }
       }
+      for (const version of Array.isArray(meta.originalVersions) ? meta.originalVersions : []) {
+        const path = typeof version?.path === 'string' ? version.path : ''
+        if (!path.startsWith('originals/') || path.includes('..')) continue
+        const file = basename(path)
+        if (file === '') continue
+        try {
+          const data = await readFile(join(this.clipsDir, meta.id, path))
+          zip.file(`originals/${meta.id}/${file}`, data)
+        } catch {
+          // A missing archived original should not break the backup.
+        }
+      }
     }
     return zip.generateAsync({
       type: 'nodebuffer',
@@ -3918,24 +3978,41 @@ export class ReadingInbox {
     }
     const result = await this.importBundle(bundle)
     let assets = 0
+    let originals = 0
     for (const [name, entry] of Object.entries(zip.files)) {
       if (entry.dir) continue
-      const match = /^assets\/([^/]+)\/([^/]+)$/.exec(name)
-      if (match === null) continue
-      const id = safeClipId(match[1])
-      const file = basename(match[2])
-      if (id === null || file !== match[2] || !this._byId.has(id)) continue
+      const assetMatch = /^assets\/([^/]+)\/([^/]+)$/.exec(name)
+      if (assetMatch !== null) {
+        const id = safeClipId(assetMatch[1])
+        const file = basename(assetMatch[2])
+        if (id === null || file !== assetMatch[2] || !this._byId.has(id)) continue
+        try {
+          const data = await entry.async('nodebuffer')
+          const assetsDir = join(this.clipsDir, id, 'assets')
+          await mkdir(assetsDir, { recursive: true })
+          await writeFile(join(assetsDir, file), data)
+          assets += 1
+        } catch {
+          // Skip unreadable asset entries.
+        }
+        continue
+      }
+      const originalMatch = /^originals\/([^/]+)\/([^/]+)$/.exec(name)
+      if (originalMatch === null) continue
+      const id = safeClipId(originalMatch[1])
+      const file = basename(originalMatch[2])
+      if (id === null || file !== originalMatch[2] || !this._byId.has(id)) continue
       try {
         const data = await entry.async('nodebuffer')
-        const assetsDir = join(this.clipsDir, id, 'assets')
-        await mkdir(assetsDir, { recursive: true })
-        await writeFile(join(assetsDir, file), data)
-        assets += 1
+        const originalsDir = join(this.clipsDir, id, 'originals')
+        await mkdir(originalsDir, { recursive: true })
+        await writeFile(join(originalsDir, file), data)
+        originals += 1
       } catch {
-        // Skip unreadable asset entries.
+        // Skip unreadable archived originals.
       }
     }
-    return { ...result, assets }
+    return { ...result, assets, originals }
   }
 
   async listBackups() {
@@ -4132,6 +4209,20 @@ export class ReadingInbox {
               existing.fullText = raw.fullText
               feedsDirty = true
             }
+            if (raw.includeKeywords !== undefined) {
+              const next = normalizeFeedKeywords(raw.includeKeywords)
+              if (JSON.stringify(next) !== JSON.stringify(existing.includeKeywords ?? [])) {
+                existing.includeKeywords = next
+                feedsDirty = true
+              }
+            }
+            if (raw.excludeKeywords !== undefined) {
+              const next = normalizeFeedKeywords(raw.excludeKeywords)
+              if (JSON.stringify(next) !== JSON.stringify(existing.excludeKeywords ?? [])) {
+                existing.excludeKeywords = next
+                feedsDirty = true
+              }
+            }
             continue
           }
           const feed = await this.upsertFeed(feedUrl, raw.title || feedUrl, raw.site || '', raw.tags, {
@@ -4307,6 +4398,14 @@ export class ReadingInbox {
             charset: 'utf-8',
           })
           meta.provenance.originalBytes = meta.original.bytes
+          if (Array.isArray(metaIn.originalVersions)) {
+            meta.originalVersions = metaIn.originalVersions
+              .filter(version => version !== null && typeof version === 'object'
+                && typeof version.path === 'string'
+                && version.path.startsWith('originals/')
+                && !version.path.includes('..'))
+              .slice(-50)
+          }
           const clipDir = join(this.clipsDir, id)
           await mkdir(clipDir, { recursive: true })
           await writeFile(join(this.dir, meta.articlePath), `${article}\n`, 'utf8')

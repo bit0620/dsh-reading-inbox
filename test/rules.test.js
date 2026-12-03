@@ -80,6 +80,8 @@ test('rules preview and apply can update existing clips', async (t) => {
   const updated = await inbox.get(clip.id)
   assert.deepEqual(updated.tags, ['缓存'])
   assert.equal(updated.status, 'archived')
+  const afterApply = await inbox.previewRules()
+  assert.equal(afterApply.total, 0)
 })
 
 test('rules persist across reopen and can target feed placeholders', async (t) => {
