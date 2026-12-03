@@ -637,6 +637,10 @@ test('translate chunks Markdown, caches the result and exposes it from get', asy
   const bundle = await inbox.exportBundle()
   assert.match(bundle.clips[0].translation, /# 译文/)
   assert.equal(bundle.clips[0].meta.translation.sourceHash, meta.contentHash)
+  assert.equal((await inbox.list({ q: '翻译结果' })).total, 1)
+  const reopened = new ReadingInbox(config)
+  await reopened.ready()
+  assert.equal((await reopened.list({ q: '翻译结果' })).total, 1)
 
   const callsAfterFirst = prompts.length
   const cached = await inbox.translate(clip.id)

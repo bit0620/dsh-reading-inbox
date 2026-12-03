@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — translated text is searchable: AI translation output is added to the local search index, so Chinese queries can find translated English clips; the index rebuilds it after restart (0.125.0)
 - **2026-12-04** — `reading_report` agent tool: exposes the local weekly reading report (1–90 days) to the agent without calling AI (0.124.0)
 - **2026-12-04** — weekly reading report: the stats panel generates a local 7-day report of saved clips, words, read articles, active days and top tags/sites, backed by `GET /api/reports/weekly` (0.123.0)
 - **2026-12-04** — feed rename and filter marker: subscription chips can be renamed inline and show a “过滤” marker when include/exclude keywords are active; `reading_feeds update` accepts `title` (0.122.0)

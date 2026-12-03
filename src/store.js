@@ -209,12 +209,12 @@ function tokenize(text) {
 
 function createSearchIndex() {
   return new MiniSearch({
-    fields: ['title', 'excerpt', 'body', 'tags', 'site', 'summary', 'aiTags', 'annotations'],
+    fields: ['title', 'excerpt', 'body', 'tags', 'site', 'summary', 'aiTags', 'annotations', 'translation'],
     storeFields: ['id'],
     idField: 'id',
     tokenize,
     searchOptions: {
-      boost: { title: 3, tags: 2, site: 1.5, summary: 1.5, aiTags: 2, annotations: 2 },
+      boost: { title: 3, tags: 2, site: 1.5, summary: 1.5, aiTags: 2, annotations: 2, translation: 1.5 },
       prefix: true,
       fuzzy: 0.2,
       combineWith: 'AND',
@@ -229,7 +229,7 @@ function annotationsText(annotations) {
     .join(' ')
 }
 
-function toSearchDoc(meta, body, annotations = []) {
+function toSearchDoc(meta, body, annotations = [], translation = '') {
   return {
     id: meta.id,
     title: meta.title,
@@ -240,6 +240,7 @@ function toSearchDoc(meta, body, annotations = []) {
     summary: meta.ai?.summary ?? '',
     aiTags: (meta.ai?.tags ?? []).join(' '),
     annotations: annotationsText(annotations).slice(0, 20_000),
+    translation: String(translation ?? '').slice(0, 40_000),
   }
 }
 
@@ -498,7 +499,7 @@ export class ReadingInbox {
       const body = await this.readBody(item.id).catch(() => '')
       const annotations = await this.readAnnotations(item).catch(() => [])
       try {
-        this._search.add(toSearchDoc(item, body, annotations))
+        await this.indexClip(item, body, annotations)
       } catch (error) {
         this.warnings.push(
           `索引条目 ${item.id} 重复或损坏，已跳过：${error instanceof Error ? error.message : String(error)}`,
@@ -775,7 +776,7 @@ export class ReadingInbox {
       } catch {
         // A missing index document is fine.
       }
-      this._search.add(toSearchDoc(meta, body, next))
+      await this.indexClip(meta, body, next)
       await this.persist()
       return resolveAnnotations(text, [annotation])[0]
     })
@@ -806,7 +807,7 @@ export class ReadingInbox {
       } catch {
         // A missing index document is fine.
       }
-      this._search.add(toSearchDoc(meta, body, next))
+      await this.indexClip(meta, body, next)
       await this.persist()
       return resolveAnnotations(text, [updated])[0]
     })
@@ -828,7 +829,7 @@ export class ReadingInbox {
       } catch {
         // A missing index document is fine.
       }
-      this._search.add(toSearchDoc(meta, body, next))
+      await this.indexClip(meta, body, next)
       await this.persist()
       return { count: next.length }
     })
@@ -1118,7 +1119,7 @@ export class ReadingInbox {
         } catch {
           // A missing index document is fine.
         }
-        this._search.add(toSearchDoc(meta, body, annotations))
+        await this.indexClip(meta, body, annotations)
         updated += 1
       }
       if (!dryRun && updated > 0) await this.persist()
@@ -1910,7 +1911,7 @@ export class ReadingInbox {
         } catch {
           // A missing index document is fine.
         }
-        this._search.add(toSearchDoc(meta, body, annotations))
+        await this.indexClip(meta, body, annotations)
         updated += 1
       }
       if (updated > 0) await this.persist()
@@ -1945,7 +1946,7 @@ export class ReadingInbox {
       this.rebuildUrlIndex()
       const body = await this.readBody(meta.id).catch(() => '')
       const annotations = await this.readAnnotations(meta).catch(() => [])
-      this._search.add(toSearchDoc(meta, body, annotations))
+      await this.indexClip(meta, body, annotations)
       this._trash = this._trash.filter(item => item.id !== entry.id)
       this._trashIds.delete(entry.id)
       await this.writeTrash()
@@ -2062,7 +2063,7 @@ export class ReadingInbox {
         // A missing index document is fine; add it back below.
       }
       const annotations = await this.readAnnotations(meta).catch(() => [])
-      this._search.add(toSearchDoc(meta, body, annotations))
+      await this.indexClip(meta, body, annotations)
       await this.persist()
       return { ...publicMeta(meta), provider: meta.ai.provider, model: meta.ai.model }
     })
@@ -2128,6 +2129,12 @@ export class ReadingInbox {
     }
     target.updatedAt = generatedAt
     await writeFile(join(this.dir, target.metaPath), `${JSON.stringify(target, null, 2)}\n`, 'utf8')
+    try {
+      this._search.discard(target.id)
+    } catch {
+      // A missing index document is fine.
+    }
+    await this.indexClip(target, body)
     await this.persist()
     return { markdown, html: renderMarkdown(markdown), provider, model, generatedAt }
   }
@@ -2378,7 +2385,7 @@ export class ReadingInbox {
       this._clips.push(meta)
       this._byId.set(meta.id, meta)
       if (url !== '') this._byUrl.set(url, meta)
-      this._search.add(toSearchDoc(meta, markdown))
+      await this.indexClip(meta, markdown)
       if (options.persist !== false) await this.persist()
 
       return { ...publicMeta(meta), duplicate: false, preview: markdown.slice(0, 1_500) }
@@ -2793,7 +2800,7 @@ export class ReadingInbox {
       this._byId.set(meta.id, meta)
       this._byUrl.set(meta.url, meta)
       this._byUrl.set(meta.canonicalUrl, meta)
-      this._search.add(toSearchDoc(meta, markdown))
+      await this.indexClip(meta, markdown)
       await this.persist()
 
       return {
@@ -2927,7 +2934,7 @@ export class ReadingInbox {
       // The id may be absent after a manual index edit; adding it back is enough.
     }
     const annotations = await this.readAnnotations(meta).catch(() => [])
-    this._search.add(toSearchDoc(meta, markdown, annotations))
+    await this.indexClip(meta, markdown, annotations)
     await this.persist()
 
     return {
@@ -3505,7 +3512,7 @@ export class ReadingInbox {
       // MiniSearch throws when the id is absent; a missing doc needs no discard.
     }
     const annotations = await this.readAnnotations(meta).catch(() => [])
-    this._search.add(toSearchDoc(meta, body, annotations))
+    await this.indexClip(meta, body, annotations)
     await this.persist()
     return publicMeta(meta)
   }
@@ -3548,7 +3555,7 @@ export class ReadingInbox {
         } catch {
           // A missing index document is fine.
         }
-        this._search.add(toSearchDoc(meta, body, annotations))
+        await this.indexClip(meta, body, annotations)
         affected += 1
       }
       if (affected > 0) await this.persist()
@@ -3581,7 +3588,7 @@ export class ReadingInbox {
         } catch {
           // A missing index document is fine.
         }
-        this._search.add(toSearchDoc(meta, body, annotations))
+        await this.indexClip(meta, body, annotations)
         affected += 1
       }
       if (affected > 0) await this.persist()
@@ -4510,7 +4517,7 @@ export class ReadingInbox {
           this._byId.set(meta.id, meta)
           if (url !== '') this._byUrl.set(url, meta)
           if (meta.canonicalUrl !== '') this._byUrl.set(meta.canonicalUrl, meta)
-          this._search.add(toSearchDoc(meta, article, annotations))
+          await this.indexClip(meta, article, annotations)
           imported += 1
         } catch (error) {
           errors.push({ index, message: error instanceof Error ? error.message : String(error) })
@@ -4543,6 +4550,11 @@ export class ReadingInbox {
       if (imported > 0) await this.persist()
       return { imported, skipped, viewsImported, collectionsImported, feedsImported, rulesImported, errors }
     })
+  }
+
+  async indexClip(meta, body, annotations = []) {
+    const translation = await readFile(join(this.clipsDir, meta.id, 'translation.md'), 'utf8').catch(() => '')
+    this._search.add(toSearchDoc(meta, body, annotations, translation))
   }
 
   async persist() {
