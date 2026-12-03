@@ -27,7 +27,7 @@ import { buildAnswerPrompt, parseAnswerResult } from './answer.js'
 
 const INDEX_VERSION = 1
 const STATUSES = new Set(['unread', 'reading', 'read', 'archived'])
-const SORT_OPTIONS = new Set(['recent', 'oldest', 'title', 'words', 'progress'])
+const SORT_OPTIONS = new Set(['recent', 'oldest', 'title', 'words', 'progress', 'published'])
 const MAX_TAGS = 20
 const MAX_TAG_LENGTH = 40
 const MAX_ANNOTATIONS = 500
@@ -3061,7 +3061,7 @@ export class ReadingInbox {
     const terms = queryTerms(parsed)
     const sort = String(options.sort ?? 'recent')
     if (!SORT_OPTIONS.has(sort)) {
-      throw new Error(`无效排序：${sort}；可选 recent/oldest/title/words/progress`)
+      throw new Error(`无效排序：${sort}；可选 recent/oldest/title/words/progress/published`)
     }
     let annotationNoteIds = null
     if (parsed.hasNote) {
@@ -3160,6 +3160,9 @@ export class ReadingInbox {
         if (sort === 'oldest') return String(a.clippedAt).localeCompare(String(b.clippedAt))
         if (sort === 'title') return String(a.title).localeCompare(String(b.title), 'zh-CN')
         if (sort === 'words') return (Number(b.wordCount) || 0) - (Number(a.wordCount) || 0)
+        if (sort === 'published') {
+          return String(b.published || b.clippedAt || '').localeCompare(String(a.published || a.clippedAt || ''))
+        }
         if (sort === 'progress') {
           return (Number(b.progress?.percent) || 0) - (Number(a.progress?.percent) || 0)
         }

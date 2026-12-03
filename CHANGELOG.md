@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — publish-date sorting: the list can sort by article publication time, with clipped time as fallback; `reading_list` / `reading_search` accept `sort: "published"` (0.121.0)
 - **2026-12-04** — single-article EPUB export: the detail view can download just the open article as an EPUB, backed by `GET /api/items/:id/epub` (0.120.0)
 - **2026-12-04** — link-check results list: the stats panel now lists broken URLs with their HTTP status/error and opens them in a new tab, not just a toast count (0.119.0)
 - **2026-12-04** — AI Q&A panel: a top-bar “问答” panel asks the DSH default model to answer from retrieved article evidence, showing clickable citation deep links; backed by `POST /api/answer` (0.118.0)

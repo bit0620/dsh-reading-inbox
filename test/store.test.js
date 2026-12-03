@@ -1848,6 +1848,10 @@ test('sorts clips by title, word count and reading progress', async (t) => {
   await inbox.saveProgress(second.id, { percent: 10, offset: 0, anchor: '' })
   await inbox.saveProgress(third.id, { percent: 50, offset: 0, anchor: '' })
   assert.deepEqual((await inbox.list({ sort: 'progress' })).items.map(item => item.id), [first.id, third.id, second.id])
+  inbox._byId.get(first.id).published = '2026-01-05T00:00:00.000Z'
+  inbox._byId.get(second.id).published = '2026-01-01T00:00:00.000Z'
+  inbox._byId.get(third.id).published = '2026-01-03T00:00:00.000Z'
+  assert.deepEqual((await inbox.list({ sort: 'published' })).items.map(item => item.id), [first.id, third.id, second.id])
   await assert.rejects(() => inbox.list({ sort: 'bogus' }), /无效排序/)
 })
 

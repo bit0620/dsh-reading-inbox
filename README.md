@@ -60,7 +60,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **自动整理规则**：顶栏“规则”面板可新建/编辑/启停/删除关键词规则，按标题/URL/站点/正文匹配（any/all），自动加标签、设置状态、置顶或加入合集；支持预览匹配数量和把当前规则应用到现有文章。规则保存在 `rules.json`，对新剪藏默认生效，Agent 也可用 `reading_rules` 管理。
 - **链接健康检查**：Agent 可用 `reading_links` 批量检查已保存文章的 URL 状态，找出 404/410/超时等失效链接，提前发现链接腐烂；统计面板的“检查链接”按钮可一键检查最近 100 篇，并列出异常链接和状态码。
 - **AI 证据问答**：网页顶栏「问答」面板或 Agent `reading_answer` 先检索证据，再让 DSH 默认模型基于证据回答，返回可直接打开的引用深链；证据不足时明确说没找到。
-- **列表排序**：支持按最新收藏、最早收藏、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
+- **列表排序**：支持按最新收藏、最早收藏、发布时间、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
 - **阅读概览**：顶栏统计条显示总字数与批注数；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、合集、标签和主要来源。
 - **浏览器书签工具**：顶栏“书签”面板提供“保存到阅读箱”和“保存选中文字”两个书签按钮；拖到书签栏后，在任意页面一键剪藏当前链接或把选中文字填入粘贴文本面板，不需要安装浏览器扩展。
 - **浏览器扩展（可选）**：`extension/` 提供 Manifest V3 扩展，右键网页、链接或选中文字即可打开阅读箱并自动填入；右键网页会优先读取浏览器当前渲染后的 DOM 直接保存，SPA、登录页或反爬页也比服务端重新抓取更容易成功，受限页面和 PDF 页面自动回退到链接抓取。设置页只接受 `127.0.0.1` / `localhost` 地址。在 Chrome / Edge 的 `chrome://extensions` 开启开发者模式，选择“加载已解压的扩展程序”，指向 `extension/` 目录即可。
@@ -94,7 +94,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.120.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.121.0`。
 
 直接从 GitHub 安装：
 
@@ -192,7 +192,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 | --- | --- |
 | `reading_clip` | 抓取 URL，提取正文，保存 Markdown + 原文 HTML，写入索引。重复 URL 默认返回已有条目；`force: true` 重新抓取；`assets: 'local'` 下载正文图片。 |
 | `reading_search` | 全文搜索，支持 `tag:` / `is:` / `collection:` / `site:` / `title:` / `author:` / `after:` / `before:` / `has:highlight` / `has:note` 查询语法、状态/标签/合集过滤、`sort` 排序和分页；也会搜索批注引文和笔记。可传 `view` 复用保存视图，返回元数据 + 命中 snippet，不返回全文。 |
-| `reading_list` | 按时间列出，支持状态/标签/合集过滤、`sort` 排序（recent/oldest/title/words/progress）和 `view` 保存视图。 |
+| `reading_list` | 按时间列出，支持状态/标签/合集过滤、`sort` 排序（recent/oldest/title/words/progress/published）和 `view` 保存视图。 |
 | `reading_views` | 列出保存的检索视图（名称、查询、id），供 Agent 选择后再传给 `reading_search` / `reading_list`。 |
 | `reading_tags` | 管理标签：`list` 查看计数，`rename` 传 `from`/`to` 全局重命名（自动合并已有标签），`delete` 传 `tag` 从所有文章移除。 |
 | `reading_stats` | 汇总阅读箱：各状态篇数、总字数、批注数、合集数、回收站数、热门标签和主要来源。 |
@@ -323,7 +323,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.120.0，刻意不做大而全：
+当前版本是 0.121.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -375,7 +375,7 @@ npm run verify         # 端到端自检
 - [x] 标签管理（全局重命名/合并、删除，`reading_tags` 工具与筛选栏入口）。
 - [x] 自动整理规则（`reading_rules`：关键词匹配标题/URL/站点/正文，自动加标签、状态、置顶或合集）。
 - [x] 标签输入自动补全（剪藏、粘贴文本、批量加/去标签与详情编辑共用现有标签）。
-- [x] 列表排序（最新/最早/标题/字数/阅读进度，Agent `sort` 参数）。
+- [x] 列表排序（最新/最早/发布时间/标题/字数/阅读进度，Agent `sort` 参数）。
 - [x] 阅读概览（顶栏字数/批注统计，`reading_stats` 工具汇总标签与来源）。
 - [x] OPML 订阅导入/导出（配合 RSS 订阅管理迁移订阅列表）。
 - [x] 浏览器书签工具（书签栏一键剪藏链接或填充选中文字）。

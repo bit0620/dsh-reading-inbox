@@ -59,7 +59,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Automation rules** — the “Rules” panel lets you create, edit, enable/disable and delete keyword rules matching title/URL/site/body (any/all) and automatically add tags, set status, pin or add new clips to a collection; preview matches and apply the current rules to existing clips. Rules live in `rules.json` and apply to new clips by default. The agent can manage them with `reading_rules`.
 - **Link health check** — the agent can call `reading_links` to check saved URLs for 404/410/timeouts and surface link rot before it becomes a problem; the Stats panel also has a “Check links” button for the latest 100 clips and lists broken URLs with their status codes.
 - **AI evidence answer** — the top-bar “Ask” panel or the agent’s `reading_answer` retrieves evidence and asks the DSH default model for an answer grounded only in those passages, returning citation deep links; it says so when evidence is missing.
-- **List sorting** — sort by newest, oldest, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
+- **List sorting** — sort by newest, oldest, publication time, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
 - **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
 - **Browser bookmarklet** — the “Bookmark” panel provides two drag-to-bookmarks-bar buttons: clip the current page automatically, or fill the paste-text panel with the current selection, without a browser extension.
 - **Browser extension (optional)** — `extension/` is a Manifest V3 extension: right-click a page, link or selection to open the inbox with the content prefilled. For a page, it first reads the browser-rendered DOM and saves it directly, which works better on SPA/login/anti-bot pages, and falls back to URL fetching on restricted and PDF pages. Its options page accepts only `127.0.0.1` / `localhost`. Load it via `chrome://extensions` → developer mode → “Load unpacked” → select the `extension/` directory.
@@ -93,7 +93,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.120.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.121.0`.
 
 From GitHub:
 
@@ -322,7 +322,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.120.0 is deliberately small:
+0.121.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -370,7 +370,7 @@ Layout:
 - [x] Bulk actions (multi-select status/tags/collection/trash with `reading_bulk` tool).
 - [x] RSS/Atom import and subscription management (placeholders, refresh one/all, unsubscribe keeps clips).
 - [x] Per-subscription auto full text (feed chip “Full text” toggle; new and pending entries fetched on refresh, up to 10 per run, failures stay as placeholders).
-- [x] List sorting (newest/oldest/title/words/progress, `sort` argument for agents).
+- [x] List sorting (newest/oldest/published/title/words/progress, `sort` argument for agents).
 - [x] Reading overview (top-bar word/annotation stats and the `reading_stats` tool).
 - [x] OPML subscription import/export (migrate RSS subscription lists).
 - [x] Browser bookmarklet (clip a link or capture the current selection from the bookmarks bar).
