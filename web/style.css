@@ -1623,6 +1623,24 @@ mark.hl.pulse {
   gap: 16px;
 }
 
+.goal-progress {
+  height: 8px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--panel-2);
+}
+
+.goal-progress[hidden] { display: none; }
+
+.goal-progress-fill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 180ms ease;
+}
+
 .stats-head h3 {
   margin: 0 0 4px;
   font-size: 14px;

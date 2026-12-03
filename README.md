@@ -61,7 +61,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **链接健康检查**：Agent 可用 `reading_links` 批量检查已保存文章的 URL 状态，找出 404/410/超时等失效链接，提前发现链接腐烂；统计面板的“检查链接”按钮可一键检查最近 100 篇，并列出异常链接和状态码。
 - **AI 证据问答**：网页顶栏「问答」面板或 Agent `reading_answer` 先检索证据，再让 DSH 默认模型基于证据回答，返回可直接打开的引用深链；证据不足时明确说没找到。
 - **列表排序**：支持按最新收藏、最早收藏、发布时间、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
-- **阅读概览**：顶栏统计条显示总字数、批注数和今日阅读目标进度；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、文章笔记数、合集、标签和主要来源。
+- **阅读概览**：顶栏统计条显示总字数、批注数和今日阅读目标进度；统计面板有今日目标进度条；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、文章笔记数、合集、标签和主要来源。
 - **阅读周报**：统计面板按 7/14/30 天生成新增收藏、字数、读完文章、文章笔记、活跃天数和常用标签/来源，可一键复制 Markdown；纯本地计算，Agent 可用 `reading_report`。
 - **浏览器书签工具**：顶栏“书签”面板提供“保存到阅读箱”和“保存选中文字”两个书签按钮；拖到书签栏后，在任意页面一键剪藏当前链接或把选中文字填入粘贴文本面板，不需要安装浏览器扩展。
 - **浏览器扩展（可选）**：`extension/` 提供 Manifest V3 扩展，右键网页、链接或选中文字即可打开阅读箱并自动填入；右键网页会优先读取浏览器当前渲染后的 DOM 直接保存，SPA、登录页或反爬页也比服务端重新抓取更容易成功，受限页面和 PDF 页面自动回退到链接抓取。设置页只接受 `127.0.0.1` / `localhost` 地址。在 Chrome / Edge 的 `chrome://extensions` 开启开发者模式，选择“加载已解压的扩展程序”，指向 `extension/` 目录即可。
@@ -96,7 +96,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.140.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.141.0`。
 
 直接从 GitHub 安装：
 
@@ -327,7 +327,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.140.0，刻意不做大而全：
+当前版本是 0.141.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。

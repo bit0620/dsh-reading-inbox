@@ -243,6 +243,8 @@ const els = {
   statsToggle: $('#stats-toggle'),
   statsPanel: $('#stats-panel'),
   statsSummary: $('#stats-summary'),
+  goalProgress: $('#goal-progress'),
+  goalProgressFill: $('#goal-progress-fill'),
   linkCheck: $('#link-check'),
   statsGrid: $('#stats-grid'),
   statsActivity: $('#stats-activity'),
@@ -1711,7 +1713,16 @@ function renderStatsPanel() {
   const data = state.stats ?? {}
   if (els.statsSummary) {
     const goal = Number(data.dailyGoal) || 3
-    els.statsSummary.textContent = `共 ${data.all ?? 0} 篇 · ${fmtWords(data.words ?? 0)} · ${data.annotations ?? 0} 条批注 · 今日已读 ${data.readToday ?? 0}/${goal} 篇 · 连续 ${data.readStreak ?? 0} 天`
+    const readToday = Number(data.readToday) || 0
+    els.statsSummary.textContent = `共 ${data.all ?? 0} 篇 · ${fmtWords(data.words ?? 0)} · ${data.annotations ?? 0} 条批注 · 今日已读 ${readToday}/${goal} 篇 · 连续 ${data.readStreak ?? 0} 天`
+    if (els.goalProgress) {
+      els.goalProgress.hidden = goal <= 0
+      els.goalProgress.setAttribute('aria-valuemax', String(goal))
+      els.goalProgress.setAttribute('aria-valuenow', String(Math.min(readToday, goal)))
+      if (els.goalProgressFill) {
+        els.goalProgressFill.style.width = `${Math.min(100, Math.round(readToday / goal * 100))}%`
+      }
+    }
   }
   if (els.statsGrid) {
     const tiles = [

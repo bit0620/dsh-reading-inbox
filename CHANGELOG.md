@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — reading-goal progress bar in the stats panel, with ARIA values and a width based on today’s read count (0.141.0)
 - **2026-12-04** — `reading_feeds` list now shows each subscription’s automatic refresh interval; the background timer also ignores startup failures cleanly (0.140.0)
 - **2026-12-04** — copy weekly report: a “复制周报” button copies the generated report Markdown to the clipboard (0.139.0)
 - **2026-12-04** — daily goal in the top bar: the header now shows today’s read count against `DSH_READING_INBOX_DAILY_GOAL` (0.138.0)
