@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — per-feed refresh timer overlap guard: a slow refresh batch no longer starts another minute tick (0.142.0)
 - **2026-12-04** — reading-goal progress bar in the stats panel, with ARIA values and a width based on today’s read count (0.141.0)
 - **2026-12-04** — `reading_feeds` list now shows each subscription’s automatic refresh interval; the background timer also ignores startup failures cleanly (0.140.0)
 - **2026-12-04** — copy weekly report: a “复制周报” button copies the generated report Markdown to the clipboard (0.139.0)

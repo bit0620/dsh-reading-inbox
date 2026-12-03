@@ -65,10 +65,15 @@ export function apply(ctx) {
     ctx.effect(() => {
       let timer = null
       let stopped = false
+      let refreshing = false
       void inbox.ready().then(() => {
         if (stopped) return
         timer = setInterval(() => {
-          void inbox.refreshDueFeeds().catch(() => {})
+          if (refreshing) return
+          refreshing = true
+          void inbox.refreshDueFeeds()
+            .catch(() => {})
+            .finally(() => { refreshing = false })
         }, 60_000)
         timer.unref?.()
       }).catch(() => {})
