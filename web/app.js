@@ -154,6 +154,8 @@ const els = {
   rulesSummary: $('#rules-summary'),
   rulesList: $('#rules-list'),
   rulesClose: $('#rules-close'),
+  rulesPreview: $('#rules-preview'),
+  rulesApply: $('#rules-apply'),
   ruleNew: $('#rule-new'),
   ruleForm: $('#rule-form'),
   ruleId: $('#rule-id'),
@@ -3458,6 +3460,34 @@ if (els.highlightsList) {
 }
 if (els.rulesToggle) els.rulesToggle.addEventListener('click', () => { void setRulesOpen(!state.rulesOpen) })
 if (els.rulesClose) els.rulesClose.addEventListener('click', () => { void setRulesOpen(false) })
+if (els.rulesPreview) {
+  els.rulesPreview.addEventListener('click', async () => {
+    try {
+      const data = await api('/rules/preview')
+      const parts = data.rules.filter(rule => rule.count > 0).map(rule => `${rule.name}: ${rule.count}`)
+      toast(parts.length === 0 ? '没有现有文章命中规则' : `匹配：${parts.join('；')}`)
+    } catch (error) {
+      toast(error.message, true)
+    }
+  })
+}
+if (els.rulesApply) {
+  els.rulesApply.addEventListener('click', async () => {
+    if (!window.confirm('把当前启用的规则应用到所有现有文章？这会修改标签/状态/置顶/合集。')) return
+    els.rulesApply.disabled = true
+    try {
+      const data = await api('/rules/apply', { method: 'POST', body: JSON.stringify({ dryRun: false }) })
+      toast(`已应用规则：${data.matched} 篇匹配，${data.updated} 篇更新`)
+      await loadStats()
+      await loadList()
+      await loadRules()
+    } catch (error) {
+      toast(error.message, true)
+    } finally {
+      els.rulesApply.disabled = false
+    }
+  })
+}
 if (els.ruleNew) els.ruleNew.addEventListener('click', () => showRuleForm())
 if (els.ruleCancel) els.ruleCancel.addEventListener('click', hideRuleForm)
 if (els.ruleForm) els.ruleForm.addEventListener('submit', saveRuleForm)

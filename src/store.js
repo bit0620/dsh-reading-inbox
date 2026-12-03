@@ -971,6 +971,66 @@ export class ReadingInbox {
     }
   }
 
+  async previewRules() {
+    await this.ready()
+    const matches = []
+    for (const rule of this._rules) {
+      if (rule.enabled !== true) continue
+      const clipIds = []
+      for (const meta of this._clips) {
+        const body = await this.readBody(meta.id).catch(() => '')
+        if (ruleMatches(rule, ruleHaystack({
+          title: meta.title,
+          url: meta.url,
+          site: meta.site,
+          content: body,
+        }))) clipIds.push(meta.id)
+      }
+      matches.push({ id: rule.id, name: rule.name, count: clipIds.length, clipIds: clipIds.slice(0, 100) })
+    }
+    return {
+      total: matches.reduce((sum, item) => sum + item.count, 0),
+      rules: matches,
+    }
+  }
+
+  async applyRulesToExisting(options = {}) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const dryRun = options.dryRun === true
+      let matched = 0
+      let updated = 0
+      for (const meta of this._clips) {
+        const body = await this.readBody(meta.id).catch(() => '')
+        const target = dryRun
+          ? {
+              ...meta,
+              tags: [...(meta.tags ?? [])],
+              tagSources: { ...(meta.tagSources ?? {}) },
+              collectionIds: normalizeCollectionIds(meta.collectionIds),
+            }
+          : meta
+        const before = JSON.stringify([target.tags, target.status, target.pinned, target.collectionIds])
+        this.applyRulesToMeta(target, body)
+        const after = JSON.stringify([target.tags, target.status, target.pinned, target.collectionIds])
+        if (before === after) continue
+        matched += 1
+        if (dryRun) continue
+        await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+        const annotations = await this.readAnnotations(meta).catch(() => [])
+        try {
+          this._search.discard(meta.id)
+        } catch {
+          // A missing index document is fine.
+        }
+        this._search.add(toSearchDoc(meta, body, annotations))
+        updated += 1
+      }
+      if (!dryRun && updated > 0) await this.persist()
+      return { matched, updated, dryRun }
+    })
+  }
+
   async readCollections() {
     try {
       const raw = await readFile(this.collectionsPath, 'utf8')

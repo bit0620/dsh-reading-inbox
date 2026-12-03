@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — rules preview and apply-to-existing: preview match counts and apply enabled automation rules to existing clips (0.107.0)
 - **2026-12-04** — original version history: the detail view lists current and archived original snapshots with download links; `/api/items/:id/originals` and `?version=` expose them (0.106.0)
 - **2026-12-04** — PDF clipping: PDF URLs are downloaded and extracted page by page into Markdown with page headings, bounded by `DSH_READING_INBOX_PDF_MAX_PAGES` (0.105.0)
 - **2026-12-04** — rules panel: visual create/edit/enable/disable/delete for automation rules, with live rule list and collection picker (0.104.0)

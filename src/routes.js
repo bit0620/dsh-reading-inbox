@@ -154,6 +154,17 @@ async function handleApi(req, res, url, inbox) {
     return writeError(res, 405, 'method not allowed')
   }
 
+  if (segments[0] === 'rules' && segments.length === 2 && segments[1] === 'preview') {
+    if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+    return writeJson(res, 200, { ok: true, ...await inbox.previewRules() })
+  }
+
+  if (segments[0] === 'rules' && segments.length === 2 && segments[1] === 'apply') {
+    if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+    const body = await readJsonBody(req)
+    return writeJson(res, 200, { ok: true, ...await inbox.applyRulesToExisting({ dryRun: body.dryRun === true }) })
+  }
+
   if (segments[0] === 'rules' && segments.length === 2) {
     const id = decodeSegment(segments[1])
     if (method === 'PATCH') {

@@ -58,6 +58,30 @@ test('rules apply tags, status, pin and collection to new clips', async (t) => {
   assert.equal((await inbox.deleteRule(rule.id)).count, 0)
 })
 
+test('rules preview and apply can update existing clips', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-rules-existing-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const clip = await inbox.saveText({ title: '旧文章：缓存策略', text: '正文。' })
+  await inbox.createRule({
+    name: '缓存归档',
+    keywords: ['缓存'],
+    field: 'title',
+    actions: { addTags: ['缓存'], status: 'archived' },
+  })
+  const preview = await inbox.previewRules()
+  assert.equal(preview.total, 1)
+  assert.equal(preview.rules[0].count, 1)
+  const dryRun = await inbox.applyRulesToExisting({ dryRun: true })
+  assert.deepEqual(dryRun, { matched: 1, updated: 0, dryRun: true })
+  assert.deepEqual((await inbox.get(clip.id)).tags, [])
+  const applied = await inbox.applyRulesToExisting()
+  assert.deepEqual(applied, { matched: 1, updated: 1, dryRun: false })
+  const updated = await inbox.get(clip.id)
+  assert.deepEqual(updated.tags, ['缓存'])
+  assert.equal(updated.status, 'archived')
+})
+
 test('rules persist across reopen and can target feed placeholders', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-rules-persist-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
