@@ -42,6 +42,7 @@
       <button type="button" id="stats-toggle" class="button">统计</button>
       <button type="button" id="trash-toggle" class="button">回收站</button>
       <button type="button" id="onboarding-toggle" class="button">引导</button>
+      <button type="button" id="shortcuts-toggle" class="button" title="键盘快捷键（?）" aria-label="键盘快捷键">?</button>
       <input id="import-file" type="file" multiple accept="application/json,.json,.html,.htm,.opml,.md,.markdown,.zip,.csv,application/zip,text/markdown,text/html,text/x-opml,application/xml,text/xml,text/csv" hidden>
     </header>
 
@@ -109,6 +110,29 @@
             </div>
             <button type="button" id="onboarding-import" class="button small">选择文件</button>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="shortcuts-panel" class="text-panel" hidden>
+      <div class="stats-card shortcuts-card">
+        <div class="stats-head">
+          <div>
+            <h3>键盘快捷键</h3>
+            <p>不在输入框里时可用。按 ? 打开或关闭，Esc 关闭。</p>
+          </div>
+          <button type="button" id="shortcuts-close" class="button ghost">关闭</button>
+        </div>
+        <div class="shortcuts-grid">
+          <div class="shortcut-row"><kbd>/</kbd><span>聚焦搜索</span></div>
+          <div class="shortcut-row"><kbd>j</kbd><kbd>k</kbd><span>下一篇 / 上一篇</span></div>
+          <div class="shortcut-row"><kbd>m</kbd><span>标记已读 / 未读</span></div>
+          <div class="shortcut-row"><kbd>a</kbd><span>归档 / 移出归档</span></div>
+          <div class="shortcut-row"><kbd>p</kbd><span>置顶 / 取消置顶</span></div>
+          <div class="shortcut-row"><kbd>t</kbd><span>开始朗读 / 暂停继续</span></div>
+          <div class="shortcut-row"><kbd>Enter</kbd><span>在列表里打开文章</span></div>
+          <div class="shortcut-row"><kbd>Esc</kbd><span>关闭面板、清空搜索或返回列表</span></div>
+          <div class="shortcut-row"><kbd>?</kbd><span>显示本帮助</span></div>
         </div>
       </div>
     </section>
@@ -201,7 +225,7 @@
     <main class="layout" id="layout">
       <aside class="list-pane">
         <div class="list-head">
-          <input id="search" type="search" placeholder="搜索标题、正文、标签… 支持 tag: is: site: feed: after: has:highlight" autocomplete="off">
+          <input id="search" type="search" placeholder="搜索标题、正文、标签… 支持 tag: is: site: feed: after: has:highlight" autocomplete="off" aria-keyshortcuts="/">
           <div class="list-sort">
             <label for="sort">排序</label>
             <select id="sort" aria-label="排序方式">
@@ -303,7 +327,7 @@
         <div id="list" class="list" aria-live="polite"></div>
       </aside>
 
-      <section id="detail" class="detail-pane">
+      <section id="detail" class="detail-pane" tabindex="-1" aria-label="文章详情">
         <div class="empty-state">
           <div class="empty-icon" aria-hidden="true">📄</div>
           <h2>选择一篇文章</h2>
@@ -330,7 +354,7 @@
     <img id="image-preview-img" alt="">
   </div>
 
-  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <datalist id="tag-suggestions"></datalist>
   <script src="./app.js" type="module"></script>
 </body>

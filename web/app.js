@@ -2,6 +2,14 @@ import { chunkSpeechText } from './tts.js'
 
 const $ = (selector, root = document) => root.querySelector(selector)
 
+function prefersReducedMotion() {
+  return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+}
+
+function scrollIntoViewRespectingMotion(element, options) {
+  element?.scrollIntoView({ ...options, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+}
+
 const state = {
   q: '',
   status: 'all',
@@ -34,6 +42,7 @@ const state = {
   reviewSeed: 0,
   reviewItems: [],
   onboardingOpen: false,
+  shortcutsOpen: false,
   backupOpen: false,
   backups: [],
   readerFont: storedNumber('dsh-reader-font', 16),
@@ -193,6 +202,9 @@ const els = {
   onboardingSample: $('#onboarding-sample'),
   onboardingBookmarklet: $('#onboarding-bookmarklet'),
   onboardingImport: $('#onboarding-import'),
+  shortcutsToggle: $('#shortcuts-toggle'),
+  shortcutsPanel: $('#shortcuts-panel'),
+  shortcutsClose: $('#shortcuts-close'),
   reviewToggle: $('#review-toggle'),
   reviewPanel: $('#review-panel'),
   reviewSummary: $('#review-summary'),
@@ -308,6 +320,8 @@ function toast(message, isError = false) {
   clearTimeout(toastTimer)
   els.toast.textContent = message
   els.toast.classList.toggle('error', isError)
+  els.toast.setAttribute('role', isError ? 'alert' : 'status')
+  els.toast.setAttribute('aria-live', isError ? 'assertive' : 'polite')
   els.toast.hidden = false
   toastTimer = setTimeout(() => { els.toast.hidden = true }, 2800)
 }
@@ -1415,6 +1429,7 @@ function setHighlightsOpen(open) {
     void setBackupPanelOpen(false)
     void setReviewOpen(false)
     void setOnboardingOpen(false)
+    setShortcutsOpen(false)
     void loadHighlights()
   }
 }
@@ -1530,6 +1545,20 @@ function setOnboardingOpen(open) {
     void setStatsOpen(false)
     setHighlightsOpen(false)
     void setBackupPanelOpen(false)
+    setShortcutsOpen(false)
+  }
+}
+
+function setShortcutsOpen(open) {
+  state.shortcutsOpen = open
+  if (els.shortcutsPanel) els.shortcutsPanel.hidden = !open
+  if (els.shortcutsToggle) els.shortcutsToggle.classList.toggle('active', open)
+  if (open) {
+    void setReviewOpen(false)
+    void setStatsOpen(false)
+    setHighlightsOpen(false)
+    void setBackupPanelOpen(false)
+    void setOnboardingOpen(false)
   }
 }
 
@@ -1587,6 +1616,7 @@ async function setReviewOpen(open) {
     setHighlightsOpen(false)
     void setBackupPanelOpen(false)
     void setOnboardingOpen(false)
+    setShortcutsOpen(false)
     await loadReview()
   }
 }
@@ -1636,6 +1666,7 @@ async function setStatsOpen(open) {
     void setBackupPanelOpen(false)
     void setReviewOpen(false)
     void setOnboardingOpen(false)
+    setShortcutsOpen(false)
     await loadStats()
     renderStatsPanel()
   }
@@ -1717,7 +1748,7 @@ function applyHighlights(root, annotations) {
 function focusAnnotation(annotationId) {
   const target = els.detail.querySelector(`.annotation-item[data-annotation-id="${CSS.escape(annotationId)}"]`)
   if (target === null) return
-  target.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  scrollIntoViewRespectingMotion(target, { block: 'nearest' })
   target.classList.add('pulse')
   setTimeout(() => target.classList.remove('pulse'), 1200)
 }
@@ -1728,7 +1759,7 @@ function scrollToAnnotation(annotationId) {
     focusAnnotation(annotationId)
     return
   }
-  mark.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  scrollIntoViewRespectingMotion(mark, { block: 'center' })
   mark.classList.add('pulse')
   setTimeout(() => mark.classList.remove('pulse'), 1200)
 }
@@ -1911,7 +1942,7 @@ function renderDetail() {
        <button type="button" class="button small" data-action="add-to-collection">加入</button>`
     : ''
   const ttsButton = ttsSupported()
-    ? '<button type="button" class="button small" data-action="listen">听文章</button>'
+    ? '<button type="button" class="button small" data-action="listen" aria-keyshortcuts="t">听文章</button>'
     : ''
   const ttsBar = ttsSupported()
     ? `<div class="tts-bar" id="tts-bar" hidden aria-label="语音朗读">
@@ -1951,10 +1982,10 @@ function renderDetail() {
         <button type="button" class="button ghost" data-action="prev-item"${itemIndex <= 0 ? ' disabled' : ''}>上一篇</button>
         <button type="button" class="button ghost" data-action="next-item"${itemIndex < 0 || itemIndex >= state.items.length - 1 ? ' disabled' : ''}>下一篇</button>
         ${fetchButton}
-        <button type="button" class="button" data-action="status">${item.status === 'read' ? '标记未读' : '标记已读'}</button>
+        <button type="button" class="button" data-action="status" aria-keyshortcuts="m">${item.status === 'read' ? '标记未读' : '标记已读'}</button>
         ${hasProgress ? '<button type="button" class="button" data-action="reset-progress">重置进度</button>' : ''}
-        <button type="button" class="button" data-action="archive">${item.status === 'archived' ? '移出归档' : '归档'}</button>
-        <button type="button" class="button" data-action="pin">${item.pinned ? '取消置顶' : '置顶'}</button>
+        <button type="button" class="button" data-action="archive" aria-keyshortcuts="a">${item.status === 'archived' ? '移出归档' : '归档'}</button>
+        <button type="button" class="button" data-action="pin" aria-keyshortcuts="p">${item.pinned ? '取消置顶' : '置顶'}</button>
         <button type="button" class="button" data-action="copy">复制链接</button>
         <button type="button" class="button" data-action="copy-markdown">复制 Markdown</button>
         ${enrichButton}
@@ -2130,7 +2161,7 @@ function applyArticleFind(value) {
     }
   }
   counter.textContent = total > 0 ? `${total} 处` : '无结果'
-  article.querySelector('mark.find-match')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  scrollIntoViewRespectingMotion(article.querySelector('mark.find-match'), { block: 'center' })
 }
 
 function renderArticleToc() {
@@ -2329,7 +2360,7 @@ function highlightTtsBlock(block) {
   const detailRect = els.detail.getBoundingClientRect()
   const blockRect = block.getBoundingClientRect()
   if (blockRect.top < detailRect.top + 80 || blockRect.bottom > detailRect.bottom - 40) {
-    block.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    scrollIntoViewRespectingMotion(block, { block: 'center' })
   }
 }
 
@@ -2524,13 +2555,13 @@ function pollDeferredClip(id) {
         toast(`正文抓取失败：${status.error || '未知错误'}`, true)
         await loadStats()
         await loadList()
-        if (state.selected?.id === id) await select(id)
+        if (state.selected?.id === id) await select(id, { focus: false })
         return
       }
       await loadStats()
       await loadList()
       if (state.selected?.id === id) {
-        await select(id)
+        await select(id, { focus: false })
         toast('正文已抓取')
       }
     } catch (error) {
@@ -2543,7 +2574,7 @@ function pollDeferredClip(id) {
   deferredPollTimer = setTimeout(() => { void tick() }, 1_200)
 }
 
-async function select(id) {
+async function select(id, options = {}) {
   try {
     const previousId = state.selected?.id
     if (previousId !== id) {
@@ -2558,7 +2589,10 @@ async function select(id) {
     updateSelectedInList()
     els.layout.classList.add('detail-open')
     void loadRelated(data.item.id)
-    if (changed) restoreProgress(data.item)
+    if (changed) {
+      restoreProgress(data.item)
+      if (options.focus !== false) els.detail.focus({ preventScroll: true })
+    }
   } catch (error) {
     toast(error.message, true)
   }
@@ -2595,7 +2629,10 @@ async function updateItem(id, patch) {
     toast('已更新')
     await loadStats()
     await loadList()
-    if (state.selected?.id === id) await select(id)
+    if (state.selected?.id === id) {
+      await select(id)
+      els.detail.focus({ preventScroll: true })
+    }
   } catch (error) {
     toast(error.message, true)
   }
@@ -2905,7 +2942,7 @@ els.clipForm.addEventListener('submit', async event => {
     els.clipTags.value = ''
     await loadStats()
     await loadList()
-    await select(clip.id)
+    await select(clip.id, { focus: false })
     if (clip.pending === true) pollDeferredClip(clip.id)
   } catch (error) {
     toast(error.message, true)
@@ -3022,6 +3059,10 @@ if (els.onboardingToggle) {
   els.onboardingToggle.addEventListener('click', () => { void setOnboardingOpen(!state.onboardingOpen) })
 }
 if (els.onboardingClose) els.onboardingClose.addEventListener('click', () => dismissOnboarding())
+if (els.shortcutsToggle) {
+  els.shortcutsToggle.addEventListener('click', () => setShortcutsOpen(!state.shortcutsOpen))
+}
+if (els.shortcutsClose) els.shortcutsClose.addEventListener('click', () => setShortcutsOpen(false))
 if (els.onboardingSample) els.onboardingSample.addEventListener('click', () => { void loadOnboardingSample() })
 if (els.onboardingBookmarklet) {
   els.onboardingBookmarklet.addEventListener('click', () => {
@@ -3271,6 +3312,7 @@ async function setBackupPanelOpen(open) {
     setHighlightsOpen(false)
     void setReviewOpen(false)
     void setOnboardingOpen(false)
+    setShortcutsOpen(false)
     await loadBackups()
   }
 }
@@ -3689,7 +3731,7 @@ els.detail.addEventListener('click', async event => {
   const toc = event.target.closest('[data-toc-target]')
   if (toc !== null) {
     const target = els.detail.querySelector(`#${CSS.escape(toc.dataset.tocTarget)}`)
-    target?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    scrollIntoViewRespectingMotion(target, { block: 'start' })
     return
   }
   const removeFromCollection = event.target.closest('[data-remove-from-collection]')
@@ -4023,7 +4065,12 @@ els.detail.addEventListener('keydown', event => {
 document.addEventListener('keydown', event => {
   const target = event.target
   const typing = target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)
-  if (event.key === '/' && !typing) {
+  if (event.key === '?' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    event.preventDefault()
+    setShortcutsOpen(!state.shortcutsOpen)
+    return
+  }
+  if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
     event.preventDefault()
     els.search.focus()
     return
@@ -4035,6 +4082,10 @@ document.addEventListener('keydown', event => {
     }
     hideSelectionToolbar()
     hideViewForm()
+    if (state.shortcutsOpen) {
+      setShortcutsOpen(false)
+      return
+    }
     if (state.onboardingOpen) {
       dismissOnboarding()
       return
@@ -4071,12 +4122,33 @@ document.addEventListener('keydown', event => {
     return
   }
   if (typing) return
+  if (event.ctrlKey || event.metaKey || event.altKey) return
   if (event.key === 'j') {
     event.preventDefault()
     moveSelection(1)
-  } else if (event.key === 'k') {
+    return
+  }
+  if (event.key === 'k') {
     event.preventDefault()
     moveSelection(-1)
+    return
+  }
+  if (event.key === 'm' || event.key === 'a' || event.key === 'p' || event.key === 't') {
+    if (event.repeat) return
+    const item = state.selected
+    if (item === null || state.trash || !els.layout.classList.contains('detail-open')) return
+    event.preventDefault()
+    if (event.key === 'm') {
+      void updateItem(item.id, { status: item.status === 'read' ? 'unread' : 'read' })
+    } else if (event.key === 'a') {
+      void updateItem(item.id, { status: item.status === 'archived' ? 'read' : 'archived' })
+    } else if (event.key === 'p') {
+      void updateItem(item.id, { pinned: !item.pinned })
+    } else if (tts.clipId === item.id && (tts.playing || tts.paused)) {
+      toggleTtsPlayback(item)
+    } else {
+      startTts(item)
+    }
   }
 })
 

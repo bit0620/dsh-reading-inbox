@@ -11,3 +11,4 @@ coverage/
 .dev-inbox/
 
 clash-verge.yaml
+.claude/

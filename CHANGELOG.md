@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-03** — keyboard shortcuts and accessibility: `?` help panel, `/` search, `j`/`k` navigate, `m`/`a`/`p`/`t` act on the open article, focus returns to the reader, error toasts use `role="alert"`, reduced-motion support (0.96.0)
 - **2026-12-03** — optional Manifest V3 extension: right-click page/link/selection opens the inbox with content prefilled; loopback-only options (0.95.0)
 - **2026-12-03** — read-later migration: Pocket CSV, Instapaper CSV and Wallabag JSON imports keep tags, saved time and archive state (0.94.0)
 - **2026-12-03** — first-run guide: empty-library three-step onboarding with a sample article, bookmarklet and import path; reopenable from the top bar (0.93.0)
