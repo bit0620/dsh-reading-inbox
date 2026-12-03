@@ -669,13 +669,14 @@ function renderFeeds() {
     const filterCount = (Array.isArray(feed.includeKeywords) ? feed.includeKeywords.length : 0)
       + (Array.isArray(feed.excludeKeywords) ? feed.excludeKeywords.length : 0)
     refresh.textContent = `${feed.title || feed.url} ${unread}/${feed.count}${filterCount > 0 ? ' · 过滤' : ''}`
-    refresh.title = `${feed.url}；${feed.count} 篇，${unread} 篇未读；点击刷新`
+    const schedule = Number(feed.refreshMinutes) > 0 ? `，每 ${feed.refreshMinutes} 分钟自动刷新` : ''
+    refresh.title = `${feed.url}；${feed.count} 篇，${unread} 篇未读${schedule}；点击刷新`
     refresh.dataset.feedId = feed.id
     const filter = document.createElement('button')
     filter.type = 'button'
     filter.className = 'view-auto'
     filter.textContent = '过滤'
-    filter.title = '设置订阅关键词过滤'
+    filter.title = '设置订阅关键词过滤与自动刷新间隔'
     filter.dataset.feedFilter = feed.id
     const rename = document.createElement('button')
     rename.type = 'button'
@@ -866,12 +867,23 @@ async function editFeedFilters(id) {
     (feed.excludeKeywords ?? []).join(', '),
   )
   if (exclude === null) return
+  const schedule = window.prompt(
+    '自动刷新间隔（分钟，0 表示不单独定时；最大 10080）',
+    String(feed.refreshMinutes ?? 0),
+  )
+  if (schedule === null) return
+  const refreshMinutes = Number(schedule)
+  if (!Number.isInteger(refreshMinutes) || refreshMinutes < 0 || refreshMinutes > 10_080) {
+    toast('刷新间隔需为 0–10080 的整数分钟', true)
+    return
+  }
   try {
     const data = await api(`/feeds/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: JSON.stringify({
         includeKeywords: include.split(/[,，\n]/).map(value => value.trim()).filter(Boolean),
         excludeKeywords: exclude.split(/[,，\n]/).map(value => value.trim()).filter(Boolean),
+        refreshMinutes,
       }),
     })
     if (data.feed !== undefined) {

@@ -61,6 +61,26 @@ export function apply(ctx) {
     console.warn(`[dsh-reading-inbox] feed refresh timer unavailable: ${error instanceof Error ? error.message : String(error)}`)
   }
 
+  try {
+    ctx.effect(() => {
+      let timer = null
+      let stopped = false
+      void inbox.ready().then(() => {
+        if (stopped) return
+        timer = setInterval(() => {
+          void inbox.refreshDueFeeds().catch(() => {})
+        }, 60_000)
+        timer.unref?.()
+      })
+      return () => {
+        stopped = true
+        if (timer !== null) clearInterval(timer)
+      }
+    }, 'dsh-reading-inbox: per-feed refresh timer')
+  } catch (error) {
+    console.warn(`[dsh-reading-inbox] per-feed refresh timer unavailable: ${error instanceof Error ? error.message : String(error)}`)
+  }
+
   const gate = createHostGate(ctx)
 
   ctx.effect(() => {

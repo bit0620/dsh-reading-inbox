@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — per-feed refresh schedule: each subscription can set `refreshMinutes`; a minute timer refreshes due feeds automatically, and `reading_feeds update` / the feed filter dialog can configure it (0.136.0)
 - **2026-12-04** — weekly report range selector: the stats panel can generate the report for 7, 14 or 30 days (0.135.0)
 - **2026-12-04** — weekly report notes: the 7-day report and `reading_report` now include the number of clips with an article note (0.134.0)
 - **2026-12-04** — notes count in statistics: the stats panel tile and `reading_stats` report how many clips have an article note (0.133.0)

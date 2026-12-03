@@ -1134,6 +1134,12 @@ export function registerTools(ctx, { inbox }) {
           type: 'string',
           description: 'For update: new subscription display title.',
         },
+        refreshMinutes: {
+          type: 'integer',
+          minimum: 0,
+          maximum: 10080,
+          description: 'For update: automatic refresh interval in minutes; 0 disables per-feed scheduling.',
+        },
         includeKeywords: {
           type: 'array',
           items: { type: 'string' },
@@ -1165,6 +1171,7 @@ export function registerTools(ctx, { inbox }) {
                 site: { type: 'string' },
                 tags: { type: 'array', items: { type: 'string' } },
                 fullText: { type: 'boolean' },
+                refreshMinutes: { type: 'integer' },
                 includeKeywords: { type: 'array', items: { type: 'string' } },
                 excludeKeywords: { type: 'array', items: { type: 'string' } },
                 count: { type: 'integer' },
@@ -1263,9 +1270,10 @@ export function registerTools(ctx, { inbox }) {
         const patch = {}
         if (typeof args.fullText === 'boolean') patch.fullText = args.fullText
         if (typeof args.title === 'string' && args.title.trim() !== '') patch.title = args.title
+        if (Number.isInteger(args.refreshMinutes)) patch.refreshMinutes = args.refreshMinutes
         if (Array.isArray(args.includeKeywords)) patch.includeKeywords = args.includeKeywords
         if (Array.isArray(args.excludeKeywords)) patch.excludeKeywords = args.excludeKeywords
-        if (Object.keys(patch).length === 0) throw new Error('reading_feeds update requires `fullText`, `title`, `includeKeywords` or `excludeKeywords`')
+        if (Object.keys(patch).length === 0) throw new Error('reading_feeds update requires `fullText`, `title`, `refreshMinutes`, `includeKeywords` or `excludeKeywords`')
         await inbox.updateFeed(args.id, patch)
         return { ok: true, feeds: await inbox.listFeeds() }
       }

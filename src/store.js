@@ -1336,6 +1336,7 @@ export class ReadingInbox {
           lastSkipped: Number.isInteger(item.lastSkipped) ? item.lastSkipped : 0,
           lastError: String(item.lastError ?? '').slice(0, 500),
           fullText: item.fullText === true,
+          refreshMinutes: Number.isInteger(item.refreshMinutes) ? Math.max(0, Math.min(10_080, item.refreshMinutes)) : 0,
           includeKeywords: normalizeFeedKeywords(item.includeKeywords),
           excludeKeywords: normalizeFeedKeywords(item.excludeKeywords),
         })
@@ -1386,6 +1387,7 @@ export class ReadingInbox {
         site: String(site ?? '').slice(0, 300),
         tags: normalizeTags(tags),
         fullText: options.fullText === true,
+        refreshMinutes: Number.isInteger(options.refreshMinutes) ? Math.max(0, Math.min(10_080, options.refreshMinutes)) : 0,
         includeKeywords: [],
         excludeKeywords: [],
         addedAt: now,
@@ -1401,6 +1403,7 @@ export class ReadingInbox {
       if (String(site ?? '').trim() !== '') feed.site = String(site).slice(0, 300)
       if (normalizeTags(tags).length > 0) feed.tags = normalizeTags(tags)
       if (typeof options.fullText === 'boolean') feed.fullText = options.fullText
+      if (Number.isInteger(options.refreshMinutes)) feed.refreshMinutes = Math.max(0, Math.min(10_080, options.refreshMinutes))
     }
     if (Array.isArray(options.includeKeywords) || typeof options.includeKeywords === 'string') {
       feed.includeKeywords = normalizeFeedKeywords(options.includeKeywords)
@@ -1418,6 +1421,7 @@ export class ReadingInbox {
       const feed = this._feeds.find(item => item.id === String(id))
       if (feed === undefined) throw new Error(`找不到订阅源：${id}`)
       if (typeof patch.fullText === 'boolean') feed.fullText = patch.fullText
+      if (Number.isInteger(patch.refreshMinutes)) feed.refreshMinutes = Math.max(0, Math.min(10_080, patch.refreshMinutes))
       if (typeof patch.title === 'string' && patch.title.trim() !== '') feed.title = patch.title.trim().slice(0, 200)
       if (Array.isArray(patch.tags)) feed.tags = normalizeTags(patch.tags)
       if (patch.includeKeywords !== undefined) feed.includeKeywords = normalizeFeedKeywords(patch.includeKeywords)
@@ -1540,6 +1544,28 @@ export class ReadingInbox {
       }
     }
     return { results, imported, skipped, fullTextFetched, fullTextFailed, fullTextDeferred, feeds: await this.listFeeds() }
+  }
+
+  async refreshDueFeeds() {
+    await this.ready()
+    const now = Date.now()
+    const due = this._feeds.filter(feed => {
+      const minutes = Math.max(0, Number(feed.refreshMinutes) || 0)
+      if (minutes <= 0) return false
+      const last = Date.parse(feed.lastFetchedAt)
+      return Number.isNaN(last) || now - last >= minutes * 60_000
+    })
+    let refreshed = 0
+    let failed = 0
+    for (const feed of due) {
+      try {
+        await this.refreshFeeds({ id: feed.id })
+        refreshed += 1
+      } catch {
+        failed += 1
+      }
+    }
+    return { due: due.length, refreshed, failed }
   }
 
   async fetchPending(options = {}) {

@@ -485,6 +485,7 @@ async function handleApi(req, res, url, inbox) {
       const body = await readJsonBody(req)
       const patch = {}
       if (typeof body.fullText === 'boolean') patch.fullText = body.fullText
+      if (Number.isInteger(body.refreshMinutes)) patch.refreshMinutes = body.refreshMinutes
       if (typeof body.title === 'string') patch.title = body.title
       if (Array.isArray(body.tags)) patch.tags = body.tags
       if (Array.isArray(body.includeKeywords) || typeof body.includeKeywords === 'string') {

@@ -53,6 +53,17 @@ test('feed keyword filters apply to imported entries', async (t) => {
   const feed = (await reopened.listFeeds())[0]
   assert.deepEqual(feed.includeKeywords, ['ai'])
   assert.deepEqual(feed.excludeKeywords, ['新闻'])
+  await reopened.updateFeed(feed.id, { refreshMinutes: 30 })
+  assert.equal((await reopened.listFeeds())[0].refreshMinutes, 30)
+  const scheduled = []
+  reopened.refreshFeeds = async options => {
+    scheduled.push(options)
+    return {}
+  }
+  reopened._feeds[0].lastFetchedAt = '2000-01-01T00:00:00.000Z'
+  const due = await reopened.refreshDueFeeds()
+  assert.equal(due.refreshed, 1)
+  assert.deepEqual(scheduled, [{ id: feed.id }])
   assert.equal(feed.unread, 1)
   const marked = await reopened.markFeedRead(feed.id)
   assert.equal(marked.affected, 1)
