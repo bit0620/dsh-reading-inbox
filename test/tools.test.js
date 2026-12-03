@@ -38,6 +38,9 @@ function collectTools() {
       async createRule(input) { return { id: 'rule-1', ...input } },
       async updateRule(id, patch) { return { id, ...patch } },
       async deleteRule() { return { count: 0 } },
+      async checkLinks() {
+        return { checked: 2, broken: 1, results: [{ id: 'clip-1', title: '坏链接', url: 'https://example.com', ok: false, status: 404, error: 'HTTP 404' }] }
+      },
       async enrich(id) {
         return { id, summary: '摘要', aiTags: ['AI标签'], provider: 'fake', model: 'fake-1' }
       },
@@ -236,6 +239,16 @@ test('reading_rules lists, creates and deletes rules', async () => {
   const deleted = await tool.execute({ action: 'delete', ruleId: 'rule-1' })
   assert.equal(deleted.ok, true)
   await assert.rejects(() => tool.execute({ action: 'create', keywords: ['x'] }), /requires `name`/)
+})
+
+test('reading_links reports broken saved links', async () => {
+  const tools = collectTools()
+  const tool = tools.get('reading_links')
+  assert.ok(tool)
+  const result = await tool.execute({})
+  assert.equal(result.checked, 2)
+  assert.equal(result.broken, 1)
+  assert.match(tool.output.render({}, result)[0].text, /坏链接/)
 })
 
 test('reading_digest exposes AI digest generation', async () => {

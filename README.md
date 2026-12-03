@@ -57,6 +57,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **RSS 订阅管理**：导入时可直接粘贴订阅地址或博客页面（自动发现 RSS/Atom/JSON Feed 链接），支持 RSS 2.0、Atom 和 JSON Feed，订阅保存在 `feeds.json`，左侧显示每个订阅的未读数/总数和「全文」开关，列表上方可按订阅源筛选，可一键刷新全部或单个订阅；开启「全文」后，该订阅每次刷新会自动抓取新条目和该订阅下仍是占位的正文（每次最多 10 篇，其余留到下次刷新），失败条目保留占位，也可用“抓取正文”重试；自动抓取会拒绝明显短于订阅摘要的页面，避免付费墙或脚本壳覆盖摘要。“抓取正文”也可把书签/RSS 占位文章批量补全为完整正文；退订只删除订阅，已导入文章保留。支持导入/导出 OPML 订阅列表（OPML category 会保留为订阅标签；OPML 不包含「全文」开关），Markdown 导入会读取 YAML frontmatter 的 title/tags/url，也可设置 `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES` 定时刷新；Agent 可用 `reading_feeds` 查看、刷新、开关自动正文和退订。
 - **标签管理**：标签筛选中可直接重命名或删除标签，重命名会合并到已有标签并同步所有文章、检索索引和来源记录；标签输入框会根据现有标签自动补全；Agent 可用 `reading_tags` 查看/重命名/删除标签。
 - **自动整理规则**：顶栏“规则”面板可新建/编辑/启停/删除关键词规则，按标题/URL/站点/正文匹配（any/all），自动加标签、设置状态、置顶或加入合集；支持预览匹配数量和把当前规则应用到现有文章。规则保存在 `rules.json`，对新剪藏默认生效，Agent 也可用 `reading_rules` 管理。
+- **链接健康检查**：Agent 可用 `reading_links` 批量检查已保存文章的 URL 状态，找出 404/410/超时等失效链接，提前发现链接腐烂。
 - **列表排序**：支持按最新收藏、最早收藏、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
 - **阅读概览**：顶栏统计条显示总字数与批注数；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、合集、标签和主要来源。
 - **浏览器书签工具**：顶栏“书签”面板提供“保存到阅读箱”和“保存选中文字”两个书签按钮；拖到书签栏后，在任意页面一键剪藏当前链接或把选中文字填入粘贴文本面板，不需要安装浏览器扩展。
@@ -74,7 +75,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **阅读统计**：顶栏“统计”展示各状态文章数、总字数、批注/合集/回收站数量、最近 14 天收藏活动（点柱子按日期筛选），以及常用标签和来源站点，点标签或站点可直接筛选列表；同时显示今日已读 X / `DSH_READING_INBOX_DAILY_GOAL` 篇和连续阅读天数。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题、标签和批注权重更高，正文和批注引文/笔记都能搜到；搜索结果里的命中词会高亮。纯本地，不调用模型。
 - **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`is:pinned`、`is:bookmark`、`collection:阅读清单`、`site:example.com`、`feed:订阅名`、`date:2026-12-01`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`、`has:note`、`has:image`；结果带命中 snippet；常用查询可存成视图并重命名，Agent 可先调用 `reading_views` 查看名称，再把 `view` 传给 `reading_search` / `reading_list` 复用。
-- **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_tags`、`reading_stats`、`reading_audit`、`reading_collections`、`reading_export`、`reading_import`、`reading_import_feed`、`reading_feeds`、`reading_repair`、`reading_read`、`reading_update`、`reading_bulk`、`reading_trash`、`reading_highlight`、`reading_enrich`、`reading_translate`、`reading_digest`、`reading_rules`。
+- **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_tags`、`reading_stats`、`reading_audit`、`reading_collections`、`reading_export`、`reading_import`、`reading_import_feed`、`reading_feeds`、`reading_repair`、`reading_read`、`reading_update`、`reading_bulk`、`reading_trash`、`reading_highlight`、`reading_enrich`、`reading_translate`、`reading_digest`、`reading_rules`、`reading_links`。
 - **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
 - **中文网页友好**：自动识别 GBK / GB2312 / UTF-8 / Big5 编码，避免乱码。
 - **安全默认**：只允许 http/https；逐跳校验重定向；DNS 解析结果在连接时再校验一次（防 DNS rebinding）；拒绝本机/内网/云元数据地址；5 MB、20 秒、5 次重定向的硬上限。
@@ -91,7 +92,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.107.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.108.0`。
 
 直接从 GitHub 安装：
 
@@ -147,6 +148,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 32. 顶栏“规则”可新建关键词规则，例如“标题含 AI 的新文章自动加标签 AI 并归档”；可以预览匹配数量或把当前规则应用到现有文章，也可以让 Agent 用 `reading_rules` 管理。
 33. 粘贴 PDF 链接会抽取逐页文字并保存为 Markdown；扫描版或加密 PDF 可能抽不出文字，请保留源链接或使用专门的 PDF 工具。
 34. 详情页标题下方会列出原文版本下载入口；重新抓取多次后，可下载旧快照核对内容变化。
+35. 想检查收藏链接是否失效时，可以让 Agent 调用 `reading_links`；它会返回检查数、异常数和每个链接的状态。
 
 ### 让 Agent 帮你
 
@@ -168,7 +170,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 把刚才那篇标记为已读，再加一个标签：security
 ```
 
-模型会调用 `reading_clip`、`reading_search`、`reading_read`、`reading_update`、`reading_highlight`、`reading_enrich`、`reading_translate`、`reading_digest`、`reading_rules`。系统提示里已经写了这些工具的使用时机。
+模型会调用 `reading_clip`、`reading_search`、`reading_read`、`reading_update`、`reading_highlight`、`reading_enrich`、`reading_translate`、`reading_digest`、`reading_rules`、`reading_links`。系统提示里已经写了这些工具的使用时机。
 
 ### 斜杠命令
 
@@ -203,6 +205,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 | `reading_enrich` | 用 DSH 默认模型为文章生成中文摘要和自动标签，写回 `meta.json` 并重建检索索引；需要 profile 已配置默认模型。 |
 | `reading_translate` | 用 DSH 默认模型把文章翻译成中文 Markdown，缓存到 `translation.md`；需要 profile 已配置默认模型。 |
 | `reading_rules` | 管理自动整理规则：关键词匹配标题/URL/站点/正文，自动加标签、设置状态、置顶或加入合集。 |
+| `reading_links` | 批量检查已保存文章 URL 的 HTTP 状态，返回异常/失效链接清单。 |
 | `reading_digest` | 用 DSH 默认模型为未读文章或指定 `ids` 生成中文阅读简报（Markdown），单次最多 20 篇。 |
 | `reading_save_text` | 把粘贴的正文 / Markdown / HTML 保存成 clip；没有可抓取 URL 的登录页、付费墙、选中文字用它。`text` / `markdown` / `html` 至少一个。 |
 
@@ -296,7 +299,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 219 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 222 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -313,13 +316,14 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.107.0，刻意不做大而全：
+当前版本是 0.108.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
 - [x] 中文站点正文适配（公众号/知乎/CSDN/掘金/简书容器）与懒加载图片（`data-*` / `srcset` / noscript / Referer）。
 - [x] PDF 全文剪藏（逐页抽取文字并按页分节保存；扫描版/加密 PDF 仍需专用工具）。
 - [x] 原文版本历史（详情页下载当前与 `originals/` 归档快照）。
+- [x] 链接健康检查（`reading_links` 批量检测 URL 状态与异常链接）。
 - [x] 浏览器书签 HTML 导入（占位条目 + 详情页一键抓取）。
 - [x] 可选浏览器扩展（Manifest V3，右键网页优先保存渲染后 DOM、链接/选中文字打开阅读箱；只接受本机地址）。
 - [x] 本地备份/恢复已内置；跨设备同步暂不做，数据目录仍可直接复制。

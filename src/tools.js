@@ -624,6 +624,48 @@ export function registerTools(ctx, { inbox }) {
   })
 
   ctx.tools.register({
+    name: 'reading_links',
+    description:
+      'Check the HTTP status of saved clip URLs to find link rot. Returns checked count, broken count and per-clip status. ' +
+      'Use this when the user asks which saved links are dead or before exporting a reading list.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        ids: { type: 'array', items: { type: 'string' }, description: 'Optional clip ids; defaults to recent clips.' },
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Maximum links to check, default 100.' },
+      },
+      required: [],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          checked: { type: 'integer' },
+          broken: { type: 'integer' },
+          results: { type: 'array', items: { type: 'object', additionalProperties: true } },
+        },
+        required: ['checked', 'broken', 'results'],
+      },
+      render: (_args, value) => {
+        const broken = value.results.filter(result => result.ok !== true)
+        const lines = [`检查 ${value.checked} 个链接，${value.broken} 个异常`, '']
+        for (const result of broken.slice(0, 30)) {
+          lines.push(`- ${result.status || 'ERR'} ${result.title || result.url}：${result.error || ''}`)
+        }
+        if (broken.length === 0) lines.push('所有链接均可访问。')
+        return text(lines.join('\n'))
+      },
+    },
+    timeoutMs: 120_000,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      return inbox.checkLinks({ ids: args?.ids, limit: args?.limit })
+    },
+  })
+
+  ctx.tools.register({
     name: 'reading_stats',
     description:
       'Show an overview of the read-later library: clip counts by status, total words, annotations, collections, ' +

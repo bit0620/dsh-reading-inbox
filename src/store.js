@@ -14,7 +14,7 @@ import { parseAiResult } from './ai.js'
 import { parseBookmarksHtml } from './bookmarks.js'
 import { buildOpml, discoverFeedUrl, parseFeed, parseOpml } from './feed.js'
 import { buildEpub } from './epub.js'
-import { fetchBinary, fetchHtml } from './fetch.js'
+import { fetchBinary, fetchHtml, fetchLinkStatus } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, parseFrontmatter, renderMarkdown, renderedText } from './markdown.js'
 import { extractPdfDocument } from './pdf.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
@@ -969,6 +969,45 @@ export class ReadingInbox {
         }
       }
     }
+  }
+
+  async checkLinks(options = {}) {
+    await this.ready()
+    const ids = Array.isArray(options.ids) && options.ids.length > 0
+      ? new Set(options.ids.map(value => String(value)))
+      : null
+    const limit = Math.max(1, Math.min(200, Number(options.limit) || 100))
+    const targets = this._clips
+      .filter(meta => meta.url !== '' && (ids === null || ids.has(meta.id)))
+      .slice(0, limit)
+    const results = new Array(targets.length)
+    let cursor = 0
+    const workers = Array.from({ length: Math.min(4, targets.length) }, async () => {
+      for (;;) {
+        const index = cursor
+        cursor += 1
+        if (index >= targets.length) return
+        const meta = targets[index]
+        try {
+          const result = await fetchLinkStatus(meta.url, this.config)
+          results[index] = { id: meta.id, title: meta.title, url: meta.url, ...result }
+        } catch (error) {
+          results[index] = {
+            id: meta.id,
+            title: meta.title,
+            url: meta.url,
+            ok: false,
+            status: 0,
+            finalUrl: meta.url,
+            redirected: false,
+            error: error instanceof Error ? error.message : String(error),
+          }
+        }
+      }
+    })
+    await Promise.all(workers)
+    const broken = results.filter(result => result !== undefined && !result.ok).length
+    return { checked: results.filter(Boolean).length, broken, results: results.filter(Boolean) }
   }
 
   async previewRules() {

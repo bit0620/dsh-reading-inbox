@@ -235,6 +235,52 @@ export async function fetchHtml(rawUrl, config, options = {}) {
 }
 
 /**
+ * Check a saved link's HTTP status without downloading its body. HEAD is used
+ * first; a few servers reject HEAD, so a ranged GET retry is attempted.
+ */
+export async function fetchLinkStatus(rawUrl, config, options = {}) {
+  const dispatcher = dispatcherFor(config, options.fetchImpl !== undefined)
+  const fetchImpl = options.fetchImpl ?? undiciFetch
+  const signal = signalWithTimeout(options.signal, config.timeoutMs)
+  let current = rawUrl
+  for (let hop = 0; hop <= config.maxRedirects; hop += 1) {
+    const url = await assertPublicUrl(current, config)
+    let response = await fetchImpl(url, {
+      method: 'HEAD',
+      redirect: 'manual',
+      signal,
+      ...(dispatcher === undefined ? {} : { dispatcher }),
+      headers: { 'user-agent': config.userAgent, accept: '*/*' },
+    })
+    if (response.status === 405 || response.status === 501) {
+      response = await fetchImpl(url, {
+        method: 'GET',
+        redirect: 'manual',
+        signal,
+        ...(dispatcher === undefined ? {} : { dispatcher }),
+        headers: { 'user-agent': config.userAgent, accept: '*/*', range: 'bytes=0-0' },
+      })
+      await response.body?.cancel?.().catch?.(() => {})
+    }
+    if (REDIRECT_STATUS.has(response.status)) {
+      const location = response.headers.get('location')
+      if (location === null) return { ok: false, status: response.status, finalUrl: url.toString(), error: 'redirect without location' }
+      current = new URL(location, url).toString()
+      if (hop === config.maxRedirects) return { ok: false, status: response.status, finalUrl: current, error: 'too many redirects' }
+      continue
+    }
+    return {
+      ok: response.ok,
+      status: response.status,
+      finalUrl: response.url || url.toString(),
+      redirected: current !== rawUrl,
+      error: response.ok ? '' : `HTTP ${response.status}`,
+    }
+  }
+  return { ok: false, status: 0, finalUrl: current, error: 'too many redirects' }
+}
+
+/**
  * Fetch an image with the same SSRF, redirect, timeout and byte-cap policy as
  * article fetches. Used only when local asset archiving is enabled.
  */
