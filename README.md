@@ -34,6 +34,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **中文站点适配**：公众号、知乎、CSDN、掘金、简书优先使用各自的正文容器，减少导航和评论噪声；自动识别 `data-src`、`data-original`、`data-actualsrc`、`srcset` 等懒加载图片以及 noscript 回退图；下载图片时按浏览器默认策略发送 Referer（同源完整 URL，第三方只发 origin），降低图片 CDN 403。
 - **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；批量模式可对选中文章批量生成（单次最多 20 篇，会先确认）；统计面板可生成“AI 阅读简报”并一键复制；摘要与标签都会进入检索，Agent 可调用 `reading_enrich` 或 `reading_digest`。没有配置默认模型时按钮隐藏/禁用，其余功能不受影响。
 - **阅读进度与续读**：滚动时自动记录百分比、字符偏移和最多 80 字的引文锚点；重新打开文章会回到上次位置，列表显示进度条和百分比。开始阅读会自动从“未读”转为“在读”，滚动到 100% 自动标记“已读”（归档状态不被覆盖）；详情页可“重置进度”。
+- **听文章（TTS）**：详情页“听文章”用系统语音朗读正文，按句推进并高亮当前段落；支持暂停/继续、上一句/下一句、0.8–2× 语速和系统中文音色，并按文章记住上次听到的句子；没有系统语音时按钮不显示。
 - **标签来源**：标签会记录是手动添加、默认标签、网页自动提取还是 AI 生成；详情和列表里 AI 标签带 AI 徽标，鼠标悬停可看来源。重新生成摘要时只替换 AI 来源的标签，手动标签不会被覆盖。
 - **合集**：把文章加入自定义合集/清单/阅读队列；左侧合集栏一键筛选和重命名，详情页可加入或移出，删除合集不会删除文章。Agent 可用 `reading_collections` 管理合集，检索支持 `collection:合集名`。
 - **Agent 备份/恢复**：`reading_export` 把全部或按视图/ID 选中的文章导出成 JSON 或 Markdown 文件，返回路径与 sha256，不把整个备份塞进模型上下文；JSON 备份同时包含视图、合集和 RSS 订阅源。`reading_import` 从数据目录的 `imports/` 或 `exports/` 恢复 JSON 备份，重复项跳过并报告错误。
@@ -77,7 +78,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.88.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.89.0`。
 
 直接从 GitHub 安装：
 
@@ -118,6 +119,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 17. 详情页“文内查找”输入关键词会高亮当前文章中的所有命中，并显示命中数量。
 18. 详情页“原始 HTML”可下载该条目的原文存档文件；下载内容不会在页面内渲染。
 19. 详情页“打印”使用阅读版式打印当前正文，自动隐藏导航、标签、批注和侧栏。
+20. 详情页“听文章”用系统语音朗读正文，当前段落会高亮；可暂停/继续、切到上一句或下一句、调语速和音色；停止后再次开始会从上次听到的句子继续。
 
 ### 让 Agent 帮你
 
@@ -257,7 +259,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 157 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 162 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -274,7 +276,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.88.0，刻意不做大而全：
+当前版本是 0.89.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -298,6 +300,7 @@ npm run verify         # 端到端自检
 - [x] OPML 分类保留（category 写入订阅标签并随导出保留）。
 - [x] Markdown frontmatter（导入时读取 title/tags/url）。
 - [x] 阅读进度与续读（百分比 + 字符偏移 + 引文锚点，列表进度条）。
+- [x] 听文章 TTS（系统语音、句子推进、段落高亮、暂停/切句/语速/音色、按文章续听）。
 - [x] 标签来源（手动 / 默认 / 自动提取 / AI），AI 标签单独标记并可安全重生成。
 - [x] 保存视图可供 Agent 复用（`reading_views` + `view` 参数）。
 - [x] 合集/清单（`reading_collections`、`collection:` 检索、左侧合集栏）。

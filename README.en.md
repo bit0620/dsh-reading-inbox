@@ -33,6 +33,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Chinese-site adaptation** — WeChat, Zhihu, CSDN, Juejin and Jianshu articles use their dedicated content containers to cut navigation/comment noise; lazy images from `data-src`, `data-original`, `data-actualsrc`, `srcset` and noscript fallbacks are recovered; image downloads send a browser-style Referer (full URL same-origin, origin only cross-origin) to avoid common CDN 403s.
 - **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; bulk mode can summarize selected clips (up to 20 at once, with confirmation); the stats panel can generate and copy an “AI reading digest”; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden/disabled and everything else still works.
 - **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage. Starting to read moves a clip from unread to reading; reaching 100% marks it read (archived stays archived); the detail view can reset progress.
+- **Listen (TTS)** — the “Listen” button in the detail view reads the article with the system voice, sentence by sentence, highlighting the current block; play/pause, previous/next sentence, 0.8–2× rate and system Chinese voices are supported, and the last heard sentence is remembered per article. The button is hidden when the browser has no speech synthesis.
 - **Tag sources** — every tag records whether it came from you, the default-tag setting, page extraction or AI. AI tags carry an “AI” badge in the list and detail view, hover shows the source, and regenerating a summary replaces only AI-sourced tags.
 - **Collections** — group clips into custom lists or reading queues; filter and rename from the left-panel collection bar, add or remove a clip in the detail view, and deleting a collection never deletes its clips. The agent manages collections with `reading_collections`; search accepts `collection:<name>`.
 - **Agent backup/restore** — `reading_export` writes all clips, or a view/id subset, as a JSON or Markdown file under the data directory and returns the path and sha256 instead of flooding model context; JSON backups include saved views, collections and RSS subscriptions. `reading_import` restores a JSON backup placed in `imports/` or `exports/`, skips duplicates and reports per-clip errors.
@@ -76,7 +77,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.88.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.89.0`.
 
 From GitHub:
 
@@ -117,6 +118,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 17. Use “Find in article” in the detail view to highlight every match and show the match count.
 18. “Original HTML” in the detail view downloads the saved archive as an attachment; it is never rendered in the page.
 19. “Print” in the detail view uses a clean reading layout and hides navigation, tags, annotations and the sidebar.
+20. “Listen” in the detail view reads the article with the system voice and highlights the current block; pause/resume, previous/next sentence, rate and voice can be changed, and starting again resumes from the last heard sentence.
 
 ### Ask the agent
 
@@ -256,7 +258,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 157 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 162 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -273,7 +275,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.88.0 is deliberately small:
+0.89.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -297,6 +299,7 @@ Layout:
 - [x] OPML categories preserved as feed tags and exported back.
 - [x] Markdown frontmatter (title/tags/url on import).
 - [x] Reading progress and resume (percentage, character offset, anchor text, list progress bar).
+- [x] Listen (TTS): system voices, sentence stepping, block highlight, pause/next/previous/rate/voice, per-article resume.
 - [x] Tag sources (user / default / page extraction / AI), with AI tags marked and safely regenerated.
 - [x] Saved views for the agent (`reading_views` plus a `view` parameter).
 - [x] Collections/lists (`reading_collections`, `collection:` search, left-panel collection bar).

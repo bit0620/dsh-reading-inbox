@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { createRoutes } from '../src/routes.js'
 
 function call(handler, req) {
@@ -52,6 +53,15 @@ test('redirects the bare prefix to the trailing-slash URL', async () => {
   const res = await call(route.handler, request('/dsh-reading-inbox?x=1'))
   assert.equal(res.status, 302)
   assert.equal(res.headers.location, '/dsh-reading-inbox/?x=1')
+})
+
+test('serves the TTS segmentation module', async () => {
+  const webDir = fileURLToPath(new URL('../web/', import.meta.url))
+  const [route] = createRoutes({ inbox: {}, webDir })
+  const res = await call(route.handler, request('/dsh-reading-inbox/tts.js'))
+  assert.equal(res.status, 200)
+  assert.match(res.headers['content-type'], /javascript/)
+  assert.match(String(res.body), /chunkSpeechText/)
 })
 
 test('rejects non-loopback requests before routing', async () => {

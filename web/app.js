@@ -1,3 +1,5 @@
+import { chunkSpeechText } from './tts.js'
+
 const $ = (selector, root = document) => root.querySelector(selector)
 
 const state = {
@@ -36,6 +38,23 @@ const state = {
 }
 
 const ANNOTATION_COLORS = ['yellow', 'green', 'blue', 'red']
+
+const TTS_BLOCK_SELECTOR = 'p, div, section, li, blockquote, h1, h2, h3, h4, h5, h6, figcaption, td'
+
+const tts = {
+  clipId: '',
+  segments: [],
+  index: 0,
+  block: null,
+  utterance: null,
+  playing: false,
+  paused: false,
+  finished: false,
+  rate: storedNumber('dsh-tts-rate', 1),
+  voiceURI: storedString('dsh-tts-voice', ''),
+  voices: [],
+  generation: 0,
+}
 
 function storedNumber(key, fallback) {
   try {
@@ -1674,6 +1693,7 @@ async function saveSelectionAnnotation() {
 }
 
 function renderDetail() {
+  stopTts(true)
   hideSelectionToolbar()
   const item = state.selected
   if (item === null) {
@@ -1724,6 +1744,28 @@ function renderDetail() {
     ? `<select id="collection-select" aria-label="选择要加入的合集">${availableCollections.map(collection => `<option value="${escapeAttr(collection.id)}">${escapeHtml(collection.name)}</option>`).join('')}</select>
        <button type="button" class="button small" data-action="add-to-collection">加入</button>`
     : ''
+  const ttsButton = ttsSupported()
+    ? '<button type="button" class="button small" data-action="listen">听文章</button>'
+    : ''
+  const ttsBar = ttsSupported()
+    ? `<div class="tts-bar" id="tts-bar" hidden aria-label="语音朗读">
+        <button type="button" class="button small" data-action="tts-toggle">播放</button>
+        <button type="button" class="button small" data-action="tts-prev" aria-label="上一句">上一句</button>
+        <button type="button" class="button small" data-action="tts-next" aria-label="下一句">下一句</button>
+        <label class="tts-field">语速
+          <select id="tts-rate" aria-label="朗读语速">
+            <option value="0.8">0.8×</option>
+            <option value="1">1×</option>
+            <option value="1.2">1.2×</option>
+            <option value="1.5">1.5×</option>
+            <option value="2">2×</option>
+          </select>
+        </label>
+        <label class="tts-field">音色<select id="tts-voice" aria-label="朗读音色"></select></label>
+        <span id="tts-status" class="tts-status" aria-live="polite"></span>
+        <button type="button" class="button small" data-action="tts-close">停止</button>
+      </div>`
+    : ''
 
   els.detail.innerHTML = `
     <div class="detail-head">
@@ -1757,6 +1799,7 @@ function renderDetail() {
       </div>
       <div class="reader-controls" aria-label="阅读设置">
         <span>阅读设置</span>
+        ${ttsButton}
         <button type="button" class="button small" data-action="font-decrease" aria-label="缩小字号">A−</button>
         <button type="button" class="button small" data-action="font-reset" aria-label="重置字号">A</button>
         <button type="button" class="button small" data-action="font-increase" aria-label="放大字号">A+</button>
@@ -1770,6 +1813,7 @@ function renderDetail() {
         <input id="article-find" type="search" placeholder="文内查找…" aria-label="文内查找">
         <span id="article-find-count" class="find-count"></span>
       </div>
+      ${ttsBar}
       <div class="detail-tags">
         ${tags}
         <input id="tag-edit" type="text" placeholder="编辑标签…" value="${escapeAttr(item.tags.join(', '))}" aria-label="编辑标签" list="tag-suggestions">
@@ -1800,6 +1844,22 @@ function renderDetail() {
   applyReaderSettings()
   const findInput = els.detail.querySelector('#article-find')
   if (findInput !== null) findInput.addEventListener('input', () => applyArticleFind(findInput.value))
+  const ttsRate = els.detail.querySelector('#tts-rate')
+  if (ttsRate !== null) {
+    ttsRate.addEventListener('change', () => {
+      tts.rate = Math.max(0.5, Math.min(2, Number(ttsRate.value) || 1))
+      saveReaderSetting('dsh-tts-rate', tts.rate)
+      restartTtsForSettings()
+    })
+  }
+  const ttsVoice = els.detail.querySelector('#tts-voice')
+  if (ttsVoice !== null) {
+    ttsVoice.addEventListener('change', () => {
+      tts.voiceURI = ttsVoice.value
+      saveReaderSetting('dsh-tts-voice', tts.voiceURI)
+      restartTtsForSettings()
+    })
+  }
 }
 
 function clearArticleFind() {
@@ -1902,10 +1962,315 @@ function saveReaderSetting(key, value) {
   }
 }
 
+function ttsSupported() {
+  return typeof window.speechSynthesis !== 'undefined'
+    && typeof window.SpeechSynthesisUtterance === 'function'
+}
+
+function ttsPositionKey(clipId) {
+  return `dsh-tts-pos:${clipId}`
+}
+
+function readTtsPosition(clipId) {
+  try {
+    const raw = localStorage.getItem(ttsPositionKey(clipId))
+    if (raw === null) return null
+    const parsed = JSON.parse(raw)
+    if (parsed === null || typeof parsed !== 'object') return null
+    return {
+      index: Number.isInteger(parsed.index) ? Math.max(0, parsed.index) : 0,
+      text: typeof parsed.text === 'string' ? parsed.text : '',
+    }
+  } catch {
+    return null
+  }
+}
+
+function saveTtsPosition() {
+  if (tts.clipId === '' || tts.segments.length === 0) return
+  const segment = tts.segments[tts.index]
+  try {
+    localStorage.setItem(ttsPositionKey(tts.clipId), JSON.stringify({
+      index: tts.index,
+      text: segment?.text.slice(0, 60) ?? '',
+    }))
+  } catch {
+    // Storage is optional; listening still works this session.
+  }
+}
+
+function clearTtsPosition() {
+  if (tts.clipId === '') return
+  try {
+    localStorage.removeItem(ttsPositionKey(tts.clipId))
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+function collectTtsSegments(article) {
+  const blocks = [...article.querySelectorAll(TTS_BLOCK_SELECTOR)]
+    .filter(block => block.querySelector(TTS_BLOCK_SELECTOR) === null)
+  const segments = []
+  for (const block of blocks) {
+    for (const text of chunkSpeechText(block.textContent ?? '')) {
+      segments.push({ text, block })
+    }
+  }
+  if (segments.length === 0) {
+    for (const text of chunkSpeechText(article.textContent ?? '')) {
+      segments.push({ text, block: article })
+    }
+  }
+  return segments
+}
+
+function ttsVoiceList() {
+  try {
+    const all = window.speechSynthesis.getVoices()
+    const chinese = all.filter(voice => /^zh(-|_|$)/i.test(voice.lang))
+    return chinese.length > 0 ? chinese : all
+  } catch {
+    return []
+  }
+}
+
+function currentTtsVoice() {
+  const voices = tts.voices
+  if (tts.voiceURI !== '') {
+    const chosen = voices.find(voice => voice.voiceURI === tts.voiceURI)
+    if (chosen !== undefined) return chosen
+  }
+  return voices.find(voice => /^zh/i.test(voice.lang)) ?? voices[0] ?? null
+}
+
+function refreshTtsVoices() {
+  tts.voices = ttsVoiceList()
+  const select = els.detail.querySelector('#tts-voice')
+  if (select === null) return
+  select.innerHTML = tts.voices.length === 0
+    ? '<option value="">系统默认</option>'
+    : tts.voices.map(voice => `<option value="${escapeAttr(voice.voiceURI)}">${escapeHtml(voice.name)} · ${escapeHtml(voice.lang)}</option>`).join('')
+  const chosen = currentTtsVoice()
+  if (chosen !== null) select.value = chosen.voiceURI
+}
+
+function renderTtsControls() {
+  const toggle = els.detail.querySelector('[data-action="tts-toggle"]')
+  if (toggle !== null) toggle.textContent = tts.paused ? '继续' : (tts.playing ? '暂停' : '播放')
+  const status = els.detail.querySelector('#tts-status')
+  if (status !== null) {
+    status.textContent = tts.finished
+      ? '已读完'
+      : (tts.segments.length === 0 ? '' : `第 ${Math.min(tts.index + 1, tts.segments.length)} / ${tts.segments.length} 句`)
+  }
+  const previous = els.detail.querySelector('[data-action="tts-prev"]')
+  const next = els.detail.querySelector('[data-action="tts-next"]')
+  if (previous !== null) previous.disabled = tts.index <= 0
+  if (next !== null) next.disabled = tts.segments.length === 0 || tts.index >= tts.segments.length - 1
+  const rate = els.detail.querySelector('#tts-rate')
+  if (rate !== null) rate.value = String(tts.rate)
+  const voice = els.detail.querySelector('#tts-voice')
+  if (voice !== null) {
+    const chosen = currentTtsVoice()
+    if (chosen !== null) voice.value = chosen.voiceURI
+  }
+}
+
+function showTtsBar(show) {
+  const bar = els.detail.querySelector('#tts-bar')
+  if (bar !== null) bar.hidden = !show
+}
+
+function clearTtsHighlight() {
+  if (tts.block === null) return
+  tts.block.classList.remove('tts-active')
+  tts.block = null
+}
+
+function highlightTtsBlock(block) {
+  clearTtsHighlight()
+  if (block === undefined || block === null) return
+  tts.block = block
+  block.classList.add('tts-active')
+  const detailRect = els.detail.getBoundingClientRect()
+  const blockRect = block.getBoundingClientRect()
+  if (blockRect.top < detailRect.top + 80 || blockRect.bottom > detailRect.bottom - 40) {
+    block.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
+}
+
+function speakTtsSegment() {
+  if (!tts.playing || tts.segments.length === 0) return
+  const segment = tts.segments[tts.index]
+  if (segment === undefined) {
+    finishTts()
+    return
+  }
+  tts.finished = false
+  highlightTtsBlock(segment.block)
+  saveTtsPosition()
+  renderTtsControls()
+  const utterance = new SpeechSynthesisUtterance(segment.text)
+  const voice = currentTtsVoice()
+  utterance.lang = 'zh-CN'
+  if (voice !== null) {
+    try {
+      utterance.voice = voice
+      utterance.lang = voice.lang
+    } catch {
+      // Some browsers expose voice objects that cannot be assigned; the
+      // utterance still speaks with the default voice and explicit language.
+    }
+  }
+  utterance.rate = Math.max(0.5, Math.min(2, Number(tts.rate) || 1))
+  const generation = tts.generation
+  utterance.onend = () => {
+    if (generation !== tts.generation || !tts.playing || tts.paused) return
+    if (tts.index >= tts.segments.length - 1) {
+      finishTts()
+      return
+    }
+    tts.index += 1
+    speakTtsSegment()
+  }
+  utterance.onerror = event => {
+    if (generation !== tts.generation || !tts.playing) return
+    if (event.error === 'interrupted' || event.error === 'canceled') return
+    toast(`朗读失败：${event.error ?? '未知错误'}`, true)
+    stopTts(false)
+  }
+  tts.utterance = utterance
+  window.speechSynthesis.speak(utterance)
+}
+
+function startTts(item) {
+  if (!ttsSupported()) {
+    toast('当前浏览器不支持语音朗读', true)
+    return
+  }
+  const article = els.detail.querySelector('.article')
+  if (article === null) return
+  const segments = collectTtsSegments(article)
+  if (segments.length === 0) {
+    toast('这篇文章没有可朗读的正文', true)
+    return
+  }
+  const saved = readTtsPosition(item.id)
+  let start = 0
+  if (saved !== null) {
+    if (saved.text !== '') {
+      const from = Math.max(0, saved.index - 5)
+      const found = segments.findIndex((segment, index) => index >= from
+        && segment.text.startsWith(saved.text.slice(0, 20)))
+      start = found >= 0 ? found : Math.min(saved.index, segments.length - 1)
+    } else {
+      start = Math.min(saved.index, segments.length - 1)
+    }
+  }
+  window.speechSynthesis.cancel()
+  tts.generation += 1
+  tts.clipId = item.id
+  tts.segments = segments
+  tts.index = Math.max(0, Math.min(start, segments.length - 1))
+  tts.playing = true
+  tts.paused = false
+  tts.finished = false
+  showTtsBar(true)
+  refreshTtsVoices()
+  renderTtsControls()
+  if (tts.index > 0) toast(`从第 ${tts.index + 1} 句继续`)
+  speakTtsSegment()
+}
+
+function finishTts() {
+  clearTtsHighlight()
+  tts.playing = false
+  tts.paused = false
+  tts.finished = true
+  tts.index = 0
+  window.speechSynthesis.cancel()
+  clearTtsPosition()
+  renderTtsControls()
+  toast('朗读完成')
+}
+
+function stopTts(hide = true) {
+  if (tts.clipId !== '' && !tts.finished && tts.segments.length > 0) saveTtsPosition()
+  tts.generation += 1
+  tts.playing = false
+  tts.paused = false
+  tts.finished = false
+  tts.utterance = null
+  tts.segments = []
+  tts.index = 0
+  tts.clipId = ''
+  clearTtsHighlight()
+  if (ttsSupported()) window.speechSynthesis.cancel()
+  if (hide) showTtsBar(false)
+  renderTtsControls()
+}
+
+function toggleTtsPlayback(item) {
+  if (tts.clipId !== item.id || tts.segments.length === 0) {
+    startTts(item)
+    return
+  }
+  if (tts.paused) {
+    tts.paused = false
+    tts.playing = true
+    window.speechSynthesis.resume()
+    renderTtsControls()
+    return
+  }
+  if (tts.playing) {
+    tts.paused = true
+    window.speechSynthesis.pause()
+    renderTtsControls()
+    return
+  }
+  tts.index = 0
+  tts.finished = false
+  tts.playing = true
+  tts.generation += 1
+  speakTtsSegment()
+}
+
+function moveTts(delta) {
+  if (tts.segments.length === 0) return
+  const next = Math.max(0, Math.min(tts.segments.length - 1, tts.index + delta))
+  if (next === tts.index) return
+  tts.index = next
+  tts.finished = false
+  tts.generation += 1
+  window.speechSynthesis.cancel()
+  if (tts.playing || tts.paused) {
+    tts.playing = true
+    tts.paused = false
+    speakTtsSegment()
+  } else {
+    highlightTtsBlock(tts.segments[tts.index].block)
+    saveTtsPosition()
+    renderTtsControls()
+  }
+}
+
+function restartTtsForSettings() {
+  if (tts.segments.length === 0 || (!tts.playing && !tts.paused)) return
+  tts.generation += 1
+  window.speechSynthesis.cancel()
+  tts.playing = true
+  tts.paused = false
+  speakTtsSegment()
+}
+
 async function select(id) {
   try {
     const previousId = state.selected?.id
-    if (previousId !== id) await flushProgress()
+    if (previousId !== id) {
+      stopTts(true)
+      await flushProgress()
+    }
     const data = await api(`/items/${encodeURIComponent(id)}`)
     const changed = previousId !== data.item.id
     state.selected = data.item
@@ -3010,7 +3375,29 @@ els.detail.addEventListener('click', async event => {
   const annotationId = annotationItem?.dataset.annotationId
 
   if (action === 'back') {
+    stopTts(true)
     els.layout.classList.remove('detail-open')
+    return
+  }
+  if (action === 'listen') {
+    if (tts.clipId === item.id && (tts.playing || tts.paused)) toggleTtsPlayback(item)
+    else startTts(item)
+    return
+  }
+  if (action === 'tts-toggle') {
+    toggleTtsPlayback(item)
+    return
+  }
+  if (action === 'tts-prev') {
+    moveTts(-1)
+    return
+  }
+  if (action === 'tts-next') {
+    moveTts(1)
+    return
+  }
+  if (action === 'tts-close') {
+    stopTts(true)
     return
   }
   if (action === 'prev-item' || action === 'next-item') {
@@ -3256,6 +3643,9 @@ els.detail.addEventListener('scroll', () => {
   scheduleSaveProgress()
 }, { passive: true })
 window.addEventListener('resize', hideSelectionToolbar)
+if (ttsSupported()) {
+  window.speechSynthesis.addEventListener?.('voiceschanged', () => refreshTtsVoices())
+}
 if (els.imagePreviewClose) els.imagePreviewClose.addEventListener('click', closeImagePreview)
 if (els.imagePreview) {
   els.imagePreview.addEventListener('click', event => {
@@ -3306,6 +3696,7 @@ document.addEventListener('keydown', event => {
       state.q = ''
       loadList()
     } else {
+      stopTts(true)
       els.layout.classList.remove('detail-open')
     }
     return
