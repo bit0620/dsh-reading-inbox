@@ -77,7 +77,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, a 14-day clipping activity chart (click a bar to filter by date), plus top tags and source sites that filter the list when clicked. It also shows today’s read count against `DSH_READING_INBOX_DAILY_GOAL` and the consecutive-day reading streak.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title, tags and annotations are boosted, annotation quotes and notes plus AI translations are searchable, and matched terms are highlighted in results. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `is:pinned`, `is:bookmark`, `collection:reading-list`, `site:example.com`, `feed:feed-name`, `title:keyword`, `author:name`, `date:2026-12-01`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note` (annotation or article note), `has:image`; results include a matched snippet; save frequent queries as views and rename them. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
-- **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_tags`, `reading_stats`, `reading_report`, `reading_audit`, `reading_collections`, `reading_export`, `reading_import`, `reading_import_feed`, `reading_feeds`, `reading_repair`, `reading_read`, `reading_update`, `reading_bulk`, `reading_trash`, `reading_highlight`, `reading_enrich`, `reading_translate`, `reading_digest`, `reading_rules`, `reading_links`, `reading_answer`.
+- **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_tags`, `reading_stats`, `reading_report`, `reading_note`, `reading_audit`, `reading_collections`, `reading_export`, `reading_import`, `reading_import_feed`, `reading_feeds`, `reading_repair`, `reading_read`, `reading_update`, `reading_bulk`, `reading_trash`, `reading_highlight`, `reading_enrich`, `reading_translate`, `reading_digest`, `reading_rules`, `reading_links`, `reading_answer`.
 - **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
 - **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
 - **Safe defaults** — http/https only; every redirect hop is re-validated; DNS answers are checked again at connect time (DNS rebinding defense); loopback, private networks, CGNAT, link-local and cloud metadata addresses are rejected; hard caps of 5 MB, 20 seconds and 5 redirects.
@@ -94,7 +94,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.130.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.131.0`.
 
 From GitHub:
 
@@ -197,6 +197,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_tags` | Manage tags: `list` with counts, `rename` with `from`/`to` (merges into an existing tag), `delete` with `tag` to remove it everywhere. |
 | `reading_stats` | Summarize the inbox: status counts, total words, annotations, collections, trash, top tags and top sources. |
 | `reading_report` | Generate a local reading report for the last N days (default 7, 1–90): new clips, words, read articles, active days, top tags/sites, no AI call. |
+| `reading_note` | Save or clear a per-article note (up to 20k characters; empty string clears); notes are full-text indexed and kept in exports. |
 | `reading_audit` | Audit the data directory: missing article/original files, original hash mismatches, annotation-count mismatches, orphan clip directories and missing trash directories. |
 | `reading_collections` | Manage collections (custom lists): `list` / `create` / `update` / `delete` / `add` / `remove`; `add` and `remove` take a collection id and a clip id. Deleting a collection removes membership only, never the clips. |
 | `reading_export` | Export a backup under the data directory’s `exports/`: `format` is `json` / `markdown`, with optional `ids` / `view` selection and original HTML in JSON. Returns path, bytes and sha256, not the archive body. |
@@ -307,7 +308,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 238 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 239 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -324,7 +325,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.130.0 is deliberately small:
+0.131.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.

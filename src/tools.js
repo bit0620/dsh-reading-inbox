@@ -1396,6 +1396,42 @@ export function registerTools(ctx, { inbox }) {
   })
 
   ctx.tools.register({
+    name: 'reading_note',
+    description:
+      'Save or clear the per-article note (up to 20,000 characters) for a clip. Pass an empty string to clear it. ' +
+      'Notes are indexed for full-text search and included in Markdown/EPUB exports.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        id: { type: 'string', description: 'Clip id.' },
+        note: { type: 'string', description: 'Note text; empty string clears the note.' },
+      },
+      required: ['id', 'note'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          ok: { type: 'boolean' },
+          id: { type: 'string' },
+          note: { type: 'string' },
+        },
+        required: ['ok', 'id', 'note'],
+      },
+      render: (_args, value) => text(value.note === '' ? '已清空文章笔记' : `已保存文章笔记（${value.note.length} 字）`),
+    },
+    timeoutMs: 15_000,
+    isConcurrencySafe: () => false,
+    async execute(args) {
+      if (typeof args?.id !== 'string' || args.id.trim() === '') throw new Error('reading_note requires `id`')
+      if (typeof args.note !== 'string') throw new Error('reading_note requires `note`')
+      return { ok: true, ...await inbox.saveNote(args.id, args.note) }
+    },
+  })
+
+  ctx.tools.register({
     name: 'reading_update',
     description:
       'Update a clip\'s reading status, tags or pinned state. Status values: unread, reading, read, archived. ' +

@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — `reading_note` agent tool: agents can save or clear a per-article note (20k chars), with the note indexed for search and included in exports (0.131.0)
 - **2026-12-04** — review fixes: reindexing a clip now discards and re-adds synchronously after reading the translation cache, avoiding duplicate-ID races; published sorting parses non-ISO dates; feed mark-all-read refreshes the open article, note edits show a dirty state and guard switching, the AI answer panel scrolls and has ARIA status, broken-link results show URLs, and stats controls wrap on mobile (0.130.0)
 - **2026-12-04** — `has:note` now matches article-level notes as well as annotation notes (0.129.0)
 - **2026-12-04** — note export polish: notes stay out of list payloads, are included in single and bulk EPUB exports, `reading_read` exposes the note field, and note PATCH validates its input (0.128.0)

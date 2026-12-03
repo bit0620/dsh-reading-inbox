@@ -120,6 +120,9 @@ function collectTools() {
           errors: [],
         }
       },
+      async saveNote(id, note) {
+        return { id, note }
+      },
       async listTags() {
         return [{ name: '旧标签', count: 2 }]
       },
@@ -596,6 +599,18 @@ test('reading_stats summarizes the inbox', async () => {
   assert.equal(stats.words, 120)
   assert.match(tool.output.render({}, stats)[0].text, /共 2 篇/)
   assert.match(tool.output.render({}, stats)[0].text, /120 字/)
+})
+
+test('reading_note saves and clears an article note', async () => {
+  const tool = collectTools().get('reading_note')
+  assert.ok(tool)
+  const saved = await tool.execute({ id: 'clip-1', note: '我的笔记' }, {})
+  assert.equal(saved.note, '我的笔记')
+  assert.match(tool.output.render({}, saved)[0].text, /已保存文章笔记/)
+  const cleared = await tool.execute({ id: 'clip-1', note: '' }, {})
+  assert.equal(cleared.note, '')
+  assert.match(tool.output.render({}, cleared)[0].text, /已清空文章笔记/)
+  await assert.rejects(() => tool.execute({ id: 'clip-1' }, {}), /requires `note`/)
 })
 
 test('reading_report returns the weekly report markdown', async () => {
