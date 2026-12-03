@@ -1567,7 +1567,8 @@ function renderStatsPanel() {
   if (!els.statsPanel) return
   const data = state.stats ?? {}
   if (els.statsSummary) {
-    els.statsSummary.textContent = `共 ${data.all ?? 0} 篇 · ${fmtWords(data.words ?? 0)} · ${data.annotations ?? 0} 条批注`
+    const goal = Number(data.dailyGoal) || 3
+    els.statsSummary.textContent = `共 ${data.all ?? 0} 篇 · ${fmtWords(data.words ?? 0)} · ${data.annotations ?? 0} 条批注 · 今日已读 ${data.readToday ?? 0}/${goal} 篇 · 连续 ${data.readStreak ?? 0} 天`
   }
   if (els.statsGrid) {
     const tiles = [

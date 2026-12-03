@@ -67,7 +67,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Highlights and notes** — select text to highlight it (yellow / green / blue / red) and add a note. Anchors use quote + surrounding context, so a re-clip re-locates them automatically; missing text becomes stale instead of landing on the wrong sentence. Markdown export includes active annotations.
 - **Global highlight library** — “Highlights” in the top bar collects annotations from every clip, supports quote/note search and color filters, opens the matching article at the highlighted passage, and exports the current result as Markdown.
 - **Daily highlight review** — “Today’s review” in the highlights panel resurfaces up to five older highlights each day, preferring ones never reviewed or reviewed longest ago. “Got it” records a review count, “Skip” moves on, and “Open article” returns to the source passage. Fully local; no model call.
-- **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, a 14-day clipping activity chart (click a bar to filter by date), plus top tags and source sites that filter the list when clicked.
+- **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, a 14-day clipping activity chart (click a bar to filter by date), plus top tags and source sites that filter the list when clicked. It also shows today’s read count against `DSH_READING_INBOX_DAILY_GOAL` and the consecutive-day reading streak.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title, tags and annotations are boosted, annotation quotes and notes are searchable, and matched terms are highlighted in results. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `is:pinned`, `is:bookmark`, `collection:reading-list`, `site:example.com`, `feed:feed-name`, `date:2026-12-01`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note`, `has:image`; results include a matched snippet; save frequent queries as views and rename them. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
 - **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_tags`, `reading_stats`, `reading_audit`, `reading_collections`, `reading_export`, `reading_import`, `reading_import_feed`, `reading_feeds`, `reading_repair`, `reading_read`, `reading_update`, `reading_bulk`, `reading_trash`, `reading_highlight`, `reading_enrich`, `reading_digest`.
@@ -87,7 +87,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.100.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.101.0`.
 
 From GitHub:
 
@@ -138,6 +138,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 27. Ask the agent “what do my saved articles say about X?” and it can call `reading_evidence` for cited passages. Deep links (`?open=<id>&quote=<text>` or `?annotation=<id>`) open the reader, highlight the quote or jump to the annotation.
 28. In “Highlights”, click “Today’s review” to see up to five older highlights. “Got it” records a review, “Skip” moves to the next one, and “Open article” returns to the source passage. Review counts are stored in the local annotation file.
 29. Click “Obsidian” in the top bar to download `dsh-reading-inbox-obsidian.zip`; unzip it and put the `阅读箱/` folder into your vault. Notes carry frontmatter, annotations and working relative paths to local images.
+30. “Stats” shows today’s read count against `DSH_READING_INBOX_DAILY_GOAL` (default 3) and the consecutive-day streak. Marking an article read or reaching 100% records the day.
 
 ### Ask the agent
 
@@ -211,6 +212,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
 | `DSH_READING_INBOX_IMAGE_REFERER` | `on` | Referer policy for image downloads; set `off` to disable it entirely (privacy-first). Default sends the full article URL same-origin and only the origin cross-origin |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
+| `DSH_READING_INBOX_DAILY_GOAL` | `3` | Daily reading goal in articles for the stats panel |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
 | `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.42 ...` | User-Agent for fetches |
 | `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
@@ -283,7 +285,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 207 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 208 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -300,7 +302,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.100.0 is deliberately small:
+0.101.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -384,6 +386,7 @@ Layout:
 - [x] Daily highlight review (up to five older highlights per day, preferring never/long-unreviewed; review counts, skip and open-article actions).
 - [x] Obsidian export (one Markdown note per article with frontmatter/annotations, image attachments and a backlink index in one ZIP).
 - [x] Reading stats panel (“Stats” shows status/word/annotation/collection/trash counts, top tags and source sites; click to filter).
+- [x] Reading goal and streak (today’s read count vs. `DSH_READING_INBOX_DAILY_GOAL`, plus consecutive-day streak).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).
 - [x] Tag input autocomplete shared by clip, paste, bulk add/remove and detail editing.

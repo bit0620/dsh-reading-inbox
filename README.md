@@ -68,7 +68,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
 - **全局高亮库**：顶栏“高亮”汇总所有文章的批注，支持搜索引文/笔记、按颜色筛选，点击直接打开对应文章并定位到高亮；可把当前筛选结果导出为 Markdown。
 - **每日高亮回顾**：高亮面板里的“今日回顾”每天挑最多 5 条旧高亮重新展示，优先从未回顾或很久没回顾的条目；点“已掌握”记录回顾次数，点“跳过”看下一条，点“打开原文”回到出处。纯本地，不调用模型。
-- **阅读统计**：顶栏“统计”展示各状态文章数、总字数、批注/合集/回收站数量、最近 14 天收藏活动（点柱子按日期筛选），以及常用标签和来源站点，点标签或站点可直接筛选列表。
+- **阅读统计**：顶栏“统计”展示各状态文章数、总字数、批注/合集/回收站数量、最近 14 天收藏活动（点柱子按日期筛选），以及常用标签和来源站点，点标签或站点可直接筛选列表；同时显示今日已读 X / `DSH_READING_INBOX_DAILY_GOAL` 篇和连续阅读天数。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题、标签和批注权重更高，正文和批注引文/笔记都能搜到；搜索结果里的命中词会高亮。纯本地，不调用模型。
 - **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`is:pinned`、`is:bookmark`、`collection:阅读清单`、`site:example.com`、`feed:订阅名`、`date:2026-12-01`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`、`has:note`、`has:image`；结果带命中 snippet；常用查询可存成视图并重命名，Agent 可先调用 `reading_views` 查看名称，再把 `view` 传给 `reading_search` / `reading_list` 复用。
 - **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_tags`、`reading_stats`、`reading_audit`、`reading_collections`、`reading_export`、`reading_import`、`reading_import_feed`、`reading_feeds`、`reading_repair`、`reading_read`、`reading_update`、`reading_bulk`、`reading_trash`、`reading_highlight`、`reading_enrich`、`reading_digest`。
@@ -88,7 +88,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.100.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.101.0`。
 
 直接从 GitHub 安装：
 
@@ -139,6 +139,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 27. 问 Agent “我收藏的文章里关于 X 是怎么说的”时，Agent 可以调用 `reading_evidence` 得到带出处和 Markdown 引用的原文段落；引用里的深链 `?open=<id>&quote=<引文>` 会打开阅读箱并定位高亮该句，批注命中的深链会直接定位到批注。
 28. 顶栏“高亮”→“今日回顾”会每天挑最多 5 条旧高亮；点“已掌握”记一次回顾，点“跳过”换下一条，点“打开原文”回到出处。回顾记录保存在本地批注文件里。
 29. 顶栏“Obsidian”会下载一个 `dsh-reading-inbox-obsidian.zip`；解压后把 `阅读箱/` 文件夹放进 Obsidian 库即可，文章带 frontmatter、批注和可用的本地图片相对路径。
+30. 顶栏“统计”会显示今日已读篇数（目标由 `DSH_READING_INBOX_DAILY_GOAL` 设置，默认 3）和连续阅读天数；标记已读或读到 100% 会记入当天。
 
 ### 让 Agent 帮你
 
@@ -212,6 +213,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | 单篇最多本地化图片数 |
 | `DSH_READING_INBOX_IMAGE_REFERER` | `on` | 图片下载的 Referer 策略；设为 `off` 可完全关闭（隐私优先）。默认同源发送完整文章 URL，第三方只发送站点 origin |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | AI 摘要最多送入模型的正文字符数 |
+| `DSH_READING_INBOX_DAILY_GOAL` | `3` | 统计面板的每日阅读目标篇数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
 | `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.42 ...` | 抓取时的 User-Agent |
 | `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
@@ -284,7 +286,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 207 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 208 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -301,7 +303,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.100.0，刻意不做大而全：
+当前版本是 0.101.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -388,6 +390,7 @@ npm run verify         # 端到端自检
 - [x] 每日高亮回顾（高亮面板每天挑最多 5 条旧高亮，优先未回顾/久未回顾；记录回顾次数，可跳过或打开原文）。
 - [x] Obsidian 导出（每篇一个带 frontmatter/批注的 Markdown，图片附件与双链索引一起打包）。
 - [x] 阅读统计面板（顶栏“统计”展示状态/字数/批注/合集/回收站、常用标签和来源站点，可点击筛选）。
+- [x] 阅读目标与连续阅读（统计面板显示今日已读/目标篇数和连续天数，目标由 `DSH_READING_INBOX_DAILY_GOAL` 配置）。
 
 ## 许可
 

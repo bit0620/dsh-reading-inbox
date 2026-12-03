@@ -63,6 +63,14 @@ function localDayString(date = new Date()) {
   return `${year}-${month}-${day}`
 }
 
+function markReadDay(meta, date = new Date()) {
+  const day = localDayString(date)
+  const days = (Array.isArray(meta.readDays) ? meta.readDays : [])
+    .filter(value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value))
+  if (days.includes(day)) return
+  meta.readDays = [...days, day].sort().slice(-3_660)
+}
+
 function digest(value, length = 12) {
   return createHash('sha256').update(String(value)).digest('hex').slice(0, length)
 }
@@ -1821,7 +1829,10 @@ export class ReadingInbox {
     meta.progress = next
     if (next.percent > 0 || next.offset > 0) {
       if (meta.status === 'unread') meta.status = 'reading'
-      if (next.percent >= 100 && meta.status !== 'archived') meta.status = 'read'
+      if (next.percent >= 100 && meta.status !== 'archived') {
+        if (meta.status !== 'read') markReadDay(meta)
+        meta.status = 'read'
+      }
     }
     await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
     await this.persist()
@@ -2954,6 +2965,7 @@ export class ReadingInbox {
       if (!STATUSES.has(patch.status)) {
         throw new Error(`无效状态：${patch.status}；可选 unread/reading/read/archived`)
       }
+      if (patch.status === 'read' && meta.status !== 'read') markReadDay(meta)
       meta.status = patch.status
     }
     if (patch.tags !== undefined) {
@@ -3117,6 +3129,8 @@ export class ReadingInbox {
     const tags = new Map()
     const sites = new Map()
     const activityCounts = new Map()
+    const readDayCounts = new Map()
+    const readDays = new Set()
     let words = 0
     let annotations = 0
     for (const item of this._clips) {
@@ -3128,17 +3142,40 @@ export class ReadingInbox {
       if (site !== '') sites.set(site, (sites.get(site) ?? 0) + 1)
       const day = String(item.clippedAt ?? '').slice(0, 10)
       if (day !== '') activityCounts.set(day, (activityCounts.get(day) ?? 0) + 1)
+      for (const readDay of Array.isArray(item.readDays) ? item.readDays : []) {
+        if (typeof readDay !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(readDay)) continue
+        readDays.add(readDay)
+        readDayCounts.set(readDay, (readDayCounts.get(readDay) ?? 0) + 1)
+      }
     }
     const activity = []
+    const readActivity = []
     for (let index = 13; index >= 0; index -= 1) {
-      const day = new Date(Date.now() - index * 86_400_000).toISOString().slice(0, 10)
+      const date = new Date(Date.now() - index * 86_400_000)
+      const day = date.toISOString().slice(0, 10)
       activity.push({ date: day, count: activityCounts.get(day) ?? 0 })
+      const localDay = localDayString(date)
+      readActivity.push({ date: localDay, count: readDayCounts.get(localDay) ?? 0 })
+    }
+    const today = localDayString()
+    const readToday = this._clips.filter(item =>
+      Array.isArray(item.readDays) && item.readDays.includes(today)).length
+    let readStreak = 0
+    const cursor = new Date()
+    if (!readDays.has(localDayString(cursor))) cursor.setDate(cursor.getDate() - 1)
+    while (readDays.has(localDayString(cursor))) {
+      readStreak += 1
+      cursor.setDate(cursor.getDate() - 1)
     }
     return {
       ...counts,
       words,
       annotations,
       activity,
+      readActivity,
+      readToday,
+      readStreak,
+      dailyGoal: this.config.dailyGoal || 3,
       collections: this._collections.length,
       trash: this._trash.length,
       tags: [...tags.entries()]

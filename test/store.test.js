@@ -1862,6 +1862,30 @@ test('stats summarize words, annotations, collections and sites', async (t) => {
   assert.equal((await inbox.list({ q: `date:${stats.activity.at(-1).date}` })).total, 1)
 })
 
+test('reading goal tracks today and a consecutive-day streak', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-goal-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_DAILY_GOAL: '2',
+  }))
+  const first = await inbox.saveText({ title: '目标一', text: '第一段正文。' })
+  const second = await inbox.saveText({ title: '目标二', text: '第二段正文。' })
+  await inbox.update(first.id, { status: 'read' })
+  let stats = await inbox.stats()
+  assert.equal(stats.dailyGoal, 2)
+  assert.equal(stats.readToday, 1)
+  assert.equal(stats.readStreak, 1)
+  assert.equal(stats.readActivity.length, 14)
+  assert.equal(stats.readActivity.at(-1).count, 1)
+
+  await inbox.update(first.id, { status: 'read' })
+  await inbox.saveProgress(second.id, { percent: 100, offset: 1 })
+  stats = await inbox.stats()
+  assert.equal(stats.readToday, 2)
+  assert.equal(stats.readStreak, 1)
+})
+
 test('imports and exports OPML feed subscriptions', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

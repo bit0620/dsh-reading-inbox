@@ -563,6 +563,9 @@ export function registerTools(ctx, { inbox }) {
           archived: { type: 'integer' },
           words: { type: 'integer' },
           annotations: { type: 'integer' },
+          readToday: { type: 'integer' },
+          readStreak: { type: 'integer' },
+          dailyGoal: { type: 'integer' },
           collections: { type: 'integer' },
           trash: { type: 'integer' },
           tags: {
@@ -590,6 +593,7 @@ export function registerTools(ctx, { inbox }) {
         const lines = [
           `共 ${value.all} 篇：未读 ${value.unread} / 在读 ${value.reading} / 已读 ${value.read} / 归档 ${value.archived}`,
           `约 ${value.words} 字 · ${value.annotations} 批注 · ${value.collections} 合集 · 回收站 ${value.trash} 篇`,
+          `今日已读 ${value.readToday ?? 0} / ${value.dailyGoal ?? 3} 篇 · 连续阅读 ${value.readStreak ?? 0} 天`,
         ]
         if (value.tags.length > 0) lines.push(`热门标签：${value.tags.slice(0, 8).map(tag => `${tag.name}(${tag.count})`).join('、')}`)
         if (value.sites.length > 0) lines.push(`主要来源：${value.sites.slice(0, 5).map(site => `${site.name}(${site.count})`).join('、')}`)
