@@ -252,6 +252,7 @@ const els = {
   digestGenerate: $('#digest-generate'),
   digestCopy: $('#digest-copy'),
   digestOutput: $('#digest-output'),
+  linkCheckResults: $('#link-check-results'),
   answerToggle: $('#answer-toggle'),
   answerPanel: $('#answer-panel'),
   answerClose: $('#answer-close'),
@@ -2068,6 +2069,34 @@ async function generateDigest() {
   }
 }
 
+function renderLinkCheckResults(results) {
+  if (!els.linkCheckResults) return
+  const broken = (Array.isArray(results) ? results : []).filter(result => result?.ok !== true)
+  els.linkCheckResults.replaceChildren()
+  if (broken.length === 0) {
+    els.linkCheckResults.hidden = true
+    return
+  }
+  const heading = document.createElement('p')
+  heading.className = 'link-check-heading'
+  heading.textContent = `异常链接 ${broken.length} 个`
+  els.linkCheckResults.append(heading)
+  for (const result of broken) {
+    const link = document.createElement('a')
+    link.className = 'link-check-item'
+    link.href = result.url
+    link.target = '_blank'
+    link.rel = 'noopener noreferrer'
+    const title = document.createElement('strong')
+    title.textContent = result.title || result.url
+    const meta = document.createElement('span')
+    meta.textContent = result.error || `HTTP ${result.status || '异常'}`
+    link.append(title, meta)
+    els.linkCheckResults.append(link)
+  }
+  els.linkCheckResults.hidden = false
+}
+
 function filterByStatsSite(site) {
   setStatsOpen(false)
   els.search.value = `site:${site}`
@@ -3709,6 +3738,7 @@ if (els.linkCheck) {
     els.linkCheck.textContent = '检查中…'
     try {
       const data = await api('/links/check', { method: 'POST', body: JSON.stringify({ limit: 100 }) })
+      renderLinkCheckResults(data.results)
       toast(`链接检查：${data.checked} 个，${data.broken} 个异常`)
     } catch (error) {
       toast(error.message, true)

@@ -2254,6 +2254,45 @@ mark.find-match {
 
 .digest-output[hidden] { display: none; }
 
+.link-check-results {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.link-check-results[hidden] { display: none; }
+
+.link-check-heading {
+  margin: 0;
+  color: var(--danger, #b42318);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.link-check-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.link-check-item:hover { border-color: var(--accent); }
+
+.link-check-item span {
+  color: var(--muted);
+  font-size: 11px;
+  word-break: break-all;
+}
+
 .answer-card {
   display: flex;
   flex-direction: column;
