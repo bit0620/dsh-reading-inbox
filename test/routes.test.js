@@ -1016,6 +1016,35 @@ test('digest API forwards limit and returns markdown', async () => {
   assert.deepEqual(received, { ids: undefined, limit: 5 })
 })
 
+test('answer API validates the question and returns citations', async () => {
+  const received = []
+  const inbox = {
+    async answer(question, options) {
+      received.push([question, options])
+      return {
+        answer: '本地优先让数据留在本机。',
+        citations: [{ number: 1, title: '本地优先', deepLink: '/dsh-reading-inbox/?open=clip-1', text: '证据' }],
+        provider: 'fake',
+        model: 'fake-1',
+        evidenceCount: 1,
+      }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const missing = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/answer', 'POST', {}))
+  assert.equal(missing.status, 400)
+  const response = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/answer', 'POST', {
+    question: '为什么？',
+    limit: 5,
+    maxChars: 2000,
+  }))
+  assert.equal(response.status, 200)
+  const body = JSON.parse(response.body)
+  assert.equal(body.answer, '本地优先让数据留在本机。')
+  assert.equal(body.citations.length, 1)
+  assert.deepEqual(received, [['为什么？', { limit: 5, maxChars: 2000 }]])
+})
+
 test('backups API lists and restores backups', async () => {
   let restoredName
   const inbox = {

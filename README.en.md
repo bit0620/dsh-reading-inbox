@@ -58,7 +58,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. Tag inputs autocomplete from existing tags. The agent can manage tags with `reading_tags`.
 - **Automation rules** — the “Rules” panel lets you create, edit, enable/disable and delete keyword rules matching title/URL/site/body (any/all) and automatically add tags, set status, pin or add new clips to a collection; preview matches and apply the current rules to existing clips. Rules live in `rules.json` and apply to new clips by default. The agent can manage them with `reading_rules`.
 - **Link health check** — the agent can call `reading_links` to check saved URLs for 404/410/timeouts and surface link rot before it becomes a problem; the Stats panel also has a “Check links” button for the latest 100 clips.
-- **AI evidence answer** — the agent can call `reading_answer` to retrieve evidence and ask the DSH default model for an answer grounded only in those passages, returning citation deep links; it says so when evidence is missing.
+- **AI evidence answer** — the top-bar “Ask” panel or the agent’s `reading_answer` retrieves evidence and asks the DSH default model for an answer grounded only in those passages, returning citation deep links; it says so when evidence is missing.
 - **List sorting** — sort by newest, oldest, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
 - **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
 - **Browser bookmarklet** — the “Bookmark” panel provides two drag-to-bookmarks-bar buttons: clip the current page automatically, or fill the paste-text panel with the current selection, without a browser extension.
@@ -93,7 +93,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.117.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.118.0`.
 
 From GitHub:
 
@@ -305,7 +305,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 231 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 232 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -322,7 +322,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.117.0 is deliberately small:
+0.118.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.

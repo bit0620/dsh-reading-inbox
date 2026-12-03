@@ -252,6 +252,16 @@ const els = {
   digestGenerate: $('#digest-generate'),
   digestCopy: $('#digest-copy'),
   digestOutput: $('#digest-output'),
+  answerToggle: $('#answer-toggle'),
+  answerPanel: $('#answer-panel'),
+  answerClose: $('#answer-close'),
+  answerForm: $('#answer-form'),
+  answerQuestion: $('#answer-question'),
+  answerSubmit: $('#answer-submit'),
+  answerStatus: $('#answer-status'),
+  answerResult: $('#answer-result'),
+  answerText: $('#answer-text'),
+  answerCitations: $('#answer-citations'),
   backupZip: $('#backup-zip'),
   backupRestore: $('#backup-restore'),
   backupPanel: $('#backup-panel'),
@@ -1598,6 +1608,7 @@ function setHighlightsOpen(open) {
   if (els.highlightsPanel) els.highlightsPanel.hidden = !open
   if (els.highlightsToggle) els.highlightsToggle.classList.toggle('active', open)
   if (open) {
+    setAnswerOpen(false)
     void setStatsOpen(false)
     void setBackupPanelOpen(false)
     void setReviewOpen(false)
@@ -1715,6 +1726,7 @@ function setOnboardingOpen(open) {
   if (els.onboardingPanel) els.onboardingPanel.hidden = !open
   if (els.onboardingToggle) els.onboardingToggle.classList.toggle('active', open)
   if (open) {
+    setAnswerOpen(false)
     void setReviewOpen(false)
     void setStatsOpen(false)
     setHighlightsOpen(false)
@@ -1728,6 +1740,7 @@ function setShortcutsOpen(open) {
   if (els.shortcutsPanel) els.shortcutsPanel.hidden = !open
   if (els.shortcutsToggle) els.shortcutsToggle.classList.toggle('active', open)
   if (open) {
+    setAnswerOpen(false)
     void setReviewOpen(false)
     void setStatsOpen(false)
     setHighlightsOpen(false)
@@ -1787,6 +1800,7 @@ async function setReviewOpen(open) {
   if (els.reviewPanel) els.reviewPanel.hidden = !open
   if (els.reviewToggle) els.reviewToggle.classList.toggle('active', open)
   if (open) {
+    setAnswerOpen(false)
     void setStatsOpen(false)
     setHighlightsOpen(false)
     void setBackupPanelOpen(false)
@@ -1962,11 +1976,26 @@ async function setRulesOpen(open) {
   }
 }
 
+function setAnswerOpen(open) {
+  if (els.answerPanel) els.answerPanel.hidden = !open
+  if (els.answerToggle) els.answerToggle.classList.toggle('active', open)
+  if (open) {
+    void setStatsOpen(false)
+    setHighlightsOpen(false)
+    void setBackupPanelOpen(false)
+    void setReviewOpen(false)
+    void setOnboardingOpen(false)
+    setShortcutsOpen(false)
+    setTimeout(() => els.answerQuestion?.focus(), 0)
+  }
+}
+
 async function setStatsOpen(open) {
   state.statsOpen = open
   if (els.statsPanel) els.statsPanel.hidden = !open
   if (els.statsToggle) els.statsToggle.classList.toggle('active', open)
   if (open) {
+    setAnswerOpen(false)
     setHighlightsOpen(false)
     void setBackupPanelOpen(false)
     void setReviewOpen(false)
@@ -1974,6 +2003,48 @@ async function setStatsOpen(open) {
     setShortcutsOpen(false)
     await loadStats()
     renderStatsPanel()
+  }
+}
+
+async function askLibrary(event) {
+  event.preventDefault()
+  if (!els.answerQuestion || !els.answerText || !els.answerCitations) return
+  const question = els.answerQuestion.value.trim()
+  if (question === '') {
+    els.answerQuestion.focus()
+    return
+  }
+  if (els.answerSubmit) els.answerSubmit.disabled = true
+  if (els.answerStatus) els.answerStatus.textContent = '检索证据并请求模型…'
+  try {
+    const data = await api('/answer', {
+      method: 'POST',
+      body: JSON.stringify({ question }),
+    })
+    els.answerText.textContent = data.answer || '（模型返回为空）'
+    els.answerCitations.replaceChildren()
+    for (const citation of Array.isArray(data.citations) ? data.citations : []) {
+      const link = document.createElement('a')
+      link.className = 'answer-citation'
+      link.href = citation.deepLink || '#'
+      const title = document.createElement('strong')
+      title.textContent = `[${citation.number}] 《${citation.title}》`
+      const excerpt = document.createElement('span')
+      excerpt.textContent = citation.text || ''
+      link.append(title, excerpt)
+      els.answerCitations.append(link)
+    }
+    els.answerResult.hidden = false
+    if (els.answerStatus) {
+      els.answerStatus.textContent = data.evidenceCount > 0
+        ? `引用证据 ${data.evidenceCount} 条${data.provider ? ` · ${data.provider}/${data.model}` : ''}`
+        : '没有找到相关段落'
+    }
+  } catch (error) {
+    toast(error.message, true)
+    if (els.answerStatus) els.answerStatus.textContent = ''
+  } finally {
+    if (els.answerSubmit) els.answerSubmit.disabled = false
   }
 }
 
@@ -3629,6 +3700,9 @@ if (els.reviewList) {
   })
 }
 if (els.statsClose) els.statsClose.addEventListener('click', () => { void setStatsOpen(false) })
+if (els.answerToggle) els.answerToggle.addEventListener('click', () => { setAnswerOpen(els.answerPanel?.hidden !== false) })
+if (els.answerClose) els.answerClose.addEventListener('click', () => { setAnswerOpen(false) })
+if (els.answerForm) els.answerForm.addEventListener('submit', event => { void askLibrary(event) })
 if (els.linkCheck) {
   els.linkCheck.addEventListener('click', async () => {
     els.linkCheck.disabled = true
@@ -3909,6 +3983,7 @@ async function setBackupPanelOpen(open) {
   if (els.backupPanel) els.backupPanel.hidden = !open
   if (els.backupRestore) els.backupRestore.classList.toggle('active', open)
   if (open) {
+    setAnswerOpen(false)
     setStatsOpen(false)
     setHighlightsOpen(false)
     void setReviewOpen(false)
@@ -4724,6 +4799,10 @@ document.addEventListener('keydown', event => {
     }
     hideSelectionToolbar()
     hideViewForm()
+    if (els.answerPanel && !els.answerPanel.hidden) {
+      setAnswerOpen(false)
+      return
+    }
     if (state.shortcutsOpen) {
       setShortcutsOpen(false)
       return

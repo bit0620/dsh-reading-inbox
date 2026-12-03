@@ -42,6 +42,7 @@
       <button type="button" id="highlights-toggle" class="button">高亮</button>
       <button type="button" id="review-toggle" class="button">今日</button>
       <button type="button" id="stats-toggle" class="button">统计</button>
+      <button type="button" id="answer-toggle" class="button">问答</button>
       <button type="button" id="trash-toggle" class="button">回收站</button>
       <button type="button" id="onboarding-toggle" class="button">引导</button>
       <button type="button" id="shortcuts-toggle" class="button" title="键盘快捷键（?）" aria-label="键盘快捷键">?</button>
@@ -243,6 +244,29 @@
             <h4>来源站点</h4>
             <div id="stats-sites" class="stats-sites"></div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="answer-panel" class="text-panel" hidden>
+      <div class="answer-card">
+        <div class="stats-head">
+          <div>
+            <h3>AI 问答</h3>
+            <p>从已收藏文章里检索证据并用默认模型回答；引用可点击打开原文。</p>
+          </div>
+          <button type="button" id="answer-close" class="button ghost">关闭</button>
+        </div>
+        <form id="answer-form" class="answer-form">
+          <textarea id="answer-question" rows="3" placeholder="问阅读箱：例如「本地优先软件有哪些优点？」"></textarea>
+          <div class="answer-form-actions">
+            <button type="submit" id="answer-submit" class="button primary">提问</button>
+            <span id="answer-status" class="answer-status"></span>
+          </div>
+        </form>
+        <div id="answer-result" class="answer-result" hidden>
+          <p id="answer-text"></p>
+          <div id="answer-citations" class="answer-citations"></div>
         </div>
       </div>
     </section>

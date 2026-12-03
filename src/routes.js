@@ -252,6 +252,19 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, ...result })
   }
 
+  if (segments[0] === 'answer' && segments.length === 1) {
+    if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+    const body = await readJsonBody(req)
+    if (typeof body.question !== 'string' || body.question.trim() === '') {
+      return writeError(res, 400, '缺少 question')
+    }
+    const result = await inbox.answer(body.question, {
+      limit: body.limit,
+      maxChars: body.maxChars,
+    })
+    return writeJson(res, 200, { ok: true, ...result })
+  }
+
   if (segments[0] === 'backup' && segments.length === 1) {
     if (method !== 'POST') return writeError(res, 405, 'method not allowed')
     const body = await readJsonBody(req)
