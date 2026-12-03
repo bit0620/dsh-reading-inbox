@@ -474,6 +474,54 @@ test('clip with local assets stores images and provenance', async (t) => {
   assert.deepEqual(await readFile(join(dir, 'clips', clip.id, 'assets', file)), image)
 })
 
+test('local image downloads use the canonical article URL as Referer', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-referer-'))
+  const image = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nJ8AAAAASUVORK5CYII=',
+    'base64',
+  )
+  let imageReferer = ''
+  const imageServer = createServer((req, res) => {
+    if (req.url !== '/image.png') {
+      res.writeHead(404)
+      res.end()
+      return
+    }
+    imageReferer = String(req.headers.referer ?? '')
+    res.writeHead(200, { 'content-type': 'image/png' })
+    res.end(image)
+  })
+  const imagePort = await listen(imageServer)
+  const articleServer = createServer((_req, res) => {
+    const html = `<!doctype html><html><head><title>防盗链图片</title>
+      <link rel="canonical" href="http://127.0.0.1:${imagePort}/canonical-article">
+      </head><body><article>
+      <h1>防盗链图片</h1><p>${'这是文章正文，用来验证图片下载会带上正确的 Referer。'.repeat(8)}</p>
+      <img src="/image.png" alt="防盗链">
+    </article></body></html>`
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(html)
+  })
+  const articlePort = await listen(articleServer)
+  t.after(async () => {
+    await new Promise(resolve => imageServer.close(resolve))
+    await new Promise(resolve => articleServer.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  const clip = await inbox.clip(`http://127.0.0.1:${articlePort}/article`, { assets: 'local' })
+  assert.equal(imageReferer, `http://127.0.0.1:${imagePort}/canonical-article`)
+  const meta = JSON.parse(await readFile(join(dir, 'clips', clip.id, 'meta.json'), 'utf8'))
+  assert.equal(meta.assets.length, 1)
+  const markdown = await readFile(join(dir, 'clips', clip.id, 'article.md'), 'utf8')
+  assert.match(markdown, /assets\/[a-f0-9]{64}\.png/)
+})
+
 test('enrich stores summary and replaces its own auto tags', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-ai-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

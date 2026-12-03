@@ -122,6 +122,20 @@ function bareHostname(hostname) {
 }
 
 /**
+ * Whether a hostname is obviously local/internal, without doing DNS. Used for
+ * privacy decisions (such as whether an article origin may be sent as a
+ * Referer to a third-party image host), not as the SSRF fence.
+ */
+export function isPrivateHostname(hostname) {
+  const host = bareHostname(String(hostname ?? ''))
+  if (host === '') return true
+  if (BLOCKED_HOSTS.has(host)) return true
+  if (BLOCKED_HOST_SUFFIXES.some(suffix => host.endsWith(suffix))) return true
+  if (net.isIP(host) !== 0) return isPrivateIp(host)
+  return false
+}
+
+/**
  * Resolve and reject hosts that point at loopback, private networks, link-local,
  * CGNAT, multicast, or cloud metadata endpoints. This is the SSRF fence for
  * `reading_clip`: the URL comes from a model, so it must be treated as hostile.

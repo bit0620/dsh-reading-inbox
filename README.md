@@ -31,6 +31,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown、CSV、EPUB 或完整 ZIP（本地图片一并打包）；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入或用“批量 URL”一次粘贴多行网址。
 - **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
+- **中文站点适配**：公众号、知乎、CSDN、掘金、简书优先使用各自的正文容器，减少导航和评论噪声；自动识别 `data-src`、`data-original`、`data-actualsrc`、`srcset` 等懒加载图片以及 noscript 回退图；下载图片时按浏览器默认策略发送 Referer（同源完整 URL，第三方只发 origin），降低图片 CDN 403。
 - **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；批量模式可对选中文章批量生成（单次最多 20 篇，会先确认）；统计面板可生成“AI 阅读简报”并一键复制；摘要与标签都会进入检索，Agent 可调用 `reading_enrich` 或 `reading_digest`。没有配置默认模型时按钮隐藏/禁用，其余功能不受影响。
 - **阅读进度与续读**：滚动时自动记录百分比、字符偏移和最多 80 字的引文锚点；重新打开文章会回到上次位置，列表显示进度条和百分比。开始阅读会自动从“未读”转为“在读”，滚动到 100% 自动标记“已读”（归档状态不被覆盖）；详情页可“重置进度”。
 - **标签来源**：标签会记录是手动添加、默认标签、网页自动提取还是 AI 生成；详情和列表里 AI 标签带 AI 徽标，鼠标悬停可看来源。重新生成摘要时只替换 AI 来源的标签，手动标签不会被覆盖。
@@ -76,7 +77,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.87.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.88.0`。
 
 直接从 GitHub 安装：
 
@@ -182,6 +183,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `DSH_READING_INBOX_ASSETS` | `remote` | 设为 `local` 时默认下载正文图片到 clip 的 `assets/`；也可以单次用 `reading_clip` 的 `assets` 参数或界面“本地图片”勾选 |
 | `DSH_READING_INBOX_ASSET_MAX_BYTES` | `5242880` | 单张图片最大字节数 |
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | 单篇最多本地化图片数 |
+| `DSH_READING_INBOX_IMAGE_REFERER` | `on` | 图片下载的 Referer 策略；设为 `off` 可完全关闭（隐私优先）。默认同源发送完整文章 URL，第三方只发送站点 origin |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | AI 摘要最多送入模型的正文字符数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
 | `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.42 ...` | 抓取时的 User-Agent |
@@ -255,7 +257,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 149 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 157 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -272,10 +274,11 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.87.0，刻意不做大而全：
+当前版本是 0.88.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
+- [x] 中文站点正文适配（公众号/知乎/CSDN/掘金/简书容器）与懒加载图片（`data-*` / `srcset` / noscript / Referer）。
 - [ ] 暂不支持 PDF；PDF 请用 `dsh-pdf-mineru` 或文档阅读插件。
 - [x] 浏览器书签 HTML 导入（占位条目 + 详情页一键抓取）。
 - [ ] 暂无浏览器扩展；已有 URL、粘贴文本、JSON/书签/RSS 导入、书签工具和 Agent 工具。

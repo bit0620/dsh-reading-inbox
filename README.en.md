@@ -30,6 +30,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Import/export** — download all clips as JSON (optionally with original HTML), one Markdown, CSV, EPUB or full ZIP file (local images bundled); import JSON to restore clips, annotations and saved views, select multiple `.md` files, or paste multiple URLs into “Bulk URLs”.
 - **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
+- **Chinese-site adaptation** — WeChat, Zhihu, CSDN, Juejin and Jianshu articles use their dedicated content containers to cut navigation/comment noise; lazy images from `data-src`, `data-original`, `data-actualsrc`, `srcset` and noscript fallbacks are recovered; image downloads send a browser-style Referer (full URL same-origin, origin only cross-origin) to avoid common CDN 403s.
 - **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; bulk mode can summarize selected clips (up to 20 at once, with confirmation); the stats panel can generate and copy an “AI reading digest”; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden/disabled and everything else still works.
 - **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage. Starting to read moves a clip from unread to reading; reaching 100% marks it read (archived stays archived); the detail view can reset progress.
 - **Tag sources** — every tag records whether it came from you, the default-tag setting, page extraction or AI. AI tags carry an “AI” badge in the list and detail view, hover shows the source, and regenerating a summary replaces only AI-sourced tags.
@@ -75,7 +76,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.87.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.88.0`.
 
 From GitHub:
 
@@ -181,6 +182,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_ASSETS` | `remote` | Set to `local` to download article images into the clip `assets/`; can also be set per clip with the `assets` tool argument or the UI checkbox |
 | `DSH_READING_INBOX_ASSET_MAX_BYTES` | `5242880` | Max bytes per image |
 | `DSH_READING_INBOX_ASSET_MAX_COUNT` | `50` | Max images localized per clip |
+| `DSH_READING_INBOX_IMAGE_REFERER` | `on` | Referer policy for image downloads; set `off` to disable it entirely (privacy-first). Default sends the full article URL same-origin and only the origin cross-origin |
 | `DSH_READING_INBOX_AI_MAX_CHARS` | `12000` | Max article characters sent to the model for a summary |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
 | `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.42 ...` | User-Agent for fetches |
@@ -254,7 +256,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 149 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill) and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 157 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -271,10 +273,11 @@ Layout:
 
 ## Limits and roadmap
 
-0.87.0 is deliberately small:
+0.88.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
+- [x] Chinese-site content roots (WeChat/Zhihu/CSDN/Juejin/Jianshu) and lazy images (`data-*` / `srcset` / noscript / Referer).
 - [ ] No PDF support; use `dsh-pdf-mineru` or a document reader for PDFs.
 - [x] Browser bookmark HTML import (placeholders with fetch-on-demand).
 - [ ] No browser extension yet; URL, paste-text, JSON/bookmark/RSS import, bookmarklet and agent tools are covered.

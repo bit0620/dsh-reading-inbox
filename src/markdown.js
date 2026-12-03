@@ -52,6 +52,193 @@ function isSafeHref(value) {
   }
 }
 
+const LAZY_IMAGE_ATTRIBUTES = [
+  'data-src',
+  'data-actualsrc',
+  'data-original',
+  'data-lazy-src',
+  'data-original-src',
+  'data-url',
+  'data-echo',
+  'data-lazy',
+]
+
+// Placeholder files commonly used by lazy-loading libraries. A real URL is
+// preferred through the data-* attributes when src points at one of these.
+const PLACEHOLDER_IMAGE_PATTERN = /(?:^|[/_.-])(?:blank|spacer|loading|placeholder|transparent|grey|pixel)\.(?:gif|png|jpe?g|svg)(?:[?#]|$)/i
+const GENERIC_LAZY_ATTRIBUTES = new Set(['data-url', 'data-echo', 'data-lazy'])
+const MAX_PICTURE_SOURCES = 8
+
+function looksLikeImageUrl(value) {
+  try {
+    const url = new URL(String(value), 'https://example.invalid/')
+    return /\.(?:jpe?g|png|gif|webp|avif|svg|bmp|ico)(?:$|[?#])/i.test(url.pathname)
+      || /(?:[?&](?:wx_fmt|format|fm|image|img|type)=)/i.test(url.search)
+  } catch {
+    return false
+  }
+}
+
+function usableImageSource(value) {
+  const text = String(value ?? '').trim()
+  if (text === '' || /^data:/i.test(text)) return false
+  if (/^(?:true|false|null|undefined|0|1)$/i.test(text)) return false
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(text)
+  return scheme === null || /^https?:/i.test(text)
+}
+
+function plausibleImageUrl(value) {
+  const text = String(value ?? '').trim()
+  if (!usableImageSource(text)) return false
+  if (/^(?:https?:)?\/\//i.test(text) || text.startsWith('/')) return true
+  return text.includes('/') || /\.[a-z0-9]{2,5}(?:[?#]|$)/i.test(text)
+}
+
+function bestSrcsetUrl(value) {
+  const entries = String(value ?? '').split(',').map(part => part.trim()).filter(Boolean)
+  let bestWidth = -1
+  let bestWidthUrl = ''
+  let bestDensity = -1
+  let bestDensityUrl = ''
+  for (const entry of entries) {
+    const [source, descriptor = ''] = entry.split(/\s+/)
+    if (!plausibleImageUrl(source)) continue
+    const width = /^(\d+)w$/i.exec(descriptor)
+    if (width !== null) {
+      if (Number(width[1]) >= bestWidth) {
+        bestWidth = Number(width[1])
+        bestWidthUrl = source
+      }
+      continue
+    }
+    const density = /^([\d.]+)x$/i.exec(descriptor)
+    const score = density ? Number(density[1]) : 0
+    if (score >= bestDensity) {
+      bestDensity = score
+      bestDensityUrl = source
+    }
+  }
+  return bestWidthUrl !== '' ? bestWidthUrl : bestDensityUrl
+}
+
+function sourceFromImageNode(node) {
+  const src = String(node.getAttribute?.('src') ?? '').trim()
+  const lazyClass = /\blazy\b/i.test(String(node.getAttribute?.('class') ?? ''))
+  if (!lazyClass && usableImageSource(src) && !PLACEHOLDER_IMAGE_PATTERN.test(src)) return src
+  for (const attribute of LAZY_IMAGE_ATTRIBUTES) {
+    const value = node.getAttribute?.(attribute)
+    if (!plausibleImageUrl(value)) continue
+    const text = String(value).trim()
+    if (GENERIC_LAZY_ATTRIBUTES.has(attribute) && !looksLikeImageUrl(text)) continue
+    return text
+  }
+  const srcset = bestSrcsetUrl(node.getAttribute?.('data-srcset') ?? node.getAttribute?.('srcset'))
+  if (srcset !== '') return srcset
+  const picture = node.closest?.('picture')
+  if (picture !== undefined && picture !== null) {
+    const sources = picture.querySelectorAll('source')
+    const limit = Math.min(sources.length, MAX_PICTURE_SOURCES)
+    for (let index = 0; index < limit; index += 1) {
+      const source = sources[index]
+      const candidate = bestSrcsetUrl(source.getAttribute?.('srcset') ?? source.getAttribute?.('data-srcset'))
+      if (candidate !== '') return candidate
+    }
+  }
+  return usableImageSource(src) ? src : ''
+}
+
+function isSingleImageElement(node) {
+  if (node === null) return false
+  const tag = String(node.tagName ?? '').toLowerCase()
+  if (tag === 'img' || tag === 'picture') return sourceFromImageNode(node) !== ''
+  const images = [...node.querySelectorAll?.('img') ?? []]
+  if (images.length !== 1) return false
+  if (sourceFromImageNode(images[0]) === '') return false
+  return String(node.textContent ?? '').replace(/\s+/g, '') === ''
+}
+
+function isTinyOrHiddenImage(node) {
+  const width = Number(node.getAttribute?.('width'))
+  const height = Number(node.getAttribute?.('height'))
+  if (Number.isFinite(width) && width > 0 && width <= 2) return true
+  if (Number.isFinite(height) && height > 0 && height <= 2) return true
+  const style = String(node.getAttribute?.('style') ?? '').toLowerCase()
+  return style.includes('display:none') || style.includes('visibility:hidden')
+}
+
+function hoistStandaloneNoscriptImages(document) {
+  const existingSources = new Set(
+    [...document.querySelectorAll('img')]
+      .filter(node => !node.closest?.('noscript'))
+      .map(node => sourceFromImageNode(node))
+      .filter(Boolean),
+  )
+  for (const noscript of [...document.querySelectorAll('noscript')]) {
+    const images = [...noscript.querySelectorAll('img')].filter(image => !isTinyOrHiddenImage(image))
+    if (images.length === 0) {
+      noscript.remove()
+      continue
+    }
+    // Readability already pairs one fallback image with a single preceding image.
+    if (images.length === 1 && isSingleImageElement(noscript.previousElementSibling)) continue
+    const additions = []
+    for (const image of images) {
+      const source = sourceFromImageNode(image)
+      if (source === '' || PLACEHOLDER_IMAGE_PATTERN.test(source) || existingSources.has(source)) continue
+      existingSources.add(source)
+      additions.push({ source, alt: image.getAttribute?.('alt') })
+    }
+    if (additions.length > 0) {
+      const wrapper = document.createElement('div')
+      for (const item of additions) {
+        const copy = document.createElement('img')
+        copy.setAttribute('src', item.source)
+        if (item.alt) copy.setAttribute('alt', item.alt)
+        wrapper.appendChild(copy)
+      }
+      noscript.parentNode?.insertBefore(wrapper, noscript)
+    }
+    noscript.remove()
+  }
+}
+
+function normalizeLazyImages(document) {
+  for (const node of document.querySelectorAll('img')) {
+    const source = sourceFromImageNode(node)
+    // Keep a data: placeholder when no real candidate exists: Readability's
+    // noscript handling uses the placeholder's presence to pair the fallback.
+    if (source !== '') node.setAttribute('src', source)
+  }
+}
+
+const SITE_CONTENT_PROFILES = [
+  { hosts: ['mp.weixin.qq.com'], selectors: ['#js_content', '.rich_media_content'] },
+  {
+    hosts: ['www.zhihu.com', 'zhuanlan.zhihu.com'],
+    selectors: ['.Post-RichTextContainer', '.RichText', '.Post-RichText'],
+  },
+  { hosts: ['blog.csdn.net'], selectors: ['#content_views', '.article_content'] },
+  { hosts: ['juejin.cn'], selectors: ['#article-content', '.article-content'] },
+  { hosts: ['www.jianshu.com'], selectors: ['article'] },
+]
+
+function applySiteContentRoot(document, url) {
+  let hostname = ''
+  try { hostname = new URL(url).hostname.toLowerCase() } catch { return }
+  const profile = SITE_CONTENT_PROFILES.find(item => item.hosts.includes(hostname))
+  if (profile === undefined) return
+  for (const selector of profile.selectors) {
+    const node = document.querySelector(selector)
+    if (node === null) continue
+    if (String(node.textContent ?? '').replace(/\s+/g, '').length < 80) continue
+    const body = document.body
+    if (body === null) return
+    while (body.firstChild) body.removeChild(body.firstChild)
+    body.appendChild(node)
+    return
+  }
+}
+
 function makeTurndown(baseUrl) {
   const turndown = new TurndownService({
     headingStyle: 'atx',
@@ -76,7 +263,7 @@ function makeTurndown(baseUrl) {
   turndown.addRule('absoluteImages', {
     filter: 'img',
     replacement(_content, node) {
-      const src = absoluteUrl(node.getAttribute?.('src'), baseUrl)
+      const src = absoluteUrl(node.getAttribute?.('src') ?? node.getAttribute?.('data-src'), baseUrl)
       if (src === '' || !/^https?:/i.test(src)) return ''
       const alt = String(node.getAttribute?.('alt') ?? '').replace(/\s+/g, ' ').trim()
       const title = String(node.getAttribute?.('title') ?? '').trim()
@@ -194,6 +381,9 @@ export function parseArticle(html, options = {}) {
   // mirror/local server does not bake its own origin into the saved copy.
   const articleBase = canonical !== '' ? canonical : url
   const articleDocument = parseHTML(withBaseHref(String(html ?? ''), articleBase)).document
+  applySiteContentRoot(articleDocument, url)
+  hoistStandaloneNoscriptImages(articleDocument)
+  normalizeLazyImages(articleDocument)
   let article = null
   try {
     article = new Readability(articleDocument, {

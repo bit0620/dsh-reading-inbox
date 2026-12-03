@@ -14,7 +14,16 @@ const autoFeedXml = `<?xml version="1.0"?><rss version="2.0"><channel><title>自
   <item><title>自动正文条目</title><link>/verify-auto-entry</link><description>自动摘要</description></item>
 </channel></rss>`
 const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-verify-'))
+const assetImage = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2nJ8AAAAASUVORK5CYII=',
+  'base64',
+)
 const server = createServer((req, res) => {
+  if ((req.url ?? '').startsWith('/image.png')) {
+    res.writeHead(200, { 'content-type': 'image/png' })
+    res.end(assetImage)
+    return
+  }
   if ((req.url ?? '').startsWith('/feed.xml')) {
     res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
     res.end(feedXml)
@@ -97,6 +106,11 @@ try {
   const tagDeleted = await inbox.deleteTag('verify-renamed')
   const localBackup = await inbox.backupNow()
   const backupList = await inbox.listBackups()
+  const assetClip = await inbox.clip(`http://127.0.0.1:${port}/asset-article`, {
+    tags: ['assets'],
+    assets: 'local',
+  })
+  const assetMeta = JSON.parse(await readFile(join(dir, 'clips', assetClip.id, 'meta.json'), 'utf8'))
   const audit = await inbox.audit()
   const checks = {
     clip: clip.duplicate === false && clip.title.length > 0,
@@ -139,6 +153,8 @@ try {
     audit: audit.ok === true && audit.checked >= 1,
     localBackup: localBackup.ok === true && localBackup.clips >= 1 && localBackup.bytes > 0
       && backupList.some(item => item.name === localBackup.relativePath.split('/').pop()),
+    assets: assetClip.images === 1 && assetMeta.assets.length === 1
+      && assetMeta.assets[0].path.startsWith('assets/'),
   }
   const result = {
     ok: Object.values(checks).every(Boolean),

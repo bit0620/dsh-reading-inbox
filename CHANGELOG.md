@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-03** — Chinese-site extraction: WeChat/Zhihu/CSDN/Juejin/Jianshu content roots, lazy `data-*`/srcset images, browser-style Referer for image downloads (0.88.0)
 - **2026-12-03** — per-subscription auto full text: feed chip toggle, refresh fetches new and pending entries in full (up to 10 per run, retried next refresh), keeps feed author/date, rejects pages shorter than the summary, failures stay as retryable placeholders; `reading_feeds update` (0.87.0)
 - **2026-12-03** — display name changed to 阅读箱; Chinese-first copy refresh (0.86.0)
 - **2026-12-01** `c5438ef` — feat: bulk export selected clips

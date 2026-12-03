@@ -70,6 +70,8 @@ dsh --profile inbox-web --no-open --port 4191
 3. 详情页里图片仍应正常显示；直接访问 `http://127.0.0.1:4191/dsh-reading-inbox/asset/<id>/<hash>.png` 应返回图片，非 `127.0.0.1` 来源应被 403 拒绝。
 4. 打开 `clips/<id>/meta.json`，`assets` 应列出图片，`provenance` 应包含 `finalUrl`、`status`、`contentType`、`charset`、`bytes`、`extractor`。
 5. 图片超过 `DSH_READING_INBOX_ASSET_MAX_BYTES`、或超过 `DSH_READING_INBOX_ASSET_MAX_COUNT` 时，不应整篇失败：图片被跳过并在 `provenance.warnings` 里记录。
+6. 剪藏一篇公众号、知乎或 CSDN 文章，正文不应混入导航、推荐或评论区；懒加载图片（`data-src`、`data-original`、`data-actualsrc`、`srcset` 或 noscript 回退）应恢复成真实图片地址。勾选“本地图片”后，这些图片也应下载到 `assets/`。
+7. 图片下载会按浏览器默认策略发送 Referer：同源使用完整文章 URL，第三方图片 CDN 只发送站点 origin；被防盗链拒绝的图片应在 `provenance.warnings` 里记录，而不是让整篇剪藏失败。
 
 ### 3.4 粘贴文本、导入与导出
 

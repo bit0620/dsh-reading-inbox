@@ -478,7 +478,7 @@ export class ReadingInbox {
 
     const fetchOne = async url => {
       try {
-        const fetched = await fetchBinary(url, this.config, { signal: options.signal })
+        const fetched = await fetchBinary(url, this.config, { signal: options.signal, referer: options.referer })
         const sha256 = createHash('sha256').update(fetched.buffer).digest('hex')
         const type = fetched.contentType.split(';')[0].trim().toLowerCase()
         const extension = ASSET_EXTENSIONS[type] ?? 'bin'
@@ -2031,7 +2031,10 @@ export class ReadingInbox {
       let assets = []
       let assetWarnings = []
       if (useAssets) {
-        const localized = await this.localizeAssets(id, markdown, { signal: options.signal })
+        const localized = await this.localizeAssets(id, markdown, {
+          signal: options.signal,
+          referer: parsed.canonicalUrl || fetched.finalUrl,
+        })
         markdown = localized.markdown
         assets = localized.assets
         assetWarnings = localized.warnings
@@ -2149,7 +2152,10 @@ export class ReadingInbox {
     let assets = []
     let assetWarnings = []
     if (useAssets) {
-      const localized = await this.localizeAssets(meta.id, markdown, { signal: options.signal })
+      const localized = await this.localizeAssets(meta.id, markdown, {
+        signal: options.signal,
+        referer: parsed.canonicalUrl || fetched.finalUrl,
+      })
       markdown = localized.markdown
       assets = localized.assets
       assetWarnings = localized.warnings
@@ -2247,7 +2253,10 @@ export class ReadingInbox {
           continue
         }
         try {
-          const fetched = await fetchBinary(asset.url, this.config, { signal: options.signal })
+          const fetched = await fetchBinary(asset.url, this.config, {
+            signal: options.signal,
+            referer: meta.canonicalUrl || meta.url,
+          })
           const sha256 = createHash('sha256').update(fetched.buffer).digest('hex')
           if (typeof asset.sha256 === 'string' && asset.sha256 !== '' && asset.sha256 !== sha256) {
             warnings.push({ url: asset.url, message: `图片内容与记录不一致：${file}` })
@@ -2263,7 +2272,10 @@ export class ReadingInbox {
       let markdown = body
       const remoteImages = (body.match(/!\[[^\]]*\]\(https?:\/\/[^)\s]+/g) ?? []).length
       if (options.dryRun !== true && remoteImages > 0) {
-        const localized = await this.localizeAssets(meta.id, markdown, { signal: options.signal })
+        const localized = await this.localizeAssets(meta.id, markdown, {
+          signal: options.signal,
+          referer: meta.canonicalUrl || meta.url,
+        })
         if (localized.markdown !== markdown) {
           markdown = localized.markdown
           await writeFile(join(this.dir, meta.articlePath), `${markdown.trim()}\n`, 'utf8')

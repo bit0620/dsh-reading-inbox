@@ -40,6 +40,104 @@ test('parseArticle extracts metadata and clean Markdown', () => {
   assert.ok(article.excerpt.length > 0)
 })
 
+test('parseArticle normalizes lazy-loaded image attributes', () => {
+  const text = '这是文章正文，用来验证懒加载图片能恢复成真实地址。'.repeat(12)
+  const html = `<!doctype html><html><head><title>懒加载图片</title></head><body><article>
+    <h1>懒加载图片</h1><p>${text}</p>
+    <img src="data:image/gif;base64,R0lGOD" data-src="https://mmbiz.qpic.cn/mmbiz_jpg/example/640?wx_fmt=jpeg" alt="data-src">
+    <img data-original="https://example.com/lazy-original.jpg" alt="data-original">
+    <img data-actualsrc="https://example.com/lazy-actual.jpg" alt="data-actualsrc">
+    <img srcset="https://example.com/small.jpg 480w, https://example.com/large.jpg 1200w" alt="srcset">
+    <img src="https://example.com/real.jpg" data-src="https://example.com/preview.jpg" alt="real">
+    <img class="lazy" src="https://example.com/thumb.jpg" data-src="https://example.com/full.jpg" alt="lazy-class">
+    <picture><source srcset="https://example.com/picture.webp 1x"><img alt="picture"></picture>
+    <img src="/blank.gif" data-lazy="true" alt="trap">
+    <img src="/blank.gif" data-url="https://example.com/article-page" alt="not-image">
+    <img src="about:blank" alt="blank">
+  </article></body></html>`
+
+  const article = parseArticle(html, { url: 'https://example.com/post' })
+  assert.equal(article.ok, true)
+  assert.match(article.markdown, /!\[data-src\]\(https:\/\/mmbiz\.qpic\.cn\/mmbiz_jpg\/example\/640\?wx_fmt=jpeg\)/)
+  assert.match(article.markdown, /!\[data-original\]\(https:\/\/example\.com\/lazy-original\.jpg\)/)
+  assert.match(article.markdown, /!\[data-actualsrc\]\(https:\/\/example\.com\/lazy-actual\.jpg\)/)
+  assert.match(article.markdown, /!\[srcset\]\(https:\/\/example\.com\/large\.jpg\)/)
+  assert.match(article.markdown, /!\[real\]\(https:\/\/example\.com\/real\.jpg\)/)
+  assert.match(article.markdown, /!\[lazy-class\]\(https:\/\/example\.com\/full\.jpg\)/)
+  assert.doesNotMatch(article.markdown, /thumb\.jpg/)
+  assert.match(article.markdown, /!\[picture\]\(https:\/\/example\.com\/picture\.webp\)/)
+  assert.doesNotMatch(article.markdown, /preview\.jpg/)
+  assert.doesNotMatch(article.markdown, /small\.jpg/)
+  assert.doesNotMatch(article.markdown, /\/post\/true\)/)
+  assert.doesNotMatch(article.markdown, /article-page/)
+  assert.doesNotMatch(article.markdown, /about:blank/)
+})
+
+test('parseArticle uses Chinese site content roots and drops page chrome', () => {
+  const text = '这是正文段落，用来验证站点专用容器只保留文章主体。'.repeat(8)
+  const cases = [
+    {
+      url: 'https://mp.weixin.qq.com/s/example',
+      container: '<div id="js_content"><h2>公众号小标题</h2><p>正文段落</p></div>',
+      title: '公众号小标题',
+    },
+    {
+      url: 'https://www.zhihu.com/question/1/answer/2',
+      container: '<div class="RichText"><h2>知乎小标题</h2><p>正文段落</p></div>',
+      title: '知乎小标题',
+    },
+    {
+      url: 'https://blog.csdn.net/user/article/details/1',
+      container: '<div id="content_views"><h2>CSDN 小标题</h2><p>正文段落</p></div>',
+      title: 'CSDN 小标题',
+    },
+  ]
+  for (const item of cases) {
+    const bodyText = `${text}（${item.title} 正文标记）`
+    const html = `<!doctype html><html><head><title>${item.title}</title></head><body>
+      <nav>导航噪声</nav>
+      ${item.container.replace('<p>正文段落</p>', `<p>${bodyText}</p>`)}
+      <footer>页脚噪声</footer>
+    </body></html>`
+    const article = parseArticle(html, { url: item.url })
+    assert.equal(article.ok, true, item.url)
+    assert.match(article.markdown, /正文标记/, item.url)
+    assert.doesNotMatch(article.markdown, /导航噪声|页脚噪声/, item.url)
+  }
+})
+
+test('parseArticle keeps the noscript fallback image for lazy pages', () => {
+  const text = '这是文章正文，用来验证 noscript 里的真实图片不会丢失。'.repeat(12)
+  const html = `<!doctype html><html><head><title>noscript 图片</title></head><body><article>
+    <h1>noscript 图片</h1>
+    <p>${text}</p>
+    <img src="data:image/gif;base64,R0lGOD" data-src="https://example.com/real-image.jpg" alt="配对图">
+    <noscript><img src="https://example.com/real-image.jpg" alt="配对图"></noscript>
+    <p>${text}</p>
+    <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="占位图">
+    <noscript><img src="https://example.com/regression-image.jpg" alt="占位回退"></noscript>
+    <p>${text}</p>
+    <noscript><img src="https://example.com/standalone-image.jpg" alt="独立回退"></noscript>
+    <img alt="裸图"><noscript><img src="https://example.com/bare-image.jpg" alt="裸图"></noscript>
+    <p>${text} 说明 <img src="https://example.com/repeated-image.jpg"></p>
+    <noscript><img src="https://example.com/repeated-image.jpg" alt="重复"></noscript>
+    <div><img src="https://example.com/pair-a.jpg"></div>
+    <noscript><img src="https://example.com/pair-a.jpg"><img src="https://example.com/pair-b.jpg" alt="配对补图"></noscript>
+    <noscript><img width="1" height="1" src="https://analytics.example.com/pixel.gif" alt="pixel"></noscript>
+  </article></body></html>`
+
+  const article = parseArticle(html, { url: 'https://example.com/post' })
+  assert.equal(article.ok, true)
+  assert.match(article.markdown, /!\[配对图\]\(https:\/\/example\.com\/real-image\.jpg\)/)
+  assert.match(article.markdown, /!\[占位回退\]\(https:\/\/example\.com\/regression-image\.jpg\)/)
+  assert.match(article.markdown, /!\[独立回退\]\(https:\/\/example\.com\/standalone-image\.jpg\)/)
+  assert.match(article.markdown, /!\[裸图\]\(https:\/\/example\.com\/bare-image\.jpg\)/)
+  assert.equal((article.markdown.match(/repeated-image\.jpg/g) || []).length, 1)
+  assert.equal((article.markdown.match(/pair-a\.jpg/g) || []).length, 1)
+  assert.match(article.markdown, /!\[配对补图\]\(https:\/\/example\.com\/pair-b\.jpg\)/)
+  assert.doesNotMatch(article.markdown, /pixel\.gif/)
+})
+
 test('parseArticle clamps oversized metadata from hostile pages', () => {
   const long = '汉'.repeat(5_000)
   const html = `<!doctype html><html><head><title>${long}</title>

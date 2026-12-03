@@ -1,7 +1,7 @@
 import dns from 'node:dns'
 import iconv from 'iconv-lite'
 import { Agent, ProxyAgent, fetch as undiciFetch } from 'undici'
-import { assertPublicUrl, isPrivateIp } from './security.js'
+import { assertPublicUrl, isPrivateHostname, isPrivateIp } from './security.js'
 
 const proxyAgents = new Map()
 const validatingAgents = new Map()
@@ -62,6 +62,26 @@ function signalWithTimeout(signal, timeoutMs) {
   const timeout = AbortSignal.timeout(timeoutMs)
   if (signal === undefined || signal === null) return timeout
   return AbortSignal.any([signal, timeout])
+}
+
+// Mirrors the browser's default referrer policy: the full article URL for
+// same-origin assets, and only the origin for third-party image CDNs.
+export function refererFor(articleUrl, assetUrl) {
+  if (typeof articleUrl !== 'string' || articleUrl === '') return ''
+  try {
+    const article = new URL(articleUrl)
+    if (article.protocol !== 'http:' && article.protocol !== 'https:') return ''
+    const asset = new URL(String(assetUrl))
+    if (article.protocol === 'https:' && asset.protocol === 'http:') return ''
+    // Never disclose a loopback/intranet article origin to a third-party host.
+    if (article.origin !== asset.origin && isPrivateHostname(article.hostname)) return ''
+    const origin = `${article.protocol}//${article.host}`
+    if (article.origin !== asset.origin) return `${origin}/`
+    const full = `${origin}${article.pathname}${article.search}`
+    return full.length <= 2_048 ? full : `${origin}/`
+  } catch {
+    return ''
+  }
 }
 
 function charsetFromContentType(contentType) {
@@ -217,6 +237,7 @@ export async function fetchBinary(rawUrl, config, options = {}) {
 
   for (let hop = 0; hop <= config.maxRedirects; hop += 1) {
     const url = await assertPublicUrl(current, config)
+    const referer = config.imageReferer === false ? '' : refererFor(options.referer, url)
     const response = await fetchImpl(url, {
       redirect: 'manual',
       signal,
@@ -224,6 +245,7 @@ export async function fetchBinary(rawUrl, config, options = {}) {
       headers: {
         'user-agent': config.userAgent,
         accept: 'image/*,*/*;q=0.8',
+        ...(referer === '' ? {} : { referer }),
       },
     })
 
