@@ -35,6 +35,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **离线图片**：可选把正文图片下载到 `clips/<id>/assets/`，详情通过本地资源路由加载；`meta.json` 记录 charset、HTTP 状态、字节数等 provenance。
 - **中文站点适配**：公众号、知乎、CSDN、掘金、简书优先使用各自的正文容器，减少导航和评论噪声；自动识别 `data-src`、`data-original`、`data-actualsrc`、`srcset` 等懒加载图片以及 noscript 回退图；下载图片时按浏览器默认策略发送 Referer（同源完整 URL，第三方只发 origin），降低图片 CDN 403。
 - **AI 摘要与自动标签**：详情页点“AI 摘要”，用 DSH 默认模型生成 3–5 句摘要和 3–5 个标签；批量模式可对选中文章批量生成（单次最多 20 篇，会先确认）；统计面板可生成“AI 阅读简报”并一键复制；摘要与标签都会进入检索，Agent 可调用 `reading_enrich` 或 `reading_digest`。没有配置默认模型时按钮隐藏/禁用，其余功能不受影响。
+- **AI 翻译**：详情页“AI 翻译”把当前文章译成简体中文并保留 Markdown 结构；译文缓存到 `clips/<id>/translation.md`，可随时切回原文；长文按段落分段翻译，Agent 可调用 `reading_translate`。和摘要一样，只有主动点击才会把正文发给 DSH 配置的模型提供方。
 - **阅读进度与续读**：滚动时自动记录百分比、字符偏移和最多 80 字的引文锚点；重新打开文章会回到上次位置，列表显示进度条和百分比。开始阅读会自动从“未读”转为“在读”，滚动到 100% 自动标记“已读”（归档状态不被覆盖）；详情页可“重置进度”。
 - **听文章（TTS）**：详情页“听文章”用系统语音朗读正文，按句推进并高亮当前段落；支持暂停/继续、上一句/下一句、0.8–2× 语速和系统中文音色，并按文章记住上次听到的句子；没有系统语音时按钮不显示。
 - **今日回顾**：顶栏“今日”从待读（未读/在读）里挑 5 篇，优先收藏较久、短篇和读到一半的文章；可“换一批”或直接打开。占位、已读和归档文章不会出现。
@@ -71,7 +72,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **阅读统计**：顶栏“统计”展示各状态文章数、总字数、批注/合集/回收站数量、最近 14 天收藏活动（点柱子按日期筛选），以及常用标签和来源站点，点标签或站点可直接筛选列表；同时显示今日已读 X / `DSH_READING_INBOX_DAILY_GOAL` 篇和连续阅读天数。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题、标签和批注权重更高，正文和批注引文/笔记都能搜到；搜索结果里的命中词会高亮。纯本地，不调用模型。
 - **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`is:pinned`、`is:bookmark`、`collection:阅读清单`、`site:example.com`、`feed:订阅名`、`date:2026-12-01`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`、`has:note`、`has:image`；结果带命中 snippet；常用查询可存成视图并重命名，Agent 可先调用 `reading_views` 查看名称，再把 `view` 传给 `reading_search` / `reading_list` 复用。
-- **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_tags`、`reading_stats`、`reading_audit`、`reading_collections`、`reading_export`、`reading_import`、`reading_import_feed`、`reading_feeds`、`reading_repair`、`reading_read`、`reading_update`、`reading_bulk`、`reading_trash`、`reading_highlight`、`reading_enrich`、`reading_digest`。
+- **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_tags`、`reading_stats`、`reading_audit`、`reading_collections`、`reading_export`、`reading_import`、`reading_import_feed`、`reading_feeds`、`reading_repair`、`reading_read`、`reading_update`、`reading_bulk`、`reading_trash`、`reading_highlight`、`reading_enrich`、`reading_translate`、`reading_digest`。
 - **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
 - **中文网页友好**：自动识别 GBK / GB2312 / UTF-8 / Big5 编码，避免乱码。
 - **安全默认**：只允许 http/https；逐跳校验重定向；DNS 解析结果在连接时再校验一次（防 DNS rebinding）；拒绝本机/内网/云元数据地址；5 MB、20 秒、5 次重定向的硬上限。
@@ -88,7 +89,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.101.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.102.0`。
 
 直接从 GitHub 安装：
 
@@ -140,6 +141,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 28. 顶栏“高亮”→“今日回顾”会每天挑最多 5 条旧高亮；点“已掌握”记一次回顾，点“跳过”换下一条，点“打开原文”回到出处。回顾记录保存在本地批注文件里。
 29. 顶栏“Obsidian”会下载一个 `dsh-reading-inbox-obsidian.zip`；解压后把 `阅读箱/` 文件夹放进 Obsidian 库即可，文章带 frontmatter、批注和可用的本地图片相对路径。
 30. 顶栏“统计”会显示今日已读篇数（目标由 `DSH_READING_INBOX_DAILY_GOAL` 设置，默认 3）和连续阅读天数；标记已读或读到 100% 会记入当天。
+31. 详情页“AI 翻译”会生成中文译文并保存到本机，按钮可在原文/译文之间切换；没有配置 DSH 默认模型时按钮不显示。
 
 ### 让 Agent 帮你
 
@@ -161,7 +163,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 把刚才那篇标记为已读，再加一个标签：security
 ```
 
-模型会调用 `reading_clip`、`reading_search`、`reading_read`、`reading_update`、`reading_highlight`、`reading_enrich`、`reading_digest`。系统提示里已经写了这些工具的使用时机。
+模型会调用 `reading_clip`、`reading_search`、`reading_read`、`reading_update`、`reading_highlight`、`reading_enrich`、`reading_translate`、`reading_digest`。系统提示里已经写了这些工具的使用时机。
 
 ### 斜杠命令
 
@@ -194,6 +196,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 | `reading_trash` | 管理回收站：`list` 查看，`delete` 把文章移入回收站（可恢复），`restore` 恢复，`purge` 彻底删除单篇，`empty` 清空回收站。 |
 | `reading_highlight` | 对文章做划线/批注：`action` 为 `create` / `list` / `update` / `delete`；`create` 传原文里的 `quote`（纯文本或 Markdown，服务端会去掉格式；也可传 `startOffset`/`endOffset`），可选 `note` 和 `color`。 |
 | `reading_enrich` | 用 DSH 默认模型为文章生成中文摘要和自动标签，写回 `meta.json` 并重建检索索引；需要 profile 已配置默认模型。 |
+| `reading_translate` | 用 DSH 默认模型把文章翻译成中文 Markdown，缓存到 `translation.md`；需要 profile 已配置默认模型。 |
 | `reading_digest` | 用 DSH 默认模型为未读文章或指定 `ids` 生成中文阅读简报（Markdown），单次最多 20 篇。 |
 | `reading_save_text` | 把粘贴的正文 / Markdown / HTML 保存成 clip；没有可抓取 URL 的登录页、付费墙、选中文字用它。`text` / `markdown` / `html` 至少一个。 |
 
@@ -257,7 +260,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 - **有界抓取**：5 MB、20 秒、5 次重定向的硬上限；超限直接失败，不会无限下载。
 - **不渲染原始 HTML**：`original.html` 只作为存档；界面渲染的是 Turndown 生成的 Markdown，再经过 `sanitize-html` 白名单。
 - **不碰凭据**：插件不读取、不保存、不打印任何账号密码；页面里的登录态不会被复用。
-- **AI 是可选外发**：只有你点“AI 摘要”（含批量）或调用 `reading_enrich` 时，才会把正文前 `DSH_READING_INBOX_AI_MAX_CHARS` 个字符发给 DSH profile 里配置的模型提供方；不启用 AI 时没有任何模型请求。剪藏、检索、批注本身仍然全本地。
+- **AI 是可选外发**：只有你点“AI 摘要”（含批量）、点“AI 翻译”或调用 `reading_enrich` / `reading_translate` / `reading_digest` 时，才会把正文发给 DSH profile 里配置的模型提供方；不启用 AI 时没有任何模型请求。剪藏、检索、批注本身仍然全本地。
 - **无遥测**：没有统计、没有上报、没有第三方请求（除了你主动剪藏的 URL 本身）。
 - **版权**：只保存你个人阅读所需的副本；不要用插件批量转发或再分发受版权保护的内容。
 
@@ -286,7 +289,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 208 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 210 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -303,7 +306,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.101.0，刻意不做大而全：
+当前版本是 0.102.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -313,6 +316,7 @@ npm run verify         # 端到端自检
 - [x] 可选浏览器扩展（Manifest V3，右键网页优先保存渲染后 DOM、链接/选中文字打开阅读箱；只接受本机地址）。
 - [x] 本地备份/恢复已内置；跨设备同步暂不做，数据目录仍可直接复制。
 - [x] AI 摘要与自动标签（可选，使用 DSH 默认模型）。
+- [x] AI 翻译（可选，保留 Markdown 结构、分段翻译与本地译文缓存）。
 - [x] 批量 AI 摘要（批量模式单次最多 20 篇，逐篇报告成功/失败）。
 - [x] 列表分页加载（超过 100 篇时可继续加载，显示已加载/总数）。
 - [x] 阅读活动图（统计面板显示最近 14 天收藏数量）。

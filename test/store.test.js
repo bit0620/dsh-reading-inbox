@@ -595,6 +595,36 @@ test('enrich stores summary and replaces its own auto tags', async (t) => {
   assert.deepEqual(bundle.clips[0].meta.ai.tags, ['新标签'])
 })
 
+test('translate chunks Markdown, caches the result and exposes it from get', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-translate-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const prompts = []
+  const complete = async prompt => {
+    prompts.push(prompt)
+    return { text: '# 译文\n\n这是翻译结果。', provider: 'fake', model: 'fake-1' }
+  }
+  const config = loadConfig({ DSH_READING_INBOX_DIR: dir, DSH_READING_INBOX_AI_MAX_CHARS: '1000' })
+  const inbox = new ReadingInbox(config, { complete })
+  const body = Array.from({ length: 8 }, (_, index) => `## 第 ${index + 1} 节\n\n${'这是用来测试翻译分段的正文内容。'.repeat(15)}`).join('\n\n')
+  const clip = await inbox.saveText({ title: '翻译测试', markdown: body })
+
+  const result = await inbox.translate(clip.id)
+  assert.match(result.markdown, /# 译文/)
+  assert.equal(result.provider, 'fake')
+  assert.ok(prompts.length >= 2)
+  assert.match(prompts[0], /只输出翻译后的 Markdown/)
+  const item = await inbox.get(clip.id)
+  assert.match(item.translation, /# 译文/)
+  assert.match(item.translationHtml, /<h1>译文<\/h1>/)
+  const meta = JSON.parse(await readFile(join(dir, 'clips', clip.id, 'meta.json'), 'utf8'))
+  assert.equal(meta.translation.sourceHash, meta.contentHash)
+
+  const callsAfterFirst = prompts.length
+  const cached = await inbox.translate(clip.id)
+  assert.equal(cached.markdown, result.markdown)
+  assert.equal(prompts.length, callsAfterFirst)
+})
+
 test('bulkEnrich summarizes selected clips and reports failures', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-bulk-ai-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))

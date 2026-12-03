@@ -1422,6 +1422,43 @@ export function registerTools(ctx, { inbox }) {
   })
 
   ctx.tools.register({
+    name: 'reading_translate',
+    description:
+      'Translate a saved clip into Simplified Chinese Markdown using the DSH default model. ' +
+      'Preserves headings, lists, links and code blocks; caches the result in the clip and returns the translated Markdown. ' +
+      'Use this when the user asks to translate an article. Requires a configured default model.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        id: { type: 'string', description: 'Clip id.' },
+      },
+      required: ['id'],
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          markdown: { type: 'string' },
+          html: { type: 'string' },
+          provider: { type: 'string' },
+          model: { type: 'string' },
+          generatedAt: { type: 'string' },
+        },
+        required: ['markdown', 'html', 'provider', 'model', 'generatedAt'],
+      },
+      render: (_args, value) => text(value.markdown || '（译文为空）'),
+    },
+    timeoutMs: 120_000,
+    isConcurrencySafe: () => false,
+    async execute(args, exec) {
+      if (typeof args?.id !== 'string' || args.id.trim() === '') throw new Error('reading_translate requires `id`')
+      return inbox.translate(args.id, { signal: exec.signal })
+    },
+  })
+
+  ctx.tools.register({
     name: 'reading_repair',
     description:
       'Check and repair a clip\'s offline assets. Re-downloads missing local images from their recorded source URLs ' +

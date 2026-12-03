@@ -41,6 +41,7 @@ const state = {
   highlightReviewItems: [],
   highlightReviewIndex: 0,
   highlightReviewLoading: false,
+  showTranslation: false,
   statsOpen: false,
   reviewOpen: false,
   reviewSeed: 0,
@@ -1877,6 +1878,7 @@ function hideSelectionToolbar() {
 }
 
 function captureSelection() {
+  if (state.showTranslation === true) return null
   const article = els.detail.querySelector('.article')
   if (!article) return null
   const selection = window.getSelection()
@@ -2011,6 +2013,15 @@ function renderDetail() {
   const enrichButton = state.aiEnabled
     ? `<button type="button" class="button" data-action="enrich">${summary === '' ? 'AI 摘要' : '重新摘要'}</button>`
     : ''
+  const translation = typeof item.translation === 'string' ? item.translation.trim() : ''
+  const translationHtml = typeof item.translationHtml === 'string' ? item.translationHtml : ''
+  const showingTranslation = state.showTranslation === true && translationHtml !== ''
+  const translationButton = state.aiEnabled
+    ? `<button type="button" class="button" data-action="translate">${translation === '' ? 'AI 翻译' : (showingTranslation ? '查看原文' : '查看译文')}</button>`
+    : ''
+  const translationNote = showingTranslation
+    ? `<p class="article-note translation-note">AI 译文${item.translationMeta?.provider ? ` · ${escapeHtml(item.translationMeta.provider)}` : ''}${item.translationMeta?.model ? ` / ${escapeHtml(item.translationMeta.model)}` : ''}</p>`
+    : ''
   const fetching = item.fetching === true
   const fetchError = typeof item.fetchError === 'string' ? item.fetchError.trim() : ''
   const bookmarkNote = item.bookmark
@@ -2081,6 +2092,7 @@ function renderDetail() {
         <button type="button" class="button" data-action="copy">复制链接</button>
         <button type="button" class="button" data-action="copy-markdown">复制 Markdown</button>
         ${enrichButton}
+        ${translationButton}
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/export" download="${escapeAttr(item.id)}.md">导出 Markdown</a>
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/original" download="${escapeAttr(item.id)}.html">原始 HTML</a>
         <button type="button" class="button" data-action="print">打印</button>
@@ -2139,7 +2151,8 @@ function renderDetail() {
     </div>
     ${bookmarkNote}
     ${summaryBlock}
-    <article class="article">${item.html}${truncated}</article>
+    ${translationNote}
+    <article class="article">${showingTranslation ? translationHtml : item.html}${truncated}</article>
     ${renderAnnotationSection(annotations)}
     <section id="related-section" class="related-section" hidden></section>
   `
@@ -2151,7 +2164,7 @@ function renderDetail() {
     }
   }
 
-  applyHighlights(els.detail.querySelector('.article'), annotations)
+  if (!showingTranslation) applyHighlights(els.detail.querySelector('.article'), annotations)
   renderArticleToc()
   applyReaderSettings()
   const findInput = els.detail.querySelector('#article-find')
@@ -2682,6 +2695,7 @@ async function select(id, options = {}) {
     els.layout.classList.add('detail-open')
     void loadRelated(data.item.id)
     if (changed) {
+      state.showTranslation = false
       if (options.skipRestore === true) {
         progressRestoring = false
         els.detail.scrollTop = 0
@@ -4212,6 +4226,34 @@ ${item.content ?? ''}`.trim())
       if (button !== null) {
         button.disabled = false
         button.textContent = item.summary ? '重新摘要' : 'AI 摘要'
+      }
+    }
+    return
+  }
+  if (action === 'translate') {
+    if (item.translation && item.translationHtml) {
+      state.showTranslation = !state.showTranslation
+      renderDetail()
+      return
+    }
+    const button = event.target.closest('[data-action="translate"]')
+    if (button !== null) {
+      button.disabled = true
+      button.textContent = '翻译中…'
+    }
+    try {
+      const data = await api(`/items/${encodeURIComponent(item.id)}/translate`, { method: 'POST', body: '{}' })
+      item.translation = data.markdown
+      item.translationHtml = data.html
+      item.translationMeta = { provider: data.provider, model: data.model, generatedAt: data.generatedAt }
+      state.showTranslation = true
+      renderDetail()
+      toast('译文已生成')
+    } catch (error) {
+      toast(error.message, true)
+      if (button !== null) {
+        button.disabled = false
+        button.textContent = 'AI 翻译'
       }
     }
     return

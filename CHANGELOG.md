@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — AI translation: `AI 翻译` translates a clip into Simplified Chinese with Markdown structure preserved, caches it in `translation.md`, supports original/translation toggling and exposes `reading_translate` (0.102.0)
 - **2026-12-03** — reading goal: stats now track articles read today against `DSH_READING_INBOX_DAILY_GOAL` and a consecutive-day streak, with per-article read days stored locally (0.101.0)
 - **2026-12-03** — extension rendered-DOM save: the optional MV3 extension reads the current tab's rendered DOM and POSTs it to the local inbox, with URL-fetch fallback for restricted pages and a loopback-only import endpoint (0.100.0)
 - **2026-12-03** — Obsidian vault export: one Markdown note per article with frontmatter and annotations, local images under `阅读箱/attachments/` with rewritten links, plus a backlink index note in a downloadable ZIP (0.99.0)

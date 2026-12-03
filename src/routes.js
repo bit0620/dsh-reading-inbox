@@ -639,6 +639,13 @@ async function handleApi(req, res, url, inbox) {
       return writeJson(res, 200, { ok: true, item })
     }
 
+    if (segments.length === 3 && segments[2] === 'translate') {
+      if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+      const body = await readJsonBody(req)
+      const result = await inbox.translate(id, { force: body.force === true })
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+
     if (segments.length === 3 && segments[2] === 'repair') {
       if (method !== 'POST') return writeError(res, 405, 'method not allowed')
       const body = await readJsonBody(req)

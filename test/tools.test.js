@@ -37,6 +37,15 @@ function collectTools() {
       async enrich(id) {
         return { id, summary: '摘要', aiTags: ['AI标签'], provider: 'fake', model: 'fake-1' }
       },
+      async translate(id) {
+        return {
+          markdown: `# 译文 ${id}`,
+          html: `<h1>译文 ${id}</h1>`,
+          provider: 'fake',
+          model: 'fake-1',
+          generatedAt: '2026-12-04T00:00:00.000Z',
+        }
+      },
       async digest(options) {
         return { markdown: '# 简报', articles: [{ id: 'clip-1', title: '文章' }], provider: 'fake', model: 'fake-1', options }
       },
@@ -197,6 +206,18 @@ test('reading_enrich requires an id and forwards the execution signal', async ()
   const result = await tool.execute({ id: 'clip' }, { signal: new AbortController().signal })
   assert.equal(result.summary, '摘要')
   assert.deepEqual(result.aiTags, ['AI标签'])
+  await assert.rejects(() => tool.execute({}, {}), /requires `id`/)
+})
+
+test('reading_translate forwards id and renders translated Markdown', async () => {
+  const tools = collectTools()
+  const tool = tools.get('reading_translate')
+  assert.ok(tool)
+  assert.deepEqual(tool.parameters.required, ['id'])
+  const result = await tool.execute({ id: 'clip-1' }, { signal: new AbortController().signal })
+  assert.equal(result.markdown, '# 译文 clip-1')
+  assert.equal(result.provider, 'fake')
+  assert.match(tool.output.render({}, result)[0].text, /译文 clip-1/)
   await assert.rejects(() => tool.execute({}, {}), /requires `id`/)
 })
 

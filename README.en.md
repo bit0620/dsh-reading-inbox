@@ -34,6 +34,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Offline images** — optionally download article images into `clips/<id>/assets/` and serve them through a local asset route; `meta.json` records charset, HTTP status, byte count and other provenance.
 - **Chinese-site adaptation** — WeChat, Zhihu, CSDN, Juejin and Jianshu articles use their dedicated content containers to cut navigation/comment noise; lazy images from `data-src`, `data-original`, `data-actualsrc`, `srcset` and noscript fallbacks are recovered; image downloads send a browser-style Referer (full URL same-origin, origin only cross-origin) to avoid common CDN 403s.
 - **AI summary and auto tags** — press “AI 摘要” in the detail view to ask the DSH default model for a 3–5 sentence summary and 3–5 tags; bulk mode can summarize selected clips (up to 20 at once, with confirmation); the stats panel can generate and copy an “AI reading digest”; both feed full-text search, and the agent can call `reading_enrich`. Without a configured default model the button is hidden/disabled and everything else still works.
+- **AI translation** — “AI 翻译” in the detail view translates the article into Simplified Chinese while preserving Markdown structure; the translation is cached in `clips/<id>/translation.md` and can be toggled back to the original. Long articles are split into paragraphs; the agent can call `reading_translate`. Like summaries, article text is only sent to the model provider configured in the DSH profile when you explicitly click.
 - **Reading progress and resume** — scrolling records a percentage, character offset and up to 80 characters of anchor text; reopening returns to the last position, and the list shows a progress bar and percentage. Starting to read moves a clip from unread to reading; reaching 100% marks it read (archived stays archived); the detail view can reset progress.
 - **Listen (TTS)** — the “Listen” button in the detail view reads the article with the system voice, sentence by sentence, highlighting the current block; play/pause, previous/next sentence, 0.8–2× rate and system Chinese voices are supported, and the last heard sentence is remembered per article. The button is hidden when the browser has no speech synthesis.
 - **Daily review** — “Today” in the top bar picks five clips from the unread/reading pool, favouring older saves, short reads and articles already in progress; refresh for another batch or open one directly. Placeholders, read and archived clips are excluded.
@@ -70,7 +71,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Reading stats** — “Stats” shows article counts by status, total words, annotations, collections and trash, a 14-day clipping activity chart (click a bar to filter by date), plus top tags and source sites that filter the list when clicked. It also shows today’s read count against `DSH_READING_INBOX_DAILY_GOAL` and the consecutive-day reading streak.
 - **Local full-text search** — CJK is indexed as unigrams + bigrams, Latin as words; title, tags and annotations are boosted, annotation quotes and notes are searchable, and matched terms are highlighted in results. No model call.
 - **Search grammar and saved views** — `tag:security`, `is:unread`, `is:pinned`, `is:bookmark`, `collection:reading-list`, `site:example.com`, `feed:feed-name`, `date:2026-12-01`, `after:2026-01-01`, `before:2026-12-31`, `has:highlight`, `has:note`, `has:image`; results include a matched snippet; save frequent queries as views and rename them. The agent can call `reading_views` and pass a `view` name to `reading_search` / `reading_list`.
-- **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_tags`, `reading_stats`, `reading_audit`, `reading_collections`, `reading_export`, `reading_import`, `reading_import_feed`, `reading_feeds`, `reading_repair`, `reading_read`, `reading_update`, `reading_bulk`, `reading_trash`, `reading_highlight`, `reading_enrich`, `reading_digest`.
+- **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_tags`, `reading_stats`, `reading_audit`, `reading_collections`, `reading_export`, `reading_import`, `reading_import_feed`, `reading_feeds`, `reading_repair`, `reading_read`, `reading_update`, `reading_bulk`, `reading_trash`, `reading_highlight`, `reading_enrich`, `reading_translate`, `reading_digest`.
 - **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
 - **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
 - **Safe defaults** — http/https only; every redirect hop is re-validated; DNS answers are checked again at connect time (DNS rebinding defense); loopback, private networks, CGNAT, link-local and cloud metadata addresses are rejected; hard caps of 5 MB, 20 seconds and 5 redirects.
@@ -87,7 +88,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.101.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.102.0`.
 
 From GitHub:
 
@@ -139,6 +140,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 28. In “Highlights”, click “Today’s review” to see up to five older highlights. “Got it” records a review, “Skip” moves to the next one, and “Open article” returns to the source passage. Review counts are stored in the local annotation file.
 29. Click “Obsidian” in the top bar to download `dsh-reading-inbox-obsidian.zip`; unzip it and put the `阅读箱/` folder into your vault. Notes carry frontmatter, annotations and working relative paths to local images.
 30. “Stats” shows today’s read count against `DSH_READING_INBOX_DAILY_GOAL` (default 3) and the consecutive-day streak. Marking an article read or reaching 100% records the day.
+31. “AI 翻译” in the detail view generates a Chinese translation and stores it locally; the button toggles between original and translation. It is hidden when no DSH default model is configured.
 
 ### Ask the agent
 
@@ -160,7 +162,7 @@ The agent calls `reading_evidence` and answers with cited passages, sources and 
 Mark that article as read and add the tag security
 ```
 
-The model calls `reading_clip`, `reading_search`, `reading_read`, `reading_update`, `reading_highlight` and `reading_enrich`. The plugin adds a system-prompt section explaining when to use them.
+The model calls `reading_clip`, `reading_search`, `reading_read`, `reading_update`, `reading_highlight`, `reading_enrich` and `reading_translate`. The plugin adds a system-prompt section explaining when to use them.
 
 ### Slash command
 
@@ -194,6 +196,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_highlight` | Create/list/update/delete highlights and notes. `action` is `create` / `list` / `update` / `delete`; `create` takes a `quote` from the article (plain text or Markdown; formatting is stripped, or pass `startOffset`/`endOffset`), plus optional `note` and `color`. |
 | `reading_save_text` | Save pasted text / Markdown / HTML as a clip; use it for login walls, paywalled snippets, selections, or notes with no fetchable URL. Provide at least one of `text` / `markdown` / `html`. |
 | `reading_enrich` | Generate a Chinese summary and auto tags with the DSH default model, store them in `meta.json` and re-index the clip; requires a configured default model. |
+| `reading_translate` | Translate a clip into Chinese Markdown with the DSH default model and cache it in `translation.md`; requires a configured default model. |
 | `reading_digest` | Generate a Chinese Markdown reading digest for unread clips or explicit `ids` with the DSH default model, up to 20 per call. |
 
 ## Configuration
@@ -256,7 +259,7 @@ Back up the whole directory, or sync `clips/` and `index.json`.
 - **Bounded fetches** — hard limits of 5 MB, 20 seconds and 5 redirects.
 - **Raw HTML is never rendered** — `original.html` is an archive; the UI renders Turndown Markdown through a `sanitize-html` allowlist.
 - **No credentials** — the plugin does not read, store or print account passwords, and does not reuse page login sessions.
-- **AI is opt-in egress** — only when you press “AI 摘要” (including bulk) or call `reading_enrich` is the first `DSH_READING_INBOX_AI_MAX_CHARS` characters of the article sent to the model provider configured in your DSH profile. Without AI there are no model requests; clipping, search and annotations stay local.
+- **AI is opt-in egress** — only when you press “AI 摘要” (including bulk), “AI 翻译”, or call `reading_enrich` / `reading_translate` / `reading_digest` is article text sent to the model provider configured in your DSH profile. Without AI there are no model requests; clipping, search and annotations stay local.
 - **No telemetry** — the only network requests are the URLs you explicitly clip.
 - **Copyright** — keep a personal reading copy only; do not use this to redistribute copyrighted content.
 
@@ -285,7 +288,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 208 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 210 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -302,7 +305,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.101.0 is deliberately small:
+0.102.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -312,6 +315,7 @@ Layout:
 - [x] Optional Manifest V3 browser extension (right-click a page to save its rendered DOM, or a link/selection to open the inbox; loopback addresses only).
 - [x] Local backup/restore is built in; cross-device sync is still out of scope and the directory remains portable.
 - [x] AI summary and auto tags (optional, uses the DSH default model).
+- [x] AI translation (optional, preserves Markdown structure, paragraph chunking and local translation cache).
 - [x] Bulk AI summaries (up to 20 clips per batch with per-clip results).
 - [x] Paged list loading (load more beyond 100 clips with loaded/total count).
 - [x] Clipping activity chart (last 14 days in the stats panel).
