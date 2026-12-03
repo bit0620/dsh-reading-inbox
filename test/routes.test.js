@@ -170,6 +170,29 @@ test('fetch status API returns background state', async () => {
   assert.equal(body.error, 'HTTP 500')
 })
 
+test('review API returns daily picks', async () => {
+  let received
+  const inbox = {
+    async dailyReview(options) {
+      received = options
+      return {
+        date: '2026-12-03',
+        seed: 3,
+        limit: 2,
+        total: 3,
+        items: [{ id: 'clip-1', title: '文章', reason: '收藏 10 天' }],
+      }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const res = await call(route.handler, request('/dsh-reading-inbox/api/review?limit=2&seed=3&date=2026-12-03'))
+  assert.equal(res.status, 200)
+  assert.deepEqual(received, { limit: '2', seed: '3', date: '2026-12-03' })
+  const body = JSON.parse(res.body)
+  assert.equal(body.items.length, 1)
+  assert.equal(body.items[0].reason, '收藏 10 天')
+})
+
 test('bookmark import API forwards the HTML and validates input', async () => {
   let received
   const inbox = {

@@ -143,6 +143,16 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, ...(await inbox.stats()) })
   }
 
+  if (segments[0] === 'review' && segments.length === 1) {
+    if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+    const result = await inbox.dailyReview({
+      limit: url.searchParams.get('limit') ?? undefined,
+      seed: url.searchParams.get('seed') ?? undefined,
+      date: url.searchParams.get('date') ?? undefined,
+    })
+    return writeJson(res, 200, { ok: true, ...result })
+  }
+
   if (segments[0] === 'highlights' && segments.length === 1) {
     if (method !== 'GET') return writeError(res, 405, 'method not allowed')
     const highlights = await inbox.listHighlights({

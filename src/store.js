@@ -2882,6 +2882,46 @@ export class ReadingInbox {
     }
   }
 
+  async dailyReview(options = {}) {
+    await this.ready()
+    const limit = Math.max(1, Math.min(10, Number(options.limit) || 5))
+    const seed = Number.isInteger(Number(options.seed)) ? Number(options.seed) : 0
+    const requestedDate = typeof options.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(options.date)
+      ? options.date
+      : new Date().toISOString().slice(0, 10)
+    const todayMs = Date.parse(`${requestedDate}T00:00:00.000Z`)
+    const pool = this._clips.filter(meta =>
+      meta.bookmark !== true
+      && (meta.status === 'unread' || meta.status === 'reading')
+      && Number(meta.wordCount) > 0)
+    const scored = pool.map(meta => {
+      const clippedDay = String(meta.clippedAt ?? '').slice(0, 10)
+      const clippedMs = Date.parse(`${clippedDay}T00:00:00.000Z`)
+      const days = Number.isFinite(clippedMs) && Number.isFinite(todayMs)
+        ? Math.max(0, Math.round((todayMs - clippedMs) / 86_400_000))
+        : 0
+      const minutes = Math.max(1, Math.round((Number(meta.wordCount) || 0) / 350))
+      const percent = Math.max(0, Math.min(100, Math.round(Number(meta.progress?.percent) || 0)))
+      const inProgress = meta.status === 'reading' || percent > 0
+      const shortBonus = minutes <= 4 ? 24 : minutes <= 8 ? 16 : minutes <= 15 ? 8 : 0
+      const ageScore = Math.min(days, 60) * 1.5
+      const jitter = Number.parseInt(digest(`${requestedDate}\n${seed}\n${meta.id}`, 6), 16) / 0xffffff * 6
+      const score = ageScore + shortBonus + (inProgress ? 30 : 0) + jitter
+      const reason = inProgress
+        ? (percent > 0 ? `继续读：已读 ${percent}%` : '继续读：上次停在这里')
+        : (days >= 14 ? `收藏 ${days} 天` : `约 ${minutes} 分钟`)
+      return { meta, score, reason }
+    })
+    scored.sort((a, b) => b.score - a.score || a.meta.id.localeCompare(b.meta.id))
+    return {
+      date: requestedDate,
+      seed,
+      limit,
+      total: pool.length,
+      items: scored.slice(0, limit).map(({ meta, reason }) => ({ ...publicMeta(meta), reason })),
+    }
+  }
+
   async exportEpub(options = {}) {
     await this.ready()
     const wanted = Array.isArray(options.ids) && options.ids.length > 0

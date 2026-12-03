@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-03** — daily review: five deterministic picks from the unread/reading pool, favouring old, short and in-progress clips, with reshuffle (0.91.0)
 - **2026-12-03** — deferred clipping: instant placeholder, background fetch, failure reason and retry, resume unfinished fetches after restart (0.90.0)
 - **2026-12-03** — Listen mode: system-voice TTS with sentence stepping, block highlight, pause/resume, rate/voice controls and per-article resume (0.89.0)
 - **2026-12-03** — Chinese-site extraction: WeChat/Zhihu/CSDN/Juejin/Jianshu content roots, lazy `data-*`/srcset images, browser-style Referer for image downloads (0.88.0)

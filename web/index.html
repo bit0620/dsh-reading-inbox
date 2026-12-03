@@ -38,6 +38,7 @@
       <button type="button" id="feed-toggle" class="button">RSS</button>
       <button type="button" id="bulk-toggle" class="button">批量</button>
       <button type="button" id="highlights-toggle" class="button">高亮</button>
+      <button type="button" id="review-toggle" class="button">今日</button>
       <button type="button" id="stats-toggle" class="button">统计</button>
       <button type="button" id="trash-toggle" class="button">回收站</button>
       <input id="import-file" type="file" multiple accept="application/json,.json,.html,.htm,.opml,.md,.markdown,.zip,application/zip,text/markdown,text/html,text/x-opml,application/xml,text/xml" hidden>
@@ -54,6 +55,22 @@
           <a id="bookmarklet-selection-link" class="button" href="javascript:void(0)">保存选中文字</a>
           <button type="button" id="bookmarklet-close" class="button ghost">关闭</button>
         </div>
+      </div>
+    </section>
+
+    <section id="review-panel" class="text-panel" hidden>
+      <div class="stats-card">
+        <div class="stats-head">
+          <div>
+            <h3>今日回顾</h3>
+            <p id="review-summary">加载中…</p>
+          </div>
+          <div class="stats-head-actions">
+            <button type="button" id="review-refresh" class="button small">换一批</button>
+            <button type="button" id="review-close" class="button ghost">关闭</button>
+          </div>
+        </div>
+        <div id="review-list" class="review-list"></div>
       </div>
     </section>
 

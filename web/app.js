@@ -30,6 +30,9 @@ const state = {
   highlightColor: 'all',
   highlightQuery: '',
   statsOpen: false,
+  reviewOpen: false,
+  reviewSeed: 0,
+  reviewItems: [],
   backupOpen: false,
   backups: [],
   readerFont: storedNumber('dsh-reader-font', 16),
@@ -169,6 +172,12 @@ const els = {
   highlightsList: $('#highlights-list'),
   highlightsExport: $('#highlights-export'),
   highlightsClose: $('#highlights-close'),
+  reviewToggle: $('#review-toggle'),
+  reviewPanel: $('#review-panel'),
+  reviewSummary: $('#review-summary'),
+  reviewList: $('#review-list'),
+  reviewRefresh: $('#review-refresh'),
+  reviewClose: $('#review-close'),
   statsToggle: $('#stats-toggle'),
   statsPanel: $('#stats-panel'),
   statsSummary: $('#stats-summary'),
@@ -1383,6 +1392,7 @@ function setHighlightsOpen(open) {
   if (open) {
     void setStatsOpen(false)
     void setBackupPanelOpen(false)
+    void setReviewOpen(false)
     void loadHighlights()
   }
 }
@@ -1472,6 +1482,54 @@ function renderStatsPanel() {
   }
 }
 
+async function setReviewOpen(open) {
+  state.reviewOpen = open
+  if (els.reviewPanel) els.reviewPanel.hidden = !open
+  if (els.reviewToggle) els.reviewToggle.classList.toggle('active', open)
+  if (open) {
+    void setStatsOpen(false)
+    setHighlightsOpen(false)
+    void setBackupPanelOpen(false)
+    await loadReview()
+  }
+}
+
+async function loadReview(options = {}) {
+  if (!els.reviewList) return
+  if (options.resetSeed === true) state.reviewSeed = 0
+  try {
+    const data = await api(`/review?limit=5&seed=${state.reviewSeed}`)
+    state.reviewItems = Array.isArray(data.items) ? data.items : []
+    renderReview(data)
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+function renderReview(data) {
+  if (!els.reviewList) return
+  const items = Array.isArray(data.items) ? data.items : []
+  const total = Number(data.total) || 0
+  if (els.reviewSummary) {
+    els.reviewSummary.textContent = total > 0
+      ? `从 ${total} 篇待读里挑了 ${items.length} 篇`
+      : '没有待回顾的文章'
+  }
+  if (items.length === 0) {
+    els.reviewList.innerHTML = '<p class="review-empty">阅读箱已经清空，或剩下的都是已读、归档和占位文章。</p>'
+    return
+  }
+  els.reviewList.innerHTML = items.map(item => `
+    <button type="button" class="review-item" data-review-id="${escapeAttr(item.id)}">
+      <span class="review-main">
+        <span class="review-title">${escapeHtml(item.title)}</span>
+        <span class="review-meta">${escapeHtml(item.site || '未命名来源')} · ${readingMinutes(item.wordCount)} 分钟 · ${escapeHtml(statusLabel(item.status))}</span>
+      </span>
+      <span class="review-reason">${escapeHtml(item.reason || '')}</span>
+    </button>
+  `).join('')
+}
+
 async function setStatsOpen(open) {
   state.statsOpen = open
   if (els.statsPanel) els.statsPanel.hidden = !open
@@ -1479,6 +1537,7 @@ async function setStatsOpen(open) {
   if (open) {
     setHighlightsOpen(false)
     void setBackupPanelOpen(false)
+    void setReviewOpen(false)
     await loadStats()
     renderStatsPanel()
   }
@@ -2793,6 +2852,22 @@ if (els.highlightsList) {
   })
 }
 if (els.statsToggle) els.statsToggle.addEventListener('click', () => { void setStatsOpen(!state.statsOpen) })
+if (els.reviewToggle) els.reviewToggle.addEventListener('click', () => { void setReviewOpen(!state.reviewOpen) })
+if (els.reviewClose) els.reviewClose.addEventListener('click', () => { void setReviewOpen(false) })
+if (els.reviewRefresh) {
+  els.reviewRefresh.addEventListener('click', () => {
+    state.reviewSeed += 1
+    void loadReview()
+  })
+}
+if (els.reviewList) {
+  els.reviewList.addEventListener('click', event => {
+    const item = event.target.closest('[data-review-id]')
+    if (item === null) return
+    void setReviewOpen(false)
+    void select(item.dataset.reviewId)
+  })
+}
 if (els.statsClose) els.statsClose.addEventListener('click', () => { void setStatsOpen(false) })
 if (els.digestGenerate) els.digestGenerate.addEventListener('click', () => { void generateDigest() })
 if (els.digestCopy) {
@@ -3012,6 +3087,7 @@ async function setBackupPanelOpen(open) {
   if (open) {
     setStatsOpen(false)
     setHighlightsOpen(false)
+    void setReviewOpen(false)
     await loadBackups()
   }
 }
@@ -3745,6 +3821,10 @@ document.addEventListener('keydown', event => {
     }
     hideSelectionToolbar()
     hideViewForm()
+    if (state.reviewOpen) {
+      void setReviewOpen(false)
+      return
+    }
     if (state.backupOpen) {
       void setBackupPanelOpen(false)
       return

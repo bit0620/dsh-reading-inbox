@@ -115,6 +115,7 @@ try {
   const deferredPending = deferred.pending === true
   await inbox.waitForDeferredFetches()
   const deferredItem = await inbox.get(deferred.id)
+  const review = await inbox.dailyReview({ limit: 3 })
   const audit = await inbox.audit()
   const checks = {
     clip: clip.duplicate === false && clip.title.length > 0,
@@ -161,6 +162,8 @@ try {
       && assetMeta.assets[0].path.startsWith('assets/'),
     deferred: deferredPending && deferredItem.bookmark === false
       && deferredItem.content.includes('第一段正文') && deferredItem.tags.includes('deferred'),
+    review: review.total >= 1 && review.items.length === Math.min(3, review.total)
+      && review.items.every(item => item.bookmark === false && typeof item.reason === 'string'),
   }
   const result = {
     ok: Object.values(checks).every(Boolean),

@@ -1749,6 +1749,47 @@ test('sorts clips by title, word count and reading progress', async (t) => {
   await assert.rejects(() => inbox.list({ sort: 'bogus' }), /无效排序/)
 })
 
+test('dailyReview picks old, short and in-progress clips deterministically', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-review-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+
+  const old = await inbox.saveText({ title: '旧文', text: '旧'.repeat(800) })
+  inbox._byId.get(old.id).clippedAt = '2026-09-01T00:00:00.000Z'
+  const fresh = await inbox.saveText({ title: '新文', text: '新'.repeat(12_000) })
+  const inProgress = await inbox.saveText({ title: '在读', text: '续'.repeat(2_000) })
+  await inbox.saveProgress(inProgress.id, { percent: 40 })
+  const read = await inbox.saveText({ title: '已读', text: '读'.repeat(1_000) })
+  await inbox.update(read.id, { status: 'read' })
+  const bookmark = await inbox.saveText({
+    title: '占位',
+    url: 'https://example.com/review-placeholder',
+    text: '摘要',
+    bookmark: true,
+  })
+  const archived = await inbox.saveText({ title: '归档', text: '归'.repeat(1_000) })
+  await inbox.update(archived.id, { status: 'archived' })
+
+  const result = await inbox.dailyReview({ date: '2026-12-03', seed: 0, limit: 3 })
+  assert.equal(result.total, 3)
+  assert.equal(result.items.length, 3)
+  const ids = result.items.map(item => item.id)
+  assert.ok(ids.includes(old.id))
+  assert.ok(ids.includes(fresh.id))
+  assert.ok(ids.includes(inProgress.id))
+  assert.equal(ids.includes(read.id), false)
+  assert.equal(ids.includes(bookmark.id), false)
+  assert.equal(ids.includes(archived.id), false)
+
+  const again = await inbox.dailyReview({ date: '2026-12-03', seed: 0, limit: 3 })
+  assert.deepEqual(again.items.map(item => item.id), ids)
+  assert.match(result.items.find(item => item.id === old.id).reason, /收藏 \d+ 天/)
+  assert.equal(result.items.find(item => item.id === inProgress.id).reason, '继续读：已读 40%')
+
+  const limited = await inbox.dailyReview({ date: '2026-12-03', seed: 0, limit: 2 })
+  assert.equal(limited.items.length, 2)
+})
+
 test('stats summarize words, annotations, collections and sites', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))
