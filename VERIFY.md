@@ -172,7 +172,8 @@ dsh --profile inbox-web --no-open --port 4191
 7. 从一个 RSS 阅读器导出 `.opml`，在阅读箱点“导入”选择该文件；应提示导入的订阅数量，订阅 chip 出现。点“OPML”应下载包含当前订阅的 OPML 文件。
 8. 列表上方“订阅”下拉选择某个订阅，应只显示该订阅导入的文章；切回“全部”恢复。
 9. 导入含 `category` 的 OPML 后，导出的 OPML 应保留该 category，订阅标签也应包含分类名。
-8. 对 Agent 说“导入这个 RSS：<订阅地址>”，期望调用 `reading_import_feed`，返回订阅标题、导入/跳过数量和错误列表；说“刷新我的订阅”，期望调用 `reading_feeds`（`action: refresh`）。
+10. 点订阅 chip 上的“全文”开启自动抓取正文，chip 上的“全文”应高亮；再刷新该订阅，新条目和该订阅下仍是占位的条目应逐步保存为完整正文（每次最多 10 篇），chip 的刷新提示应显示成功/失败/剩余数量。抓取失败的条目应保留占位，下次刷新会自动重试，也可手动点“抓取正文”。
+11. 对 Agent 说“导入这个 RSS：<订阅地址>”，期望调用 `reading_import_feed`，返回订阅标题、导入/跳过数量和错误列表；说“刷新我的订阅”，期望调用 `reading_feeds`（`action: refresh`）；说“给这个订阅开启自动抓取正文”，期望调用 `reading_feeds`（`action: update`，`fullText: true`）。
 
 ### 3.15 标签管理
 

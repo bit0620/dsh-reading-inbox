@@ -316,10 +316,12 @@ async function handleApi(req, res, url, inbox) {
       if (typeof body.url !== 'string' || body.url.trim() === '') {
         return writeError(res, 400, '缺少 url')
       }
-      const result = await inbox.importFeed(body.url, {
+      const options = {
         limit: body.limit,
         tags: Array.isArray(body.tags) ? body.tags : [],
-      })
+      }
+      if (typeof body.fullText === 'boolean') options.fullText = body.fullText
+      const result = await inbox.importFeed(body.url, options)
       return writeJson(res, 200, { ok: true, ...result })
     }
     if (segments.length === 2 && segments[1] === 'opml') {
@@ -351,6 +353,15 @@ async function handleApi(req, res, url, inbox) {
       const body = await readJsonBody(req)
       const result = await inbox.fetchPending({ limit: body.limit })
       return writeJson(res, 200, { ok: true, ...result })
+    }
+    if (segments.length === 2 && method === 'PATCH') {
+      const body = await readJsonBody(req)
+      const patch = {}
+      if (typeof body.fullText === 'boolean') patch.fullText = body.fullText
+      if (typeof body.title === 'string') patch.title = body.title
+      if (Array.isArray(body.tags)) patch.tags = body.tags
+      const feed = await inbox.updateFeed(decodeSegment(segments[1]), patch)
+      return writeJson(res, 200, { ok: true, feed })
     }
     if (segments.length === 2 && method === 'DELETE') {
       const result = await inbox.removeFeed(decodeSegment(segments[1]))

@@ -41,8 +41,8 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **归档完整性**：首次抓取的 `original.html` 不可变；重新抓取会把旧快照存进 `originals/` 并记入 `meta.originalVersions`。`reading_repair` 可检查缺失的本地图片，按记录的源地址重新下载，并把剩余远程图片本地化；`dryRun` 只报告不写入。
 - **回收站**：删除文章会先移入回收站，可以随时恢复；只有“彻底删除”或“清空回收站”才会移除文件。设置 `DSH_READING_INBOX_TRASH_RETENTION_DAYS` 后，启动时会自动清理超过保留天数的条目。回收站内容不参与检索、合集计数和备份导出。
 - **批量操作**：列表进入“批量”模式后可多选文章或一键全选，一次修改状态、置顶状态、加标签或移除标签、加入或移出合集、导出选中文章或移入回收站；Agent 可用 `reading_bulk` 完成同样的批量更新/删除。
-- **RSS/Atom 订阅导入**：点“RSS”粘贴订阅地址，即可把最新条目导入阅读箱；条目先保存标题、摘要、作者、日期和来源，详情页再按需抓取完整正文，重复 URL 自动跳过。
-- **RSS 订阅管理**：导入时可直接粘贴订阅地址或博客页面（自动发现 RSS/Atom/JSON Feed 链接），支持 RSS 2.0、Atom 和 JSON Feed，订阅保存在 `feeds.json`，左侧显示每个订阅的未读数/总数，列表上方可按订阅源筛选，可一键刷新全部或单个订阅；“抓取正文”可把书签/RSS 占位文章批量补全为完整正文；退订只删除订阅，已导入文章保留。支持导入/导出 OPML 订阅列表（OPML category 会保留为订阅标签），Markdown 导入会读取 YAML frontmatter 的 title/tags/url，也可设置 `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES` 定时刷新；Agent 可用 `reading_feeds` 查看、刷新和退订。
+- **RSS/Atom 订阅导入**：点“RSS”粘贴订阅地址，即可把最新条目导入阅读箱；条目默认先保存标题、摘要、作者、日期和来源，详情页再按需抓取完整正文；也可开启“自动抓取正文”，让新条目直接保存全文。重复 URL 自动跳过。
+- **RSS 订阅管理**：导入时可直接粘贴订阅地址或博客页面（自动发现 RSS/Atom/JSON Feed 链接），支持 RSS 2.0、Atom 和 JSON Feed，订阅保存在 `feeds.json`，左侧显示每个订阅的未读数/总数和「全文」开关，列表上方可按订阅源筛选，可一键刷新全部或单个订阅；开启「全文」后，该订阅每次刷新会自动抓取新条目和该订阅下仍是占位的正文（每次最多 10 篇，其余留到下次刷新），失败条目保留占位，也可用“抓取正文”重试；自动抓取会拒绝明显短于订阅摘要的页面，避免付费墙或脚本壳覆盖摘要。“抓取正文”也可把书签/RSS 占位文章批量补全为完整正文；退订只删除订阅，已导入文章保留。支持导入/导出 OPML 订阅列表（OPML category 会保留为订阅标签；OPML 不包含「全文」开关），Markdown 导入会读取 YAML frontmatter 的 title/tags/url，也可设置 `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES` 定时刷新；Agent 可用 `reading_feeds` 查看、刷新、开关自动正文和退订。
 - **标签管理**：标签筛选中可直接重命名或删除标签，重命名会合并到已有标签并同步所有文章、检索索引和来源记录；标签输入框会根据现有标签自动补全；Agent 可用 `reading_tags` 查看/重命名/删除标签。
 - **列表排序**：支持按最新收藏、最早收藏、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
 - **阅读概览**：顶栏统计条显示总字数与批注数；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、合集、标签和主要来源。
@@ -76,7 +76,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.86.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.87.0`。
 
 直接从 GitHub 安装：
 
@@ -110,7 +110,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 10. 标签会显示来源：AI 生成的标签带“AI”徽标，手动、默认和自动提取的标签可在悬停提示里区分；再次生成摘要只会替换 AI 标签。
 11. 详情页“删除”会把文章移入回收站；顶栏“回收站”里可以恢复文章，或彻底删除、清空回收站。删除不会影响原文快照和批注，恢复后两者都会回来。
 12. 顶栏“批量”进入多选模式：勾选多篇文章或一键全选后，可以统一改状态、加标签、加入或移出合集，或一次移入回收站；按 Esc 退出批量模式。
-13. 顶栏“RSS”输入 RSS/Atom 订阅地址，会把最新条目导入阅读箱并保存订阅；左侧订阅源 chip 可单独刷新，旁边“刷新订阅”刷新全部，× 退订但保留已导入文章；“导入”也接受 `.opml`，订阅栏的“OPML”可导出订阅列表。
+13. 顶栏“RSS”输入 RSS/Atom 订阅地址，会把最新条目导入阅读箱并保存订阅；左侧订阅源 chip 可单独刷新，chip 上的“全文”可开启该订阅自动抓取正文，旁边“刷新订阅”刷新全部，× 退订但保留已导入文章；“导入”也接受 `.opml`，订阅栏的“OPML”可导出订阅列表。
 14. 顶栏“书签”打开书签工具，把按钮拖到浏览器书签栏；在任意网页点击即可打开阅读箱并自动剪藏当前 URL。
 15. 详情页“阅读设置”可调整字号 A−/A/A+ 和行距；设置会保存在当前浏览器。
 16. 文章包含多个标题时会自动生成“目录”，点击条目跳转到对应小节。
@@ -156,8 +156,8 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 | `reading_collections` | 管理合集（自定义清单）：`list` / `create` / `update` / `delete` / `add` / `remove`；`add`、`remove` 传合集 id 和 clip id。删除合集只移除归属，不删除文章。 |
 | `reading_export` | 备份导出到数据目录 `exports/`：`format` 为 `json` / `markdown`，可用 `ids` 或 `view` 选择子集，JSON 可含原文快照。返回路径、字节数、sha256，不返回全文。 |
 | `reading_import` | 从数据目录 `exports/` 或 `imports/` 的 JSON 备份导入；重复 URL/ID 跳过，按条报告错误和导入计数。 |
-| `reading_import_feed` | 导入 RSS/Atom 订阅的最新条目，保存为占位文章（标题、摘要、作者、日期和来源）；最多 100 条，重复 URL 跳过，完整正文可在详情页再抓取。 |
-| `reading_feeds` | 管理已保存的订阅源：`list` 查看，`refresh` 刷新单个（传 `id`）或全部，`remove` 退订（已导入文章保留）。 |
+| `reading_import_feed` | 导入 RSS/Atom 订阅的最新条目，保存为占位文章（标题、摘要、作者、日期和来源）；最多 100 条，重复 URL 跳过；传 `fullText: true` 可在导入时抓取全文，并让该订阅以后自动抓正文（每次刷新最多 10 篇）。 |
+| `reading_feeds` | 管理已保存的订阅源：`list` 查看，`refresh` 刷新单个（传 `id`）或全部，`update` 开启/关闭订阅级自动抓取正文（传 `id` 和 `fullText`），`remove` 退订（已导入文章保留）。 |
 | `reading_repair` | 检查并修复离线图片：缺失的本地图片按记录的源 URL 重新下载，剩余远程图片本地化；`dryRun: true` 只报告不写。 |
 | `reading_read` | 按 id 读取 Markdown 切片；用 `offset` / `nextOffset` 翻长文，`hasMore` 判断是否读完；同时返回该文章的批注列表（`annotations`），避免 Agent 再单独调用 `reading_highlight list`。 |
 | `reading_update` | 修改阅读状态、标签或置顶状态。状态：`unread` / `reading` / `read` / `archived`；传入的标签会记为手动来源，`pinned` 控制置顶。 |
@@ -255,7 +255,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 140 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/OPML、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 149 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -272,7 +272,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.86.0，刻意不做大而全：
+当前版本是 0.87.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -304,6 +304,7 @@ npm run verify         # 端到端自检
 - [x] 回收站（软删除 + 恢复 + 彻底删除/清空，界面与 `reading_trash` 工具）。
 - [x] 批量操作（多选后批量改状态/加标签/加入合集/移入回收站，`reading_bulk` 工具）。
 - [x] RSS/Atom 订阅导入与订阅管理（最新条目导入为占位文章、刷新全部/单个、退订保留文章）。
+- [x] 订阅级自动抓取正文（订阅 chip 的「全文」开关，刷新时抓取新条目和剩余占位全文，每轮最多 10 篇，失败保留占位可重试）。
 - [x] 批注内容进入全文检索（引文和笔记可搜索，支持 `has:note` 过滤）。
 - [x] 标签管理（全局重命名/合并、删除，`reading_tags` 工具与筛选栏入口）。
 - [x] 标签输入自动补全（剪藏、粘贴文本、批量加/去标签与详情编辑共用现有标签）。

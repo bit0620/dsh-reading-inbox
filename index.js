@@ -40,8 +40,13 @@ export function apply(ctx) {
     ctx.effect(() => {
       const minutes = Number(config.refreshFeedsMinutes) || 0
       if (minutes <= 0) return
+      let refreshing = false
       const timer = setInterval(() => {
-        void inbox.refreshFeeds().catch(() => {})
+        if (refreshing) return
+        refreshing = true
+        void inbox.refreshFeeds()
+          .catch(() => {})
+          .finally(() => { refreshing = false })
       }, minutes * 60_000)
       timer.unref?.()
       return () => clearInterval(timer)
@@ -121,7 +126,7 @@ export function apply(ctx) {
         '当用户要求查看、重命名、合并或删除标签时，调用 reading_tags：list 查看标签计数，rename 传 from/to，delete 传 tag。',
         '当用户询问阅读箱总量、阅读进度或阅读统计时，调用 reading_stats 汇总篇数、字数、批注、合集、标签和来源。',
         '当用户怀疑数据丢失、迁移数据目录前后，或要求检查归档完整性时，调用 reading_audit 检查缺失文件、原文哈希、批注计数和孤儿目录。',
-        '当用户给出 RSS/Atom 订阅地址，或要求订阅博客/新闻源时，调用 reading_import_feed 导入最新条目；条目先保存为占位文章，详情页可再抓取完整正文。已保存的订阅可以用 reading_feeds 查看、刷新或退订。',
+        '当用户给出 RSS/Atom 订阅地址，或要求订阅博客/新闻源时，调用 reading_import_feed 导入最新条目；条目先保存为占位文章，详情页可再抓取完整正文；传 fullText: true 可让新条目和该订阅的占位文章自动抓取正文并在以后刷新时保持。已保存的订阅可以用 reading_feeds 查看、刷新、开启/关闭自动抓取正文（update）或退订。',
         '当用户一次要处理多篇文章（批量标记已读/未读、加标签、移入合集或删除）时，调用 reading_bulk：update 传 ids 和 status/addTags/removeTags/collectionId，trash 传 ids 批量移入回收站。', '当用户要求划线、高亮、批注、标记重点时，调用 reading_highlight：create 传 clip id 和原文中的 quote，可选 note/color；list 查看已有批注；update/delete 需要 annotationId。',
         '当用户要求总结、写摘要或自动打标签时，调用 reading_enrich；它使用 DSH 的默认模型，结果写回阅读箱。',
         '当用户要求生成阅读简报、每日摘要或未读文章总结时，调用 reading_digest；它使用 DSH 的默认模型输出 Markdown 简报。',

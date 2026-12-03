@@ -10,6 +10,9 @@ const fixture = await readFile(new URL('../test/fixtures/article.html', import.m
 const feedXml = `<?xml version="1.0"?><rss version="2.0"><channel><title>验证订阅</title>
   <item><title>订阅条目</title><link>/verify-feed-entry</link><description>订阅摘要</description></item>
 </channel></rss>`
+const autoFeedXml = `<?xml version="1.0"?><rss version="2.0"><channel><title>自动订阅</title>
+  <item><title>自动正文条目</title><link>/verify-auto-entry</link><description>自动摘要</description></item>
+</channel></rss>`
 const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-verify-'))
 const server = createServer((req, res) => {
   if ((req.url ?? '').startsWith('/feed.xml')) {
@@ -17,8 +20,16 @@ const server = createServer((req, res) => {
     res.end(feedXml)
     return
   }
+  if ((req.url ?? '').startsWith('/auto-feed.xml')) {
+    res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+    res.end(autoFeedXml)
+    return
+  }
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
-  res.end(fixture)
+  res.end(fixture.replace(
+    'https://example.com/articles/reading-inbox',
+    `http://127.0.0.1:${port}${req.url}`,
+  ))
 })
 
 const port = await new Promise((resolve, reject) => {
@@ -72,6 +83,13 @@ try {
   const feedList = await inbox.list({ tag: 'feed' })
   const pendingFetched = await inbox.fetchPending({ limit: 10 })
   const subscriptions = await inbox.listFeeds()
+  const autoFeed = await inbox.importFeed(`http://127.0.0.1:${port}/auto-feed.xml`, {
+    limit: 10,
+    tags: ['auto'],
+    fullText: true,
+  })
+  const autoFeedList = await inbox.list({ tag: 'auto' })
+  const subscriptionsAfterAuto = await inbox.listFeeds()
   const opml = await inbox.exportOpml()
   const opmlAgain = await inbox.importOpml(opml)
   const tagRenamed = await inbox.renameTag('verify', 'verify-renamed')
@@ -109,7 +127,14 @@ try {
       && subscriptions.length === 1 && subscriptions[0].count === 1,
     fetchPending: pendingFetched.requested >= 1 && pendingFetched.fetched >= 1
       && pendingFetched.failed === 0 && pendingFetched.remaining === 0,
-    opml: opml.includes('<opml version="2.0">') && opmlAgain.skipped === 1,
+    feedFullText: autoFeed.imported === 1
+      && autoFeed.fullTextFetched === 1
+      && autoFeed.fullTextFailed === 0
+      && autoFeed.fullTextDeferred === 0
+      && autoFeedList.total === 1
+      && autoFeedList.items[0].bookmark === false
+      && subscriptionsAfterAuto.some(feed => feed.title === '自动订阅' && feed.fullText === true),
+    opml: opml.includes('<opml version="2.0">') && opmlAgain.skipped === subscriptionsAfterAuto.length,
     tags: tagRenamed.affected === 1 && renamedTagList.total === 1 && tagDeleted.affected === 1,
     audit: audit.ok === true && audit.checked >= 1,
     localBackup: localBackup.ok === true && localBackup.clips >= 1 && localBackup.bytes > 0

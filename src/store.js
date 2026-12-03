@@ -30,6 +30,7 @@ const MAX_COLLECTION_DESCRIPTION = 200
 const MAX_COLLECTIONS_PER_CLIP = 50
 const MAX_BULK_ITEMS = 200
 const MAX_FEEDS = 500
+const MAX_AUTO_FULLTEXT_PER_REFRESH = 10
 const ASSET_EXTENSIONS = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -326,8 +327,11 @@ function exportMeta(meta) {
   return exported
 }
 
+let temporaryFileCounter = 0
+
 async function writeJsonAtomic(path, value) {
-  const temporary = `${path}.tmp`
+  temporaryFileCounter += 1
+  const temporary = `${path}.${process.pid}.${temporaryFileCounter}.tmp`
   await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
   await rename(temporary, path)
 }
@@ -369,6 +373,7 @@ export class ReadingInbox {
     this._trashIds = new Set()
     this._search = null
     this._writeChain = Promise.resolve()
+    this._feedsWriteChain = Promise.resolve()
     this._mutationChain = Promise.resolve()
     this._inflight = new Map()
     this._textCache = new Map()
@@ -955,6 +960,7 @@ export class ReadingInbox {
           lastImported: Number.isInteger(item.lastImported) ? item.lastImported : 0,
           lastSkipped: Number.isInteger(item.lastSkipped) ? item.lastSkipped : 0,
           lastError: String(item.lastError ?? '').slice(0, 500),
+          fullText: item.fullText === true,
         })
         if (result.length >= MAX_FEEDS) break
       }
@@ -968,13 +974,18 @@ export class ReadingInbox {
   }
 
   async writeFeeds() {
-    await writeJsonAtomic(this.feedsPath, { version: 1, feeds: this._feeds })
+    const snapshot = { version: 1, feeds: this._feeds }
+    this._feedsWriteChain = this._feedsWriteChain
+      .catch(() => {})
+      .then(() => writeJsonAtomic(this.feedsPath, snapshot))
+    await this._feedsWriteChain
   }
 
   publicFeed(feed) {
     const clips = this._clips.filter(meta => meta.feedId === feed.id)
     return {
       ...feed,
+      fullText: feed.fullText === true,
       tags: normalizeTags(feed.tags),
       count: clips.length,
       unread: clips.filter(meta => meta.status === 'unread').length,
@@ -986,7 +997,7 @@ export class ReadingInbox {
     return this._feeds.map(feed => this.publicFeed(feed))
   }
 
-  async upsertFeed(url, title, site, tags = []) {
+  async upsertFeed(url, title, site, tags = [], options = {}) {
     const now = nowIso()
     let feed = this._feeds.find(item => item.url === url)
     if (feed === undefined) {
@@ -997,6 +1008,7 @@ export class ReadingInbox {
         title: String(title ?? '').slice(0, 200),
         site: String(site ?? '').slice(0, 300),
         tags: normalizeTags(tags),
+        fullText: options.fullText === true,
         addedAt: now,
         lastFetchedAt: '',
         lastImportedAt: '',
@@ -1009,9 +1021,23 @@ export class ReadingInbox {
       if (String(title ?? '').trim() !== '') feed.title = String(title).slice(0, 200)
       if (String(site ?? '').trim() !== '') feed.site = String(site).slice(0, 300)
       if (normalizeTags(tags).length > 0) feed.tags = normalizeTags(tags)
+      if (typeof options.fullText === 'boolean') feed.fullText = options.fullText
     }
     await this.writeFeeds()
     return feed
+  }
+
+  async updateFeed(id, patch = {}) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const feed = this._feeds.find(item => item.id === String(id))
+      if (feed === undefined) throw new Error(`找不到订阅源：${id}`)
+      if (typeof patch.fullText === 'boolean') feed.fullText = patch.fullText
+      if (typeof patch.title === 'string' && patch.title.trim() !== '') feed.title = patch.title.trim().slice(0, 200)
+      if (Array.isArray(patch.tags)) feed.tags = normalizeTags(patch.tags)
+      await this.writeFeeds()
+      return this.publicFeed(feed)
+    })
   }
 
   async removeFeed(id) {
@@ -1050,23 +1076,42 @@ export class ReadingInbox {
   async refreshFeeds(options = {}) {
     await this.ready()
     const selected = options.id === undefined
-      ? this._feeds
+      ? [...this._feeds]
       : this._feeds.filter(feed => feed.id === String(options.id))
     if (selected.length === 0) throw new Error(options.id === undefined ? '还没有订阅源' : `找不到订阅源：${options.id}`)
     const results = []
     let imported = 0
     let skipped = 0
+    let fullTextFetched = 0
+    let fullTextFailed = 0
+    let fullTextDeferred = 0
     for (const feed of selected) {
+      const currentFeed = this._feeds.find(item => item.id === feed.id)
+      if (currentFeed === undefined) continue
       try {
-        const result = await this.importFeed(feed.url, {
+        const result = await this.importFeed(currentFeed.url, {
           limit: options.limit ?? 20,
-          tags: feed.tags,
+          tags: currentFeed.tags,
+          fullText: currentFeed.fullText === true ? true : undefined,
+          feedId: currentFeed.id,
           save: true,
           signal: options.signal,
         })
         imported += result.imported
         skipped += result.skipped
-        results.push({ id: feed.id, title: feed.title, imported: result.imported, skipped: result.skipped, error: '' })
+        fullTextFetched += result.fullTextFetched ?? 0
+        fullTextFailed += result.fullTextFailed ?? 0
+        fullTextDeferred += result.fullTextDeferred ?? 0
+        results.push({
+          id: currentFeed.id,
+          title: currentFeed.title,
+          imported: result.imported,
+          skipped: result.skipped,
+          fullTextFetched: result.fullTextFetched ?? 0,
+          fullTextFailed: result.fullTextFailed ?? 0,
+          fullTextDeferred: result.fullTextDeferred ?? 0,
+          error: '',
+        })
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
         const current = this._feeds.find(item => item.id === feed.id)
@@ -1075,10 +1120,19 @@ export class ReadingInbox {
           current.lastError = message.slice(0, 500)
           await this.writeFeeds()
         }
-        results.push({ id: feed.id, title: feed.title, imported: 0, skipped: 0, error: message })
+        results.push({
+          id: currentFeed.id,
+          title: currentFeed.title,
+          imported: 0,
+          skipped: 0,
+          fullTextFetched: 0,
+          fullTextFailed: 0,
+          fullTextDeferred: 0,
+          error: message,
+        })
       }
     }
-    return { results, imported, skipped, feeds: await this.listFeeds() }
+    return { results, imported, skipped, fullTextFetched, fullTextFailed, fullTextDeferred, feeds: await this.listFeeds() }
   }
 
   async fetchPending(options = {}) {
@@ -1097,6 +1151,7 @@ export class ReadingInbox {
       try {
         const result = await this.clip(meta.url, {
           force: true,
+          expectedId: meta.id,
           tags: meta.tags,
           signal: options.signal,
         })
@@ -1745,13 +1800,20 @@ export class ReadingInbox {
       parsed = parseFeed(fetched.html, fetched.finalUrl)
       if (parsed.entries.length === 0) throw new Error('订阅源里没有找到文章')
     }
+    if (options.save !== false && typeof options.feedId === 'string' && options.feedId !== ''
+      && !this._feeds.some(feed => feed.id === options.feedId)) {
+      throw new Error('订阅源已被退订')
+    }
     const limit = Math.max(1, Math.min(100, Number(options.limit) || 20))
     const userTags = normalizeTags(options.tags)
     const feedRecord = options.save === false
       ? undefined
-      : await this.upsertFeed(fetched.finalUrl, parsed.title, parsed.site, userTags)
+      : await this.upsertFeed(fetched.finalUrl, parsed.title, parsed.site, userTags, {
+          fullText: typeof options.fullText === 'boolean' ? options.fullText : undefined,
+        })
     let imported = 0
     let skipped = 0
+    const newIds = []
     const errors = []
     for (let index = 0; index < parsed.entries.length && index < limit; index += 1) {
       const entry = parsed.entries[index]
@@ -1770,7 +1832,10 @@ export class ReadingInbox {
           feedId: feedRecord?.id,
         }, { persist: false })
         if (result.duplicate) skipped += 1
-        else imported += 1
+        else {
+          imported += 1
+          if (typeof result.id === 'string' && result.id !== '') newIds.push(result.id)
+        }
       } catch (error) {
         errors.push({
           index,
@@ -1788,6 +1853,66 @@ export class ReadingInbox {
       feedRecord.lastError = ''
       await this.writeFeeds()
     }
+
+    let fullTextFetched = 0
+    let fullTextFailed = 0
+    let fullTextDeferred = 0
+    const autoFullText = feedRecord?.fullText === true || options.fullText === true
+    if (autoFullText) {
+      const seen = new Set()
+      const candidates = []
+      const addCandidate = meta => {
+        if (meta === undefined || seen.has(meta.id)) return
+        if (typeof meta.url !== 'string' || !/^https?:\/\//i.test(meta.url)) return
+        seen.add(meta.id)
+        candidates.push(meta)
+      }
+      for (const id of newIds) addCandidate(this._byId.get(id))
+      const pending = feedRecord === undefined
+        ? []
+        : this._clips.filter(meta => meta.feedId === feedRecord.id && meta.bookmark === true)
+      pending.sort((a, b) =>
+        String(a.fullTextAttemptAt ?? '').localeCompare(String(b.fullTextAttemptAt ?? '')))
+      for (const meta of pending) addCandidate(meta)
+      const targets = candidates.slice(0, MAX_AUTO_FULLTEXT_PER_REFRESH)
+      const results = new Array(targets.length)
+      let cursor = 0
+      const workers = Array.from({ length: Math.min(3, targets.length) }, async () => {
+        for (;;) {
+          const index = cursor
+          cursor += 1
+          if (index >= targets.length) break
+          const meta = targets[index]
+          meta.fullTextAttemptAt = nowIso()
+          try {
+            await this.clip(meta.url, {
+              force: true,
+              expectedId: meta.id,
+              quality: 'feed-fulltext',
+              signal: options.signal,
+            })
+            results[index] = { id: meta.id, ok: true }
+          } catch (error) {
+            results[index] = {
+              id: meta.id,
+              ok: false,
+              error: error instanceof Error ? error.message : String(error),
+            }
+            await this._withMutation(async () => {
+              if (this._byId.get(meta.id) !== meta) return
+              await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+              await this.persist()
+            }).catch(() => {})
+          }
+        }
+      })
+      await Promise.all(workers)
+      fullTextFetched = results.filter(item => item?.ok === true).length
+      fullTextFailed = results.filter(item => item?.ok === false).length
+      const attempted = new Set(targets.map(meta => meta.id))
+      fullTextDeferred = pending.filter(meta => !attempted.has(meta.id)).length
+    }
+
     return {
       feed: {
         title: parsed.title,
@@ -1798,6 +1923,9 @@ export class ReadingInbox {
       feedId: feedRecord?.id ?? '',
       imported,
       skipped,
+      fullTextFetched,
+      fullTextFailed,
+      fullTextDeferred,
       limit,
       errors,
     }
@@ -1862,6 +1990,19 @@ export class ReadingInbox {
         this._byUrl.get(url) ??
         this._byUrl.get(fetched.finalUrl) ??
         this._byUrl.get(canonicalUrl)
+      if (typeof options.expectedId === 'string' && options.expectedId !== '') {
+        const expected = this._byId.get(options.expectedId)
+        if (expected === undefined) throw new Error('目标文章已被删除，已取消抓取')
+        if (current !== undefined && current.id !== expected.id) {
+          throw new Error('文章地址已被其他条目占用，已保留占位')
+        }
+        const duplicate = this._clips.find(item => item.id !== expected.id
+          && (item.url === fetched.finalUrl || item.canonicalUrl === canonicalUrl || item.url === canonicalUrl))
+        if (duplicate !== undefined) {
+          throw new Error(`同一文章已存在（${duplicate.id}），已保留占位`)
+        }
+        if (options.force === true) return this.refreshClip(expected, parsed, fetched, options)
+      }
       if (current !== undefined && options.force !== true) {
         const body = await this.readBody(current.id).catch(() => '')
         return { ...publicMeta(current), duplicate: true, preview: body.slice(0, 500) }
@@ -1994,6 +2135,14 @@ export class ReadingInbox {
   async refreshClip(meta, parsed, fetched, options = {}) {
     const requestedUrl = meta.url
     const canonicalUrl = parsed.canonicalUrl || fetched.finalUrl
+    if (options.quality === 'feed-fulltext') {
+      const previousWords = Number(meta.wordCount) || 0
+      const minimum = Math.max(60, Math.ceil(previousWords * 1.2))
+      const fetchedWords = Number(parsed.wordCount) || 0
+      if (fetchedWords < minimum) {
+        throw new Error(`抓取到的正文过短（${fetchedWords} 字），已保留订阅摘要`)
+      }
+    }
     const useAssets = options.assets === 'local'
       || (options.assets === undefined && this.config.assets === 'local')
     let markdown = parsed.markdown
@@ -2009,11 +2158,13 @@ export class ReadingInbox {
     await this.archivePreviousOriginal(meta, now)
     meta.url = fetched.finalUrl
     meta.canonicalUrl = canonicalUrl
-    meta.title = parsed.title
-    meta.site = parsed.siteName
-    meta.author = parsed.byline
-    meta.published = parsed.published
-    meta.excerpt = parsed.excerpt
+    if (parsed.title) meta.title = parsed.title
+    // Feed items keep the subscription name as their site; extraction often
+    // falls back to a bare hostname, which would erase that context.
+    if (parsed.siteName && typeof meta.feedId !== 'string') meta.site = parsed.siteName
+    if (parsed.byline) meta.author = parsed.byline
+    if (parsed.published) meta.published = parsed.published
+    if (parsed.excerpt) meta.excerpt = parsed.excerpt
     meta.wordCount = parsed.wordCount
     meta.charCount = parsed.charCount
     meta.lang = parsed.lang
@@ -2915,6 +3066,7 @@ export class ReadingInbox {
       }
       const feedIdMap = new Map()
       let feedsImported = 0
+      let feedsDirty = false
       if (Array.isArray(bundle.feeds) && bundle.feeds.length > 0) {
         for (const raw of bundle.feeds) {
           if (raw === null || typeof raw !== 'object' || typeof raw.url !== 'string') continue
@@ -2923,13 +3075,20 @@ export class ReadingInbox {
           const existing = this._feeds.find(feed => feed.url === feedUrl)
           if (existing !== undefined) {
             if (typeof raw.id === 'string' && raw.id !== '') feedIdMap.set(raw.id, existing.id)
+            if (typeof raw.fullText === 'boolean' && existing.fullText !== raw.fullText) {
+              existing.fullText = raw.fullText
+              feedsDirty = true
+            }
             continue
           }
-          const feed = await this.upsertFeed(feedUrl, raw.title || feedUrl, raw.site || '', raw.tags)
+          const feed = await this.upsertFeed(feedUrl, raw.title || feedUrl, raw.site || '', raw.tags, {
+            fullText: typeof raw.fullText === 'boolean' ? raw.fullText : undefined,
+          })
           if (typeof raw.id === 'string' && raw.id !== '') feedIdMap.set(raw.id, feed.id)
           feedsImported += 1
         }
       }
+      if (feedsDirty) await this.writeFeeds()
       for (let index = 0; index < bundle.clips.length; index += 1) {
         const raw = bundle.clips[index]
         try {

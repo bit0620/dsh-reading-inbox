@@ -540,6 +540,7 @@ test('feeds API lists, refreshes and removes subscriptions', async () => {
     title: '测试订阅',
     site: 'https://example.com',
     tags: [],
+    fullText: false,
     count: 2,
     lastFetchedAt: '',
     lastImportedAt: '',
@@ -553,7 +554,11 @@ test('feeds API lists, refreshes and removes subscriptions', async () => {
     },
     async refreshFeeds(options) {
       calls.push(['refresh', options])
-      return { results: [], imported: 0, skipped: 0, feeds: [feed] }
+      return { results: [], imported: 0, skipped: 0, fullTextFetched: 0, fullTextFailed: 0, feeds: [feed] }
+    },
+    async updateFeed(id, patch) {
+      calls.push(['update', id, patch])
+      return { ...feed, ...patch }
     },
     async removeFeed(id) {
       calls.push(['remove', id])
@@ -569,6 +574,11 @@ test('feeds API lists, refreshes and removes subscriptions', async () => {
   const refreshed = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/feeds/refresh', 'POST', { id: 'feed-1', limit: 5 }))
   assert.equal(refreshed.status, 200)
   assert.deepEqual(calls.at(-1), ['refresh', { id: 'feed-1', limit: 5 }])
+
+  const updated = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/feeds/feed-1', 'PATCH', { fullText: true }))
+  assert.equal(updated.status, 200)
+  assert.deepEqual(calls.at(-1), ['update', 'feed-1', { fullText: true }])
+  assert.equal(JSON.parse(updated.body).feed.fullText, true)
 
   const removed = await call(route.handler, request('/dsh-reading-inbox/api/feeds/feed-1', { method: 'DELETE' }))
   assert.equal(removed.status, 200)

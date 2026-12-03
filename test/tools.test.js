@@ -21,6 +21,7 @@ const annotation = {
 
 function collectTools() {
   const tools = new Map()
+  let feedFullText = false
   registerTools({
     tools: {
       register(definition) {
@@ -89,10 +90,15 @@ function collectTools() {
         }
       },
       async importFeed(url, options) {
+        const auto = options.fullText === true
+        if (auto) feedFullText = true
         return {
           feed: { title: '测试订阅', site: 'https://example.com', url, entries: 2 },
           imported: 2,
           skipped: 0,
+          fullTextFetched: auto ? 2 : 0,
+          fullTextFailed: 0,
+          fullTextDeferred: 0,
           limit: options.limit ?? 20,
           errors: [],
         }
@@ -107,6 +113,7 @@ function collectTools() {
           title: '测试订阅',
           site: 'https://example.com',
           tags: [],
+          fullText: feedFullText,
           count: 2,
           lastFetchedAt: '',
           lastImportedAt: '',
@@ -117,10 +124,30 @@ function collectTools() {
       },
       async refreshFeeds() {
         return {
-          results: [{ id: 'feed-1', title: '测试订阅', imported: 2, skipped: 0, error: '' }],
+          results: [{ id: 'feed-1', title: '测试订阅', imported: 2, skipped: 0, fullTextFetched: 0, fullTextFailed: 0, fullTextDeferred: 0, error: '' }],
           imported: 2,
           skipped: 0,
+          fullTextFetched: 0,
+          fullTextFailed: 0,
+          fullTextDeferred: 0,
           feeds: [],
+        }
+      },
+      async updateFeed(id, patch) {
+        feedFullText = patch.fullText === true
+        return {
+          id,
+          url: 'https://example.com/feed.xml',
+          title: '测试订阅',
+          site: 'https://example.com',
+          tags: [],
+          fullText: feedFullText,
+          count: 2,
+          lastFetchedAt: '',
+          lastImportedAt: '',
+          lastImported: 0,
+          lastSkipped: 0,
+          lastError: '',
         }
       },
       async removeFeed() {
@@ -439,7 +466,12 @@ test('reading_import_feed imports a feed and reports counts', async () => {
   assert.equal(result.ok, true)
   assert.equal(result.feed.title, '测试订阅')
   assert.equal(result.imported, 2)
+  assert.equal(result.fullTextFetched, 0)
   assert.match(tool.output.render({}, result)[0].text, /导入 2 条/)
+
+  const withFullText = await tool.execute({ url: 'https://example.com/feed.xml', fullText: true }, {})
+  assert.equal(withFullText.fullTextFetched, 2)
+  assert.match(tool.output.render({}, withFullText)[0].text, /自动抓取正文：成功 2 条/)
 })
 
 test('reading_tags lists, renames and deletes tags', async () => {
@@ -464,6 +496,11 @@ test('reading_feeds lists, refreshes and removes subscriptions', async () => {
   const listed = await tool.execute({ action: 'list' }, {})
   assert.equal(listed.feeds[0].title, '测试订阅')
   assert.match(tool.output.render({ action: 'list' }, listed)[0].text, /订阅源：1 个/)
+
+  const updated = await tool.execute({ action: 'update', id: 'feed-1', fullText: true }, {})
+  assert.equal(updated.feeds[0].fullText, true)
+  assert.match(tool.output.render({ action: 'update', id: 'feed-1' }, updated)[0].text, /已开启「测试订阅」自动抓取正文/)
+  await assert.rejects(() => tool.execute({ action: 'update', id: 'feed-1' }, {}), /fullText/)
 
   const refreshed = await tool.execute({ action: 'refresh' }, {})
   assert.equal(refreshed.imported, 2)

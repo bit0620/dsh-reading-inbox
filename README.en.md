@@ -40,8 +40,8 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Archive integrity** — the first `original.html` is immutable; a re-clip stores the previous snapshot under `originals/` and records it in `meta.originalVersions`. `reading_repair` checks missing local images, downloads them again from their recorded source URLs and localizes any remaining remote images; `dryRun` reports without writing.
 - **Trash** — deleting a clip moves it to the trash, where it can be restored at any time; only “delete permanently” or “empty trash” removes files. Set `DSH_READING_INBOX_TRASH_RETENTION_DAYS` to purge entries older than the retention window at startup. Trashed clips are excluded from search, collection counts and backup exports.
 - **Bulk actions** — switch the list into “Bulk” mode to select multiple clips (or select all) and change status, pin/unpin, add or remove tags, add to or remove from a collection, export the selected clips, or move them to the trash at once; the agent can do the same with `reading_bulk`.
-- **RSS/Atom import** — click “RSS” and paste a feed URL to import its latest entries as placeholders with title, summary, author, date and source; fetch the full article from the detail view later. Duplicate URLs are skipped.
-- **RSS subscription management** — paste a feed URL or a blog page (RSS/Atom/JSON Feed autodiscovery), with RSS 2.0, Atom and JSON Feed support, imported subscriptions are saved in `feeds.json`; the left panel shows each feed’s unread/total count, the list can be filtered by feed, with one-click refresh for one feed or all feeds, a “Fetch articles” action that fills bookmark/RSS placeholder bodies in bulk, unsubscribe without deleting already imported clips, OPML import/export (OPML categories become feed tags), Markdown import reads YAML frontmatter title/tags/url, and optional periodic refresh via `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`. The agent can use `reading_feeds`.
+- **RSS/Atom import** — click “RSS” and paste a feed URL to import its latest entries as placeholders with title, summary, author, date and source; full text can be fetched from the detail view, or auto-fetch can be enabled so new entries arrive as full articles. Duplicate URLs are skipped.
+- **RSS subscription management** — paste a feed URL or a blog page (RSS/Atom/JSON Feed autodiscovery), with RSS 2.0, Atom and JSON Feed support, imported subscriptions are saved in `feeds.json`; the left panel shows each feed’s unread/total count and a “Full text” toggle, the list can be filtered by feed, with one-click refresh for one feed or all feeds, a “Fetch articles” action that fills bookmark/RSS placeholder bodies in bulk, unsubscribe without deleting already imported clips, OPML import/export (OPML categories become feed tags; the “Full text” flag is not part of OPML), Markdown import reads YAML frontmatter title/tags/url, and optional periodic refresh via `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES`. With “Full text” on, each refresh fetches new entries plus any placeholders still left in that subscription, up to 10 per refresh; the rest wait for the next refresh. Failed fetches stay as placeholders and are retried automatically later; auto fetch rejects pages clearly shorter than the feed summary, so a paywall or script shell cannot overwrite it. The agent can use `reading_feeds` to list, refresh, toggle auto full text, or unsubscribe.
 - **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. Tag inputs autocomplete from existing tags. The agent can manage tags with `reading_tags`.
 - **List sorting** — sort by newest, oldest, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
 - **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
@@ -75,7 +75,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.86.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.87.0`.
 
 From GitHub:
 
@@ -109,7 +109,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 10. Tags show their source: AI tags carry an “AI” badge, and hovering distinguishes manual, default and automatically extracted tags. Regenerating a summary only replaces AI tags.
 11. “Delete” in the detail view moves a clip to the trash; the “Trash” button in the top bar lets you restore it, delete it permanently, or empty the trash. Original snapshots and annotations come back after restore.
 12. “Bulk” in the top bar switches the list to multi-select: check several clips or select all to change status, add tags, add them to or remove them from a collection, or move them to the trash together. Press Esc to leave bulk mode.
-13. “RSS” in the top bar accepts an RSS/Atom feed URL, imports its latest entries and saves the subscription; the left panel shows feed chips, each can be refreshed individually, “Refresh feeds” refreshes all, × unsubscribes while keeping imported clips, “Import” also accepts `.opml`, and “OPML” exports the subscription list.
+13. “RSS” in the top bar accepts an RSS/Atom feed URL, imports its latest entries and saves the subscription; the left panel shows feed chips, each can be refreshed individually, its “Full text” toggle enables automatic full-text fetching for that feed, “Refresh feeds” refreshes all, × unsubscribes while keeping imported clips, “Import” also accepts `.opml`, and “OPML” exports the subscription list.
 14. “Bookmark” opens the bookmarklet tool; drag its button to your bookmarks bar and click it on any page to open the inbox and clip the current URL.
 15. Use the reader settings in the detail view to change font size and line height; the choice is stored in the browser.
 16. Articles with multiple headings get an automatic “Contents” outline; click an entry to jump to that section.
@@ -155,8 +155,8 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_collections` | Manage collections (custom lists): `list` / `create` / `update` / `delete` / `add` / `remove`; `add` and `remove` take a collection id and a clip id. Deleting a collection removes membership only, never the clips. |
 | `reading_export` | Export a backup under the data directory’s `exports/`: `format` is `json` / `markdown`, with optional `ids` / `view` selection and original HTML in JSON. Returns path, bytes and sha256, not the archive body. |
 | `reading_import` | Restore a JSON backup from `exports/` or `imports/`; duplicate URLs/ids are skipped and per-clip errors are reported. |
-| `reading_import_feed` | Import the latest RSS/Atom entries as placeholder clips with title, summary, author, date and source; up to 100 entries, duplicates skipped, full text fetched on demand. |
-| `reading_feeds` | Manage saved subscriptions: `list`, `refresh` one feed (with `id`) or all feeds, `remove` a subscription while keeping imported clips. |
+| `reading_import_feed` | Import the latest RSS/Atom entries as placeholder clips with title, summary, author, date and source; up to 100 entries, duplicates skipped. Pass `fullText: true` to fetch full bodies now and enable auto full text for the subscription (up to 10 per refresh). |
+| `reading_feeds` | Manage saved subscriptions: `list`, `refresh` one feed (with `id`) or all feeds, `update` auto full text (with `id` and `fullText`), `remove` a subscription while keeping imported clips. |
 | `reading_repair` | Check and repair offline images: missing local assets are re-downloaded from their recorded source URL, remaining remote images are localized; `dryRun: true` reports without writing. |
 | `reading_read` | Read a Markdown slice by id; use `offset` / `nextOffset` for long articles and `hasMore` to know whether it is complete. It also returns the article’s annotations, so the agent need not call `reading_highlight list` separately. |
 | `reading_update` | Change status, tags or pinned state. Status: `unread` / `reading` / `read` / `archived`; supplied tags are recorded as user tags; `pinned` controls pinning. |
@@ -254,7 +254,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 140 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 149 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill) and OPML, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -271,7 +271,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.86.0 is deliberately small:
+0.87.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -303,6 +303,7 @@ Layout:
 - [x] Trash (soft delete + restore + permanent delete/empty, UI and `reading_trash` tool).
 - [x] Bulk actions (multi-select status/tags/collection/trash with `reading_bulk` tool).
 - [x] RSS/Atom import and subscription management (placeholders, refresh one/all, unsubscribe keeps clips).
+- [x] Per-subscription auto full text (feed chip “Full text” toggle; new and pending entries fetched on refresh, up to 10 per run, failures stay as placeholders).
 - [x] List sorting (newest/oldest/title/words/progress, `sort` argument for agents).
 - [x] Reading overview (top-bar word/annotation stats and the `reading_stats` tool).
 - [x] OPML subscription import/export (migrate RSS subscription lists).

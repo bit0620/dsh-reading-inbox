@@ -1098,6 +1098,412 @@ test('fetchPending fetches placeholder bodies for feed entries', async (t) => {
   assert.ok(first.tags.includes('待抓取'))
 })
 
+test('auto full text fetches new feed entries and remembers the subscription switch', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-feed-fulltext-'))
+  let entries = [
+    { title: '自动正文一', path: '/article-a' },
+    { title: '自动正文二', path: '/article-b' },
+  ]
+  let port
+  const server = createServer((req, res) => {
+    if (req.url === '/feed.xml') {
+      const items = entries.map(entry =>
+        `<item><title>${entry.title}</title><link>http://127.0.0.1:${port}${entry.path}</link></item>`).join('')
+      res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+      res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>全文订阅</title><link>https://example.com</link>${items}</channel></rss>`)
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(fixture.replace(
+      'https://example.com/articles/reading-inbox',
+      `http://127.0.0.1:${port}${req.url}`,
+    ))
+  })
+  port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+
+  const imported = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10, tags: ['全文'], fullText: true })
+  assert.equal(imported.imported, 2)
+  assert.equal(imported.fullTextFetched, 2)
+  assert.equal(imported.fullTextFailed, 0)
+  assert.equal(imported.fullTextDeferred, 0)
+
+  const feeds = await inbox.listFeeds()
+  assert.equal(feeds.length, 1)
+  assert.equal(feeds[0].fullText, true)
+  let items = (await inbox.list({})).items
+  assert.equal(items.length, 2)
+  assert.ok(items.every(item => item.bookmark === false))
+  const full = await inbox.get(items[0].id)
+  assert.match(full.content, /第一段正文/)
+  assert.ok(full.tags.includes('全文'))
+  assert.equal(full.tagSources['全文'], 'user')
+
+  const disabled = await inbox.updateFeed(feeds[0].id, { fullText: false })
+  assert.equal(disabled.fullText, false)
+  assert.equal((await inbox.listFeeds())[0].fullText, false)
+  const enabled = await inbox.updateFeed(feeds[0].id, { fullText: true })
+  assert.equal(enabled.fullText, true)
+  const reopened = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  await reopened.ready()
+  assert.equal((await reopened.listFeeds())[0].fullText, true)
+
+  entries = [...entries, { title: '自动正文三', path: '/article-c' }]
+  const refreshed = await inbox.refreshFeeds({ id: feeds[0].id })
+  assert.equal(refreshed.imported, 1)
+  assert.equal(refreshed.skipped, 2)
+  assert.equal(refreshed.fullTextFetched, 1)
+  assert.equal(refreshed.fullTextFailed, 0)
+  assert.equal(refreshed.fullTextDeferred, 0)
+  items = (await inbox.list({})).items
+  assert.equal(items.length, 3)
+  assert.ok(items.every(item => item.bookmark === false))
+})
+
+test('auto full text keeps a placeholder when an article fetch fails and can retry later', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-feed-fulltext-fail-'))
+  let brokenAttempts = 0
+  let port
+  const server = createServer((req, res) => {
+    if (req.url === '/feed.xml') {
+      res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+      res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>失败订阅</title><link>https://example.com</link>
+        <item><title>正常文章</title><link>http://127.0.0.1:${port}/article-ok</link></item>
+        <item><title>失败文章</title><link>http://127.0.0.1:${port}/article-broken</link></item>
+      </channel></rss>`)
+      return
+    }
+    if (req.url === '/article-broken' && brokenAttempts === 0) {
+      brokenAttempts += 1
+      res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })
+      res.end('server error')
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(fixture.replace(
+      'https://example.com/articles/reading-inbox',
+      `http://127.0.0.1:${port}${req.url}`,
+    ))
+  })
+  port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  const imported = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10, fullText: true })
+  assert.equal(imported.imported, 2)
+  assert.equal(imported.fullTextFetched, 1)
+  assert.equal(imported.fullTextFailed, 1)
+  assert.equal(imported.fullTextDeferred, 0)
+
+  const after = await inbox.list({})
+  assert.equal(after.items.filter(item => item.bookmark === true).length, 1)
+  const [feed] = await inbox.listFeeds()
+  const retried = await inbox.refreshFeeds({ id: feed.id })
+  assert.equal(retried.fullTextFetched, 1)
+  assert.equal(retried.fullTextFailed, 0)
+  assert.equal(retried.fullTextDeferred, 0)
+  const pending = await inbox.fetchPending({ limit: 10 })
+  assert.equal(pending.requested, 0)
+})
+
+test('auto full text fetches at most ten placeholders per refresh and continues next time', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-feed-fulltext-cap-'))
+  const entries = Array.from({ length: 12 }, (_, index) => ({
+    title: `批量正文 ${index + 1}`,
+    path: `/bulk-article-${index + 1}`,
+  }))
+  let port
+  const server = createServer((req, res) => {
+    if (req.url === '/feed.xml') {
+      const items = entries.map(entry =>
+        `<item><title>${entry.title}</title><link>http://127.0.0.1:${port}${entry.path}</link></item>`).join('')
+      res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+      res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>批量订阅</title><link>https://example.com</link>${items}</channel></rss>`)
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(fixture.replace(
+      'https://example.com/articles/reading-inbox',
+      `http://127.0.0.1:${port}${req.url}`,
+    ))
+  })
+  port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  const imported = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 20, fullText: true })
+  assert.equal(imported.imported, 12)
+  assert.equal(imported.fullTextFetched, 10)
+  assert.equal(imported.fullTextDeferred, 2)
+  let items = (await inbox.list({})).items
+  assert.equal(items.filter(item => item.bookmark === true).length, 2)
+
+  const [feed] = await inbox.listFeeds()
+  const refreshed = await inbox.refreshFeeds({ id: feed.id })
+  assert.equal(refreshed.imported, 0)
+  assert.equal(refreshed.skipped, 12)
+  assert.equal(refreshed.fullTextFetched, 2)
+  assert.equal(refreshed.fullTextDeferred, 0)
+  items = (await inbox.list({})).items
+  assert.equal(items.length, 12)
+  assert.ok(items.every(item => item.bookmark === false))
+})
+
+test('auto full text keeps feed author and date when the article page has no metadata', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-feed-metadata-'))
+  const paragraph = '这是正文段落，用来验证自动抓取不会清空订阅提供的作者和日期。'.repeat(8)
+  const articleHtml = `<!doctype html><html><head><title>无元数据文章</title></head>
+    <body><article><h1>无元数据文章</h1><p>${paragraph}</p></article></body></html>`
+  let port
+  const server = createServer((req, res) => {
+    if (req.url === '/feed.xml') {
+      res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+      res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>元数据订阅</title><link>https://example.com</link>
+        <item><title>订阅标题</title><link>http://127.0.0.1:${port}/article</link>
+          <description>订阅摘要</description><pubDate>2023-11-20T08:00:00Z</pubDate><author>订阅作者</author></item>
+      </channel></rss>`)
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(articleHtml)
+  })
+  port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  const imported = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10, fullText: true })
+  assert.equal(imported.fullTextFetched, 1)
+  assert.equal(imported.fullTextFailed, 0)
+  const [item] = (await inbox.list({})).items
+  const full = await inbox.get(item.id)
+  assert.equal(full.bookmark, false)
+  assert.equal(full.author, '订阅作者')
+  assert.equal(full.published, '2023-11-20')
+  assert.equal(full.site, '元数据订阅')
+  assert.match(full.content, /这是正文段落/)
+})
+
+test('auto full text rejects an article that is shorter than the feed summary', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-feed-short-'))
+  const summary = '这是一段很长的订阅摘要，用来确保自动抓取不会用付费墙或脚本壳的短文覆盖它。'.repeat(6)
+  const shortHtml = '<!doctype html><html><head><title>短文</title></head><body><article><h1>短文</h1><p>只有一小段正文，明显短于订阅摘要。</p></article></body></html>'
+  let port
+  const server = createServer((req, res) => {
+    if (req.url === '/feed.xml') {
+      res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+      res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>短文订阅</title><link>https://example.com</link>
+        <item><title>短文条目</title><link>http://127.0.0.1:${port}/short</link>
+          <description><![CDATA[${summary}]]></description></item>
+      </channel></rss>`)
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(shortHtml)
+  })
+  port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  const imported = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10, fullText: true })
+  assert.equal(imported.fullTextFetched, 0)
+  assert.equal(imported.fullTextFailed, 1)
+  assert.equal(imported.fullTextDeferred, 0)
+  const [item] = (await inbox.list({})).items
+  assert.equal(item.bookmark, true)
+  const placeholder = await inbox.get(item.id)
+  assert.match(placeholder.content, /订阅摘要/)
+})
+
+test('auto full text does not recreate a clip deleted while it is fetching', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-feed-deleted-'))
+  let port
+  const server = createServer((req, res) => {
+    if (req.url === '/feed.xml') {
+      res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+      res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>删除订阅</title><link>https://example.com</link>
+        <item><title>慢文章</title><link>http://127.0.0.1:${port}/slow</link></item>
+      </channel></rss>`)
+      return
+    }
+    setTimeout(() => {
+      if (res.destroyed) return
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(fixture.replace(
+        'https://example.com/articles/reading-inbox',
+        `http://127.0.0.1:${port}${req.url}`,
+      ))
+    }, 150)
+  })
+  port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10 })
+  const [item] = (await inbox.list({})).items
+  const pending = inbox.fetchPending({ limit: 10 })
+  await new Promise(resolve => setTimeout(resolve, 50))
+  await inbox.trashClip(item.id)
+  const result = await pending
+  assert.equal(result.fetched, 0)
+  assert.equal(result.failed, 1)
+  assert.equal((await inbox.list({})).total, 0)
+  const trash = await inbox.listTrash()
+  assert.equal(trash.length, 1)
+  assert.equal(trash[0].id, item.id)
+})
+
+test('auto full text keeps a placeholder when the article URL already exists', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-feed-collision-'))
+  let port
+  const server = createServer((req, res) => {
+    if (req.url === '/feed.xml') {
+      res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+      res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>重定向订阅</title><link>https://example.com</link>
+        <item><title>重定向一</title><link>http://127.0.0.1:${port}/redirect-one</link></item>
+        <item><title>重定向二</title><link>http://127.0.0.1:${port}/redirect-two</link></item>
+      </channel></rss>`)
+      return
+    }
+    if (req.url === '/redirect-one' || req.url === '/redirect-two') {
+      res.writeHead(302, { location: '/same-article' })
+      res.end()
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+    res.end(fixture.replace(
+      'https://example.com/articles/reading-inbox',
+      `http://127.0.0.1:${port}/same-article`,
+    ))
+  })
+  port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  const imported = await inbox.importFeed(`http://127.0.0.1:${port}/feed.xml`, { limit: 10, fullText: true })
+  assert.equal(imported.imported, 2)
+  assert.equal(imported.fullTextFetched, 1)
+  assert.equal(imported.fullTextFailed, 1)
+  const items = (await inbox.list({})).items
+  assert.equal(items.filter(item => item.bookmark === true).length, 1)
+  assert.equal(items.filter(item => item.bookmark !== true).length, 1)
+})
+
+test('refresh all skips a feed unsubscribed while the refresh is running', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-feeds-unsubscribe-'))
+  let port
+  const server = createServer((req, res) => {
+    const send = () => {
+      if (res.destroyed) return
+      if (req.url === '/slow-feed.xml') {
+        res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+        res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>慢订阅</title>
+          <item><title>慢条目</title><link>http://127.0.0.1:${port}/slow-entry</link></item>
+        </channel></rss>`)
+        return
+      }
+      res.writeHead(200, { 'content-type': 'application/rss+xml; charset=utf-8' })
+      res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>快订阅</title>
+        <item><title>快条目</title><link>http://127.0.0.1:${port}/fast-entry</link></item>
+      </channel></rss>`)
+    }
+    if (req.url === '/slow-feed.xml') setTimeout(send, 200)
+    else send()
+  })
+  port = await listen(server)
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve))
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_ALLOW_PRIVATE: '1',
+    DSH_READING_INBOX_TIMEOUT_MS: '5000',
+  }))
+  await inbox.importFeed(`http://127.0.0.1:${port}/slow-feed.xml`, { limit: 10 })
+  await inbox.importFeed(`http://127.0.0.1:${port}/fast-feed.xml`, { limit: 10 })
+  const feeds = await inbox.listFeeds()
+  const slow = feeds.find(feed => feed.title === '慢订阅')
+  const fast = feeds.find(feed => feed.title === '快订阅')
+  assert.ok(slow)
+  assert.ok(fast)
+  const refreshing = inbox.refreshFeeds()
+  await new Promise(resolve => setTimeout(resolve, 60))
+  await inbox.removeFeed(fast.id)
+  await inbox.removeFeed(slow.id)
+  const result = await refreshing
+  const after = await inbox.listFeeds()
+  assert.equal(after.length, 0)
+  assert.equal(result.results.length, 1)
+  assert.match(result.results[0].error, /退订/)
+})
+
+test('concurrent feed writes stay consistent', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-feeds-write-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  await inbox.importOpml('<opml><body><outline text="A" xmlUrl="https://example.com/a.xml"/></body></opml>')
+  await Promise.all(Array.from({ length: 30 }, () => inbox.writeFeeds()))
+  const saved = JSON.parse(await readFile(join(dir, 'feeds.json'), 'utf8'))
+  assert.equal(saved.feeds.length, 1)
+  assert.equal(saved.feeds[0].url, 'https://example.com/a.xml')
+})
+
 test('importFeed discovers a feed link from an HTML page', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-discover-'))
   let port
@@ -1333,12 +1739,18 @@ test('export and import bundles include feed subscriptions', async (t) => {
   })
   const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirA }))
   await inbox.importOpml('<opml><body><outline text="A" xmlUrl="https://example.com/a.xml"/></body></opml>')
+  const [saved] = await inbox.listFeeds()
+  await inbox.updateFeed(saved.id, { fullText: true })
   const bundle = await inbox.exportBundle()
   assert.equal(bundle.feeds.length, 1)
+  assert.equal(bundle.feeds[0].fullText, true)
   const target = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dirB }))
+  await target.importOpml('<opml><body><outline text="A" xmlUrl="https://example.com/a.xml"/></body></opml>')
   const result = await target.importBundle(bundle)
-  assert.equal(result.feedsImported, 1)
-  assert.equal((await target.listFeeds())[0].url, 'https://example.com/a.xml')
+  assert.equal(result.feedsImported, 0)
+  const restored = (await target.listFeeds())[0]
+  assert.equal(restored.url, 'https://example.com/a.xml')
+  assert.equal(restored.fullText, true)
 })
 
 test('exportEpub writes an EPUB buffer for selected clips', async (t) => {

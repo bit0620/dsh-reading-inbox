@@ -559,13 +559,21 @@ function renderFeeds() {
     refresh.textContent = `${feed.title || feed.url} ${unread}/${feed.count}`
     refresh.title = `${feed.url}；${feed.count} 篇，${unread} 篇未读；点击刷新`
     refresh.dataset.feedId = feed.id
+    const auto = document.createElement('button')
+    auto.type = 'button'
+    auto.className = `view-auto${feed.fullText === true ? ' is-on' : ''}`
+    auto.textContent = '全文'
+    auto.title = feed.fullText === true
+      ? '自动抓取正文：已开启，点击关闭'
+      : '自动抓取正文：已关闭，点击开启'
+    auto.dataset.feedFullText = feed.id
     const remove = document.createElement('button')
     remove.type = 'button'
     remove.className = 'view-remove'
     remove.textContent = '×'
     remove.title = '退订（已导入文章保留）'
     remove.dataset.removeFeed = feed.id
-    chip.append(refresh, remove)
+    chip.append(refresh, auto, remove)
     fragment.append(chip)
   }
   els.feeds.replaceChildren(fragment)
@@ -593,7 +601,12 @@ async function loadFeeds() {
   }
 }
 
+let feedsRefreshing = false
+const feedToggles = new Set()
+
 async function refreshFeeds(id = '') {
+  if (feedsRefreshing) return
+  feedsRefreshing = true
   try {
     const data = await api('/feeds/refresh', {
       method: 'POST',
@@ -601,12 +614,17 @@ async function refreshFeeds(id = '') {
     })
     const failed = (data.results ?? []).filter(result => result.error !== '')
     const suffix = failed.length > 0 ? `，${failed.length} 个失败` : ''
-    toast(`刷新订阅：导入 ${data.imported ?? 0} 条，跳过 ${data.skipped ?? 0} 条${suffix}`)
+    const auto = (data.fullTextFetched ?? 0) > 0 || (data.fullTextFailed ?? 0) > 0 || (data.fullTextDeferred ?? 0) > 0
+      ? `，自动抓正文 ${data.fullTextFetched ?? 0} 条（失败 ${data.fullTextFailed ?? 0}，剩余 ${data.fullTextDeferred ?? 0}）`
+      : ''
+    toast(`刷新订阅：导入 ${data.imported ?? 0} 条，跳过 ${data.skipped ?? 0} 条${auto}${suffix}`)
     await loadStats()
     await loadFeeds()
     await loadList()
   } catch (error) {
     toast(error.message, true)
+  } finally {
+    feedsRefreshing = false
   }
 }
 
@@ -637,6 +655,31 @@ async function removeFeed(id) {
     await loadFeeds()
   } catch (error) {
     toast(error.message, true)
+  }
+}
+
+async function toggleFeedFullText(id) {
+  if (feedToggles.has(id)) return
+  const feed = state.feeds.find(item => item.id === id)
+  if (feed === undefined) return
+  feedToggles.add(id)
+  try {
+    const data = await api(`/feeds/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ fullText: !(feed.fullText === true) }),
+    })
+    if (data.feed !== undefined) {
+      state.feeds = state.feeds.map(item => item.id === data.feed.id ? data.feed : item)
+      renderFeeds()
+      els.feeds?.querySelector(`[data-feed-full-text="${id}"]`)?.focus()
+    }
+    toast(data.feed?.fullText === true
+      ? `已开启「${data.feed.title || data.feed.url}」自动抓取正文，下次刷新生效`
+      : `已关闭「${feed.title || feed.url}」自动抓取正文`)
+  } catch (error) {
+    toast(error.message, true)
+  } finally {
+    feedToggles.delete(id)
   }
 }
 
@@ -2448,7 +2491,13 @@ async function importFeed() {
       body: JSON.stringify({ url, limit: 20 }),
     })
     const suffix = data.skipped > 0 ? `，跳过 ${data.skipped} 条` : ''
-    toast(`已从「${data.feed.title}」导入 ${data.imported} 条${suffix}`)
+    const autoFetched = data.fullTextFetched ?? 0
+    const autoFailed = data.fullTextFailed ?? 0
+    const autoDeferred = data.fullTextDeferred ?? 0
+    const auto = autoFetched > 0 || autoFailed > 0 || autoDeferred > 0
+      ? `，自动抓正文 ${autoFetched} 条（失败 ${autoFailed}，剩余 ${autoDeferred}）`
+      : (data.imported > 0 ? '；点订阅源的「全文」可自动抓正文' : '')
+    toast(`已从「${data.feed.title}」导入 ${data.imported} 条${suffix}${auto}`)
     await loadStats()
     await loadFeeds()
     await loadList()
@@ -2807,6 +2856,12 @@ if (els.feeds) {
     if (remove !== null) {
       event.stopPropagation()
       void removeFeed(remove.dataset.removeFeed)
+      return
+    }
+    const auto = event.target.closest('[data-feed-full-text]')
+    if (auto !== null) {
+      event.stopPropagation()
+      void toggleFeedFullText(auto.dataset.feedFullText)
       return
     }
     const refresh = event.target.closest('[data-feed-id]')

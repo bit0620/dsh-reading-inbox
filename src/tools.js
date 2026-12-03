@@ -784,7 +784,9 @@ export function registerTools(ctx, { inbox }) {
     description:
       'Import the latest entries from an RSS or Atom feed into the read-later library. Each entry is saved as a ' +
       'placeholder clip with its feed summary, title, author and date; the full article can be fetched later ' +
-      'from the detail view. Duplicate URLs are skipped. Use this when the user gives a blog or news feed URL.',
+      'from the detail view. Set fullText to true to also fetch full article bodies for new and pending ' +
+      'placeholder entries and keep doing so on every refresh of this subscription. Duplicate URLs are skipped. ' +
+      'Use this when the user gives a blog or news feed URL.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -792,6 +794,10 @@ export function registerTools(ctx, { inbox }) {
         url: { type: 'string', description: 'RSS/Atom feed URL (http or https).' },
         limit: { type: 'integer', description: 'Maximum entries to import, default 20, max 100.' },
         tags: { type: 'array', items: { type: 'string' }, description: 'Optional tags applied to every imported entry.' },
+        fullText: {
+          type: 'boolean',
+          description: 'Fetch full article bodies for new and pending placeholder entries and enable auto full-text on future refreshes. Default false.',
+        },
       },
       required: ['url'],
     },
@@ -815,6 +821,9 @@ export function registerTools(ctx, { inbox }) {
           feedId: { type: 'string' },
           imported: { type: 'integer' },
           skipped: { type: 'integer' },
+          fullTextFetched: { type: 'integer' },
+          fullTextFailed: { type: 'integer' },
+          fullTextDeferred: { type: 'integer' },
           limit: { type: 'integer' },
           errors: {
             type: 'array',
@@ -830,19 +839,24 @@ export function registerTools(ctx, { inbox }) {
             },
           },
         },
-        required: ['ok', 'feed', 'imported', 'skipped', 'limit', 'errors'],
+        required: ['ok', 'feed', 'imported', 'skipped', 'fullTextFetched', 'fullTextFailed', 'fullTextDeferred', 'limit', 'errors'],
       },
       render: (_args, value) => {
         const lines = [
           `订阅：${value.feed.title}`,
           `共 ${value.feed.entries} 条，导入 ${value.imported} 条，跳过 ${value.skipped} 条`,
         ]
+        if (value.fullTextFetched > 0 || value.fullTextFailed > 0 || value.fullTextDeferred > 0) {
+          lines.push(`自动抓取正文：成功 ${value.fullTextFetched} 条，失败 ${value.fullTextFailed} 条，剩余 ${value.fullTextDeferred} 条待抓`)
+        }
         if (value.errors.length > 0) lines.push(`错误 ${value.errors.length} 条：${value.errors[0].message}`)
-        lines.push('完整正文可在阅读箱详情页点“抓取正文”获取。')
+        if (value.fullTextFetched > 0) lines.push('抓取到的条目已保存完整正文。')
+        else if (value.fullTextFailed > 0) lines.push('部分条目仍是占位，可在详情页点“抓取正文”重试。')
+        else lines.push('完整正文可在阅读箱详情页点“抓取正文”获取。')
         return text(lines.join('\n'))
       },
     },
-    timeoutMs: 60_000,
+    timeoutMs: 300_000,
     isConcurrencySafe: () => false,
     async execute(args, exec) {
       if (typeof args?.url !== 'string' || args.url.trim() === '') {
@@ -851,6 +865,7 @@ export function registerTools(ctx, { inbox }) {
       const result = await inbox.importFeed(args.url, {
         limit: args.limit,
         tags: Array.isArray(args.tags) ? args.tags : [],
+        fullText: typeof args.fullText === 'boolean' ? args.fullText : undefined,
         signal: exec.signal,
       })
       return { ok: true, ...result }
@@ -861,15 +876,20 @@ export function registerTools(ctx, { inbox }) {
     name: 'reading_feeds',
     description:
       'Manage saved RSS/Atom subscriptions. action list shows saved feeds and their last refresh status; ' +
-      'refresh fetches new entries for one feed (with id) or all feeds; remove deletes a subscription but keeps ' +
-      'already imported clips. Use this after the user has imported a feed and asks to refresh or unsubscribe.',
+      'refresh fetches new entries for one feed (with id) or all feeds; update turns automatic full-text ' +
+      'fetching on or off for a subscription; remove deletes a subscription but keeps already imported clips. ' +
+      'Use this after the user has imported a feed and asks to refresh, change auto full text, or unsubscribe.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        action: { type: 'string', enum: ['list', 'refresh', 'remove'] },
-        id: { type: 'string', description: 'Feed id for refresh/remove; omit to refresh all feeds.' },
+        action: { type: 'string', enum: ['list', 'refresh', 'update', 'remove'] },
+        id: { type: 'string', description: 'Feed id for refresh/update/remove; omit to refresh all feeds.' },
         limit: { type: 'integer', description: 'Maximum entries per feed when refreshing, default 20.' },
+        fullText: {
+          type: 'boolean',
+          description: 'For update: true to fetch full article bodies automatically on every refresh, false to keep summaries only.',
+        },
       },
       required: ['action'],
     },
@@ -890,6 +910,7 @@ export function registerTools(ctx, { inbox }) {
                 title: { type: 'string' },
                 site: { type: 'string' },
                 tags: { type: 'array', items: { type: 'string' } },
+                fullText: { type: 'boolean' },
                 count: { type: 'integer' },
                 lastFetchedAt: { type: 'string' },
                 lastImportedAt: { type: 'string' },
@@ -897,11 +918,14 @@ export function registerTools(ctx, { inbox }) {
                 lastSkipped: { type: 'integer' },
                 lastError: { type: 'string' },
               },
-              required: ['id', 'url', 'title', 'site', 'tags', 'count', 'lastFetchedAt', 'lastImportedAt', 'lastImported', 'lastSkipped', 'lastError'],
+              required: ['id', 'url', 'title', 'site', 'tags', 'fullText', 'count', 'lastFetchedAt', 'lastImportedAt', 'lastImported', 'lastSkipped', 'lastError'],
             },
           },
           imported: { type: 'integer' },
           skipped: { type: 'integer' },
+          fullTextFetched: { type: 'integer' },
+          fullTextFailed: { type: 'integer' },
+          fullTextDeferred: { type: 'integer' },
           results: {
             type: 'array',
             items: {
@@ -912,9 +936,12 @@ export function registerTools(ctx, { inbox }) {
                 title: { type: 'string' },
                 imported: { type: 'integer' },
                 skipped: { type: 'integer' },
+                fullTextFetched: { type: 'integer' },
+                fullTextFailed: { type: 'integer' },
+                fullTextDeferred: { type: 'integer' },
                 error: { type: 'string' },
               },
-              required: ['id', 'title', 'imported', 'skipped', 'error'],
+              required: ['id', 'title', 'imported', 'skipped', 'fullTextFetched', 'fullTextFailed', 'fullTextDeferred', 'error'],
             },
           },
         },
@@ -924,23 +951,36 @@ export function registerTools(ctx, { inbox }) {
         if (args?.action === 'list') {
           const lines = [`订阅源：${value.feeds.length} 个`, '']
           for (const feed of value.feeds) {
-            lines.push(`- [${feed.id}] ${feed.title}（${feed.count} 篇，${feed.url}）`)
+            const auto = feed.fullText ? '，自动抓正文' : ''
+            lines.push(`- [${feed.id}] ${feed.title}（${feed.count} 篇${auto}，${feed.url}）`)
             if (feed.lastError) lines.push(`  最近错误：${feed.lastError}`)
           }
           if (value.feeds.length === 0) lines.push('（还没有订阅源）')
           return text(lines.join('\n'))
         }
         if (args?.action === 'refresh') {
-          const lines = [`刷新完成：导入 ${value.imported ?? 0} 条，跳过 ${value.skipped ?? 0} 条`]
+          const auto = (value.fullTextFetched ?? 0) > 0 || (value.fullTextFailed ?? 0) > 0 || (value.fullTextDeferred ?? 0) > 0
+            ? `，自动抓正文 ${value.fullTextFetched ?? 0} 条（失败 ${value.fullTextFailed ?? 0}，剩余 ${value.fullTextDeferred ?? 0}）`
+            : ''
+          const lines = [`刷新完成：导入 ${value.imported ?? 0} 条，跳过 ${value.skipped ?? 0} 条${auto}`]
           for (const result of value.results ?? []) {
-            lines.push(`- ${result.title}: 导入 ${result.imported}，跳过 ${result.skipped}${result.error ? `，错误：${result.error}` : ''}`)
+            const fetched = (result.fullTextFetched ?? 0) > 0 || (result.fullTextFailed ?? 0) > 0 || (result.fullTextDeferred ?? 0) > 0
+              ? `，自动抓正文 ${result.fullTextFetched ?? 0}（失败 ${result.fullTextFailed ?? 0}，剩余 ${result.fullTextDeferred ?? 0}）`
+              : ''
+            lines.push(`- ${result.title}: 导入 ${result.imported}，跳过 ${result.skipped}${fetched}${result.error ? `，错误：${result.error}` : ''}`)
           }
           return text(lines.join('\n'))
+        }
+        if (args?.action === 'update') {
+          const feed = (value.feeds ?? []).find(item => item.id === args.id)
+          return text(feed === undefined
+            ? '已更新订阅设置'
+            : `已${feed.fullText ? '开启' : '关闭'}「${feed.title || feed.url}」自动抓取正文`)
         }
         return text(`已删除订阅源；剩余 ${value.feeds?.length ?? 0} 个`)
       },
     },
-    timeoutMs: 180_000,
+    timeoutMs: 300_000,
     isConcurrencySafe: () => false,
     async execute(args, exec) {
       if (args?.action === 'list') {
@@ -948,6 +988,12 @@ export function registerTools(ctx, { inbox }) {
       }
       if (args?.action === 'refresh') {
         return { ok: true, ...await inbox.refreshFeeds({ id: args.id, limit: args.limit, signal: exec.signal }) }
+      }
+      if (args?.action === 'update') {
+        if (typeof args.id !== 'string' || args.id.trim() === '') throw new Error('reading_feeds update requires `id`')
+        if (typeof args.fullText !== 'boolean') throw new Error('reading_feeds update requires `fullText`')
+        await inbox.updateFeed(args.id, { fullText: args.fullText })
+        return { ok: true, feeds: await inbox.listFeeds() }
       }
       if (args?.action === 'remove') {
         if (typeof args.id !== 'string' || args.id.trim() === '') throw new Error('reading_feeds remove requires `id`')
