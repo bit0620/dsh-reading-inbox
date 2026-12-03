@@ -3171,7 +3171,11 @@ export class ReadingInbox {
         if (sort === 'title') return String(a.title).localeCompare(String(b.title), 'zh-CN')
         if (sort === 'words') return (Number(b.wordCount) || 0) - (Number(a.wordCount) || 0)
         if (sort === 'published') {
-          return String(b.published || b.clippedAt || '').localeCompare(String(a.published || a.clippedAt || ''))
+          const time = item => {
+            const parsed = Date.parse(String(item.published || item.clippedAt || ''))
+            return Number.isNaN(parsed) ? 0 : parsed
+          }
+          return time(b) - time(a)
         }
         if (sort === 'progress') {
           return (Number(b.progress?.percent) || 0) - (Number(a.progress?.percent) || 0)
@@ -4584,6 +4588,14 @@ export class ReadingInbox {
 
   async indexClip(meta, body, annotations = []) {
     const translation = await readFile(join(this.clipsDir, meta.id, 'translation.md'), 'utf8').catch(() => '')
+    // Keep discard+add in one synchronous step after the async read. Two
+    // overlapping reindexes then serialize on the microtask queue instead of
+    // both discarding and the second add throwing "duplicate ID".
+    try {
+      this._search.discard(meta.id)
+    } catch {
+      // A missing index document is fine.
+    }
     this._search.add(toSearchDoc(meta, body, annotations, translation))
   }
 

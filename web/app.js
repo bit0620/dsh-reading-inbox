@@ -821,6 +821,7 @@ async function markFeedRead(id) {
     await loadFeeds()
     await loadList()
     await loadStats()
+    if (state.selected !== null) await select(state.selected.id, { focus: false })
   } catch (error) {
     toast(error.message, true)
   }
@@ -2049,6 +2050,11 @@ async function askLibrary(event) {
     return
   }
   if (els.answerSubmit) els.answerSubmit.disabled = true
+  if (els.answerResult) {
+    els.answerResult.hidden = true
+    if (els.answerText) els.answerText.textContent = ''
+    if (els.answerCitations) els.answerCitations.replaceChildren()
+  }
   if (els.answerStatus) els.answerStatus.textContent = '检索证据并请求模型…'
   try {
     const data = await api('/answer', {
@@ -2139,7 +2145,7 @@ function renderLinkCheckResults(results) {
     const title = document.createElement('strong')
     title.textContent = result.title || result.url
     const meta = document.createElement('span')
-    meta.textContent = result.error || `HTTP ${result.status || '异常'}`
+    meta.textContent = [result.url, result.error || `HTTP ${result.status || '异常'}`].filter(Boolean).join(' · ')
     link.append(title, meta)
     els.linkCheckResults.append(link)
   }
@@ -3058,9 +3064,17 @@ function pollDeferredClip(id) {
   deferredPollTimer = setTimeout(() => { void tick() }, 1_200)
 }
 
+function noteIsDirty() {
+  const editor = els.detail?.querySelector('#article-note')
+  if (editor === null || editor === undefined || state.selected === null) return false
+  return editor.value !== String(state.selected.note ?? '')
+}
+
 async function select(id, options = {}) {
   try {
     const previousId = state.selected?.id
+    if (previousId !== undefined && previousId !== id && noteIsDirty()
+      && !window.confirm('当前文章的笔记尚未保存，确定切换？')) return
     if (previousId !== id) {
       stopDeferredPoll()
       stopTts(true)
@@ -4500,6 +4514,12 @@ els.detail.addEventListener('change', event => {
   applyReaderTheme()
 })
 
+els.detail.addEventListener('input', event => {
+  if (event.target?.id !== 'article-note') return
+  const status = $('#note-status')
+  if (status !== null) status.textContent = '未保存'
+})
+
 els.detail.addEventListener('click', async event => {
   const image = event.target.closest('.article img')
   if (image !== null) {
@@ -4769,6 +4789,7 @@ ${item.content ?? ''}`.trim())
       if (status !== null) status.textContent = '已保存'
       toast(item.note === '' ? '笔记已清空' : '笔记已保存')
       await loadStats()
+      await loadList()
     } catch (error) {
       toast(error.message, true)
     } finally {

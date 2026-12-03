@@ -261,13 +261,13 @@
           <button type="button" id="answer-close" class="button ghost">关闭</button>
         </div>
         <form id="answer-form" class="answer-form">
-          <textarea id="answer-question" rows="3" placeholder="问阅读箱：例如「本地优先软件有哪些优点？」"></textarea>
+          <textarea id="answer-question" rows="3" aria-label="向阅读箱提问" placeholder="问阅读箱：例如「本地优先软件有哪些优点？」"></textarea>
           <div class="answer-form-actions">
             <button type="submit" id="answer-submit" class="button primary">提问</button>
-            <span id="answer-status" class="answer-status"></span>
+            <span id="answer-status" class="answer-status" aria-live="polite"></span>
           </div>
         </form>
-        <div id="answer-result" class="answer-result" hidden>
+        <div id="answer-result" class="answer-result" aria-live="polite" hidden>
           <p id="answer-text"></p>
           <div id="answer-citations" class="answer-citations"></div>
         </div>
