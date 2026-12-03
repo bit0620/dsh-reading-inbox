@@ -28,6 +28,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **One-step clipping** — paste a URL; Readability extracts the article; Markdown + original HTML + title/author/date/source/excerpt are saved.
 - **Save the link first** — pasting a URL stores the title and URL as a placeholder immediately and fetches the article in the background, so slow pages, timeouts, anti-bot responses or network drops never lose the link. The detail view polls for the result; failures keep the placeholder and show the reason, with a “Fetch article” retry. Unfinished background fetches resume after a plugin restart.
 - **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same read-later library.
+- **PDF clipping** — paste a PDF URL to download it, extract page text and save it as Markdown split by “Page N”, ready for search, notes and reading. Up to 200 pages by default (`DSH_READING_INBOX_PDF_MAX_PAGES`); the original PDF is not stored, but the source URL remains in the clip.
 - **Import/export** — download all clips as JSON (optionally with original HTML), one Markdown, CSV, EPUB or full ZIP file (local images bundled); import JSON to restore clips, annotations and saved views, select multiple `.md` files, or paste multiple URLs into “Bulk URLs”.
 - **Obsidian export** — “Obsidian” in the top bar downloads a vault-ready ZIP: one Markdown note per article with YAML frontmatter and annotations, images under `阅读箱/attachments/` with rewritten relative links, plus a `阅读箱索引.md` backlink index.
 - **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
@@ -89,7 +90,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.104.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.105.0`.
 
 From GitHub:
 
@@ -143,6 +144,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 30. “Stats” shows today’s read count against `DSH_READING_INBOX_DAILY_GOAL` (default 3) and the consecutive-day streak. Marking an article read or reaching 100% records the day.
 31. “AI 翻译” in the detail view generates a Chinese translation and stores it locally; the button toggles between original and translation. It is hidden when no DSH default model is configured.
 32. Use “Rules” in the top bar (or ask the agent to call `reading_rules`) to create an automation rule such as “add tag AI and archive clips whose title contains AI”; rules apply only to new clips, not existing ones.
+33. Paste a PDF URL to extract page text into Markdown; scanned or encrypted PDFs may yield no text, so keep the source link or use a dedicated PDF tool.
 
 ### Ask the agent
 
@@ -212,6 +214,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_TIMEOUT_MS` | `20000` | Per-fetch timeout |
 | `DSH_READING_INBOX_MAX_BYTES` | `5242880` | Max page size (5 MB) |
 | `DSH_READING_INBOX_MAX_MARKDOWN_CHARS` | `400000` | Max Markdown chars per article; longer content is truncated and flagged |
+| `DSH_READING_INBOX_PDF_MAX_PAGES` | `200` | Max PDF pages extracted during clipping |
 | `DSH_READING_INBOX_MAX_REDIRECTS` | `5` | Max redirects |
 | `DSH_READING_INBOX_ASSETS` | `remote` | Set to `local` to download article images into the clip `assets/`; can also be set per clip with the `assets` tool argument or the UI checkbox |
 | `DSH_READING_INBOX_ASSET_MAX_BYTES` | `5242880` | Max bytes per image |
@@ -291,7 +294,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 215 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 217 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -308,12 +311,12 @@ Layout:
 
 ## Limits and roadmap
 
-0.104.0 is deliberately small:
+0.105.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
 - [x] Chinese-site content roots (WeChat/Zhihu/CSDN/Juejin/Jianshu) and lazy images (`data-*` / `srcset` / noscript / Referer).
-- [ ] No PDF support; use `dsh-pdf-mineru` or a document reader for PDFs.
+- [x] PDF full-text clipping (page-by-page text extraction with page headings; scanned/encrypted PDFs still need a dedicated tool).
 - [x] Browser bookmark HTML import (placeholders with fetch-on-demand).
 - [x] Optional Manifest V3 browser extension (right-click a page to save its rendered DOM, or a link/selection to open the inbox; loopback addresses only).
 - [x] Local backup/restore is built in; cross-device sync is still out of scope and the directory remains portable.

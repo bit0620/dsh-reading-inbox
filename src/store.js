@@ -16,6 +16,7 @@ import { buildOpml, discoverFeedUrl, parseFeed, parseOpml } from './feed.js'
 import { buildEpub } from './epub.js'
 import { fetchBinary, fetchHtml } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, parseFrontmatter, renderMarkdown, renderedText } from './markdown.js'
+import { extractPdfDocument } from './pdf.js'
 import { makeSnippet, parseQuery, queryTerms } from './search.js'
 import { obsidianFileName, rewriteObsidianAssetPaths, uniqueObsidianName } from './obsidian.js'
 import { MAX_RULES, normalizeRule, ruleHaystack, ruleMatches } from './rules.js'
@@ -2432,11 +2433,44 @@ export class ReadingInbox {
     const fetched = await fetchHtml(url, this.config, {
       fetchImpl: this.fetchImpl,
       signal: options.signal,
+      acceptPdf: true,
     })
-    const parsed = parseArticle(fetched.html, {
-      url: fetched.finalUrl,
-      maxMarkdownChars: this.config.maxMarkdownChars,
-    })
+    let parsed
+    if (fetched.pdf !== undefined) {
+      const pdf = await extractPdfDocument(fetched.pdf, { maxPages: this.config.pdfMaxPages })
+      const counts = countWords(pdf.plain)
+      let title = 'PDF 文档'
+      try {
+        const name = decodeURIComponent(new URL(fetched.finalUrl).pathname.split('/').pop() ?? '')
+        title = name.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').trim() || title
+      } catch {
+        // Keep the generic title.
+      }
+      parsed = {
+        ok: true,
+        title,
+        markdown: pdf.markdown,
+        excerpt: pdf.plain.slice(0, 240),
+        wordCount: counts.wordCount,
+        charCount: counts.charCount,
+        lang: counts.cjk > 0 ? 'zh' : 'en',
+        images: 0,
+        keywords: [],
+        siteName: (() => { try { return new URL(fetched.finalUrl).hostname } catch { return '' } })(),
+        byline: '',
+        published: '',
+        canonicalUrl: fetched.finalUrl,
+        truncated: false,
+        pageCount: pdf.pageCount,
+      }
+      fetched.html = `<!doctype html><html><head><meta charset="utf-8"><title>PDF</title></head><body>${renderMarkdown(pdf.markdown)}</body></html>`
+      fetched.contentType = 'text/html'
+    } else {
+      parsed = parseArticle(fetched.html, {
+        url: fetched.finalUrl,
+        maxMarkdownChars: this.config.maxMarkdownChars,
+      })
+    }
     if (parsed.ok !== true) throw new Error(parsed.reason)
 
     const canonicalUrl = parsed.canonicalUrl || fetched.finalUrl

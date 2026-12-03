@@ -185,6 +185,16 @@ export async function fetchHtml(rawUrl, config, options = {}) {
     const buffer = await readCapped(response, config.maxBytes)
     const finalUrl = response.url || url.toString()
 
+    if (options.acceptPdf === true && contentType.includes('application/pdf')) {
+      return {
+        pdf: buffer,
+        finalUrl,
+        contentType,
+        charset: '',
+        status: response.status,
+        bytes: buffer.length,
+      }
+    }
     if (HTML_TYPES.some(type => contentType.includes(type)) || contentType === '') {
       const decoded = decodeBody(buffer, contentType)
       return {
@@ -218,7 +228,7 @@ export async function fetchHtml(rawUrl, config, options = {}) {
         bytes: buffer.length,
       }
     }
-    throw new Error(`不支持的内容类型：${contentType.split(';')[0]}；目前支持 HTML、纯文本和 RSS/Atom`)
+    throw new Error(`不支持的内容类型：${contentType.split(';')[0]}；目前支持 HTML、纯文本、PDF 和 RSS/Atom`)
   }
 
   throw new Error('重定向次数过多')

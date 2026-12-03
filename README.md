@@ -29,6 +29,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **一键剪藏**：粘贴 URL → Readability 提取正文 → Markdown + 原文 HTML + 标题/作者/日期/来源/摘要。
 - **剪藏先入箱**：粘贴链接时先把标题和 URL 保存为占位条目，正文在后台抓取；页面慢、超时、反爬或断网都不会丢链接。详情页会轮询结果，失败保留占位并显示原因，可点“抓取正文”重试；插件重启后会自动继续未完成的后台抓取。
 - **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一阅读箱条目。
+- **PDF 剪藏**：粘贴 PDF 链接会下载并抽取逐页文字，按“第 N 页”分节保存为 Markdown，可继续检索、批注和阅读；默认最多 200 页（`DSH_READING_INBOX_PDF_MAX_PAGES`），原始 PDF 不落盘，源链接仍保留在条目里。
 - **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown、CSV、EPUB 或完整 ZIP（本地图片一并打包）；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入或用“批量 URL”一次粘贴多行网址。
 - **Obsidian 导出**：顶栏“Obsidian”下载可直接放进 Obsidian 库的 ZIP：每篇文章一个带 YAML frontmatter 和批注的 Markdown，图片放进 `阅读箱/attachments/` 并自动改写相对路径，另带一篇 `阅读箱索引.md` 双链目录。
 - **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
@@ -90,7 +91,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.104.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.105.0`。
 
 直接从 GitHub 安装：
 
@@ -144,6 +145,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 30. 顶栏“统计”会显示今日已读篇数（目标由 `DSH_READING_INBOX_DAILY_GOAL` 设置，默认 3）和连续阅读天数；标记已读或读到 100% 会记入当天。
 31. 详情页“AI 翻译”会生成中文译文并保存到本机，按钮可在原文/译文之间切换；没有配置 DSH 默认模型时按钮不显示。
 32. 顶栏“规则”可新建关键词规则，例如“标题含 AI 的新文章自动加标签 AI 并归档”；也可以让 Agent 用 `reading_rules` 管理。规则只对新剪藏生效，不会批量改动旧文章。
+33. 粘贴 PDF 链接会抽取逐页文字并保存为 Markdown；扫描版或加密 PDF 可能抽不出文字，请保留源链接或使用专门的 PDF 工具。
 
 ### 让 Agent 帮你
 
@@ -213,6 +215,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 | `DSH_READING_INBOX_TIMEOUT_MS` | `20000` | 单次抓取超时 |
 | `DSH_READING_INBOX_MAX_BYTES` | `5242880` | 单页最大字节数（5 MB） |
 | `DSH_READING_INBOX_MAX_MARKDOWN_CHARS` | `400000` | 单篇 Markdown 最大字符数，超出截断并标记 |
+| `DSH_READING_INBOX_PDF_MAX_PAGES` | `200` | PDF 剪藏最多抽取的页数 |
 | `DSH_READING_INBOX_MAX_REDIRECTS` | `5` | 最大重定向次数 |
 | `DSH_READING_INBOX_ASSETS` | `remote` | 设为 `local` 时默认下载正文图片到 clip 的 `assets/`；也可以单次用 `reading_clip` 的 `assets` 参数或界面“本地图片”勾选 |
 | `DSH_READING_INBOX_ASSET_MAX_BYTES` | `5242880` | 单张图片最大字节数 |
@@ -292,7 +295,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 215 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 217 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -309,12 +312,12 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.104.0，刻意不做大而全：
+当前版本是 0.105.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
 - [x] 中文站点正文适配（公众号/知乎/CSDN/掘金/简书容器）与懒加载图片（`data-*` / `srcset` / noscript / Referer）。
-- [ ] 暂不支持 PDF；PDF 请用 `dsh-pdf-mineru` 或文档阅读插件。
+- [x] PDF 全文剪藏（逐页抽取文字并按页分节保存；扫描版/加密 PDF 仍需专用工具）。
 - [x] 浏览器书签 HTML 导入（占位条目 + 详情页一键抓取）。
 - [x] 可选浏览器扩展（Manifest V3，右键网页优先保存渲染后 DOM、链接/选中文字打开阅读箱；只接受本机地址）。
 - [x] 本地备份/恢复已内置；跨设备同步暂不做，数据目录仍可直接复制。

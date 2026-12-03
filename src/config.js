@@ -22,6 +22,7 @@ export function loadConfig(env = process.env) {
     timeoutMs: positiveInt(env.DSH_READING_INBOX_TIMEOUT_MS, 20_000),
     maxBytes: positiveInt(env.DSH_READING_INBOX_MAX_BYTES, 5 * 1024 * 1024),
     maxMarkdownChars: positiveInt(env.DSH_READING_INBOX_MAX_MARKDOWN_CHARS, 400_000),
+    pdfMaxPages: positiveInt(env.DSH_READING_INBOX_PDF_MAX_PAGES, 200),
     maxRedirects: positiveInt(env.DSH_READING_INBOX_MAX_REDIRECTS, 5),
     assets: env.DSH_READING_INBOX_ASSETS === 'local' ? 'local' : 'remote',
     assetMaxBytes: positiveInt(env.DSH_READING_INBOX_ASSET_MAX_BYTES, 5 * 1024 * 1024),
@@ -38,7 +39,7 @@ export function loadConfig(env = process.env) {
       env.DSH_READING_INBOX_BLOCK_FAKE_IP === '1' || env.DSH_READING_INBOX_BLOCK_FAKE_IP === 'true',
     userAgent:
       env.DSH_READING_INBOX_USER_AGENT ||
-      'dsh-reading-inbox/0.104 (+https://github.com/Bit0620/dsh-reading-inbox)',
+      'dsh-reading-inbox/0.105 (+https://github.com/Bit0620/dsh-reading-inbox)',
     proxy:
       env.DSH_READING_INBOX_PROXY ||
       env.HTTPS_PROXY ||
