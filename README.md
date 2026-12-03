@@ -54,6 +54,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **列表排序**：支持按最新收藏、最早收藏、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
 - **阅读概览**：顶栏统计条显示总字数与批注数；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、合集、标签和主要来源。
 - **浏览器书签工具**：顶栏“书签”面板提供“保存到阅读箱”和“保存选中文字”两个书签按钮；拖到书签栏后，在任意页面一键剪藏当前链接或把选中文字填入粘贴文本面板，不需要安装浏览器扩展。
+- **浏览器扩展（可选）**：`extension/` 提供 Manifest V3 扩展，右键网页、链接或选中文字即可打开阅读箱并自动填入；设置页只接受 `127.0.0.1` / `localhost` 地址。在 Chrome / Edge 的 `chrome://extensions` 开启开发者模式，选择“加载已解压的扩展程序”，指向 `extension/` 目录即可。
 - **阅读器设置**：详情页可调字号（A−/A/A+）、行距和阅读主题（跟随系统/浅色/护眼/深色），设置保存在浏览器 localStorage，下次打开继续生效。
 - **文章目录**：长文详情自动生成 H1–H3 目录，点击条目跳到对应小节。
 - **文内查找**：详情页输入关键词即可在当前文章中高亮所有命中并显示命中数，自动滚动到第一处。
@@ -83,7 +84,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.94.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.95.0`。
 
 直接从 GitHub 安装：
 
@@ -129,6 +130,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 22. 顶栏“今日”会从待读文章里挑 5 篇，优先较早收藏、短篇和读到一半的文章；点“换一批”换一组，点条目直接打开。
 23. 第一次打开且阅读箱为空时会显示“欢迎使用阅读箱”引导，可加载示例文章、打开书签工具或导入旧收藏；之后可点顶栏“引导”重新打开。
 24. 导入 Pocket CSV、Instapaper CSV 或 Wallabag JSON 时，会保留标题、URL、标签、收藏时间和归档状态，先存为占位条目，再按需抓正文。
+25. （可选）在 Chrome / Edge 的 `chrome://extensions` 加载 `extension/` 目录，点扩展图标填写阅读箱地址；之后右键网页、链接或选中文字即可打开阅读箱并自动填入。
 
 ### 让 Agent 帮你
 
@@ -268,7 +270,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 174 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 177 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -285,14 +287,14 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.94.0，刻意不做大而全：
+当前版本是 0.95.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
 - [x] 中文站点正文适配（公众号/知乎/CSDN/掘金/简书容器）与懒加载图片（`data-*` / `srcset` / noscript / Referer）。
 - [ ] 暂不支持 PDF；PDF 请用 `dsh-pdf-mineru` 或文档阅读插件。
 - [x] 浏览器书签 HTML 导入（占位条目 + 详情页一键抓取）。
-- [ ] 暂无浏览器扩展；已有 URL、粘贴文本、JSON/书签/RSS 导入、书签工具和 Agent 工具。
+- [x] 可选浏览器扩展（Manifest V3，右键网页/链接/选中文字打开阅读箱；只接受本机地址）。
 - [x] 本地备份/恢复已内置；跨设备同步暂不做，数据目录仍可直接复制。
 - [x] AI 摘要与自动标签（可选，使用 DSH 默认模型）。
 - [x] 批量 AI 摘要（批量模式单次最多 20 篇，逐篇报告成功/失败）。

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>阅读箱剪藏设置</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif; }
+    body { margin: 0; padding: 28px; background: Canvas; color: CanvasText; }
+    main { max-width: 560px; margin: 0 auto; }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    p { color: GrayText; line-height: 1.6; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 18px 0 6px; }
+    input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid GrayText; border-radius: 7px; background: Field; color: FieldText; font-size: 14px; }
+    .actions { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+    button { padding: 8px 14px; border: 0; border-radius: 7px; background: #2563eb; color: #fff; font-size: 14px; cursor: pointer; }
+    button.secondary { background: transparent; color: inherit; border: 1px solid GrayText; }
+    #status { font-size: 13px; color: GrayText; }
+    code { padding: 2px 4px; border-radius: 4px; background: color-mix(in srgb, GrayText 18%, transparent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>阅读箱剪藏</h1>
+    <p>填写本机 DSH 阅读箱的地址。右键网页、链接或选中文字时，扩展会打开阅读箱并自动填入内容；只接受 <code>127.0.0.1</code> / <code>localhost</code> 地址。</p>
+    <label for="base-url">阅读箱地址</label>
+    <input id="base-url" type="url" placeholder="http://127.0.0.1:4191/dsh-reading-inbox/" autocomplete="off">
+    <div class="actions">
+      <button id="save" type="button">保存</button>
+      <button id="open" type="button" class="secondary">打开阅读箱</button>
+      <span id="status"></span>
+    </div>
+    <p>安装：在 Chrome / Edge 打开 <code>chrome://extensions</code>，启用开发者模式，选择“加载已解压的扩展程序”，指向本仓库的 <code>extension/</code> 目录。</p>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

@@ -53,6 +53,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **List sorting** — sort by newest, oldest, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
 - **Reading overview** — the top bar shows total words and annotation count; the `reading_stats` tool returns counts, words, annotations, collections, tags and top sources.
 - **Browser bookmarklet** — the “Bookmark” panel provides two drag-to-bookmarks-bar buttons: clip the current page automatically, or fill the paste-text panel with the current selection, without a browser extension.
+- **Browser extension (optional)** — `extension/` is a Manifest V3 extension: right-click a page, link or selection to open the inbox with the content prefilled. Its options page accepts only `127.0.0.1` / `localhost`. Load it via `chrome://extensions` → developer mode → “Load unpacked” → select the `extension/` directory.
 - **Reader settings** — adjust font size (A−/A/A+), line height and theme (system/light/sepia/dark) in the detail view; preferences persist in localStorage.
 - **Article outline** — long articles get an automatic H1–H3 table of contents; click an entry to jump to that section.
 - **In-article find** — type a keyword in the detail view to highlight every match, show the match count and jump to the first hit.
@@ -82,7 +83,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.94.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.95.0`.
 
 From GitHub:
 
@@ -128,6 +129,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 22. “Today” in the top bar picks five clips from the unread/reading pool, favouring older saves, short reads and articles already in progress; “Another batch” reshuffles and clicking an entry opens it.
 23. An empty library on first open shows the “Welcome” guide with a sample article, the bookmarklet and an import path; “Guide” in the top bar reopens it later.
 24. Importing Pocket CSV, Instapaper CSV or Wallabag JSON keeps title, URL, tags, saved time and archived state, creating placeholders that can be fetched on demand.
+25. (Optional) Load the `extension/` directory via `chrome://extensions`, click the extension icon to set the inbox address, then right-click a page, link or selection to open the inbox with the content prefilled.
 
 ### Ask the agent
 
@@ -267,7 +269,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 174 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 177 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -284,14 +286,14 @@ Layout:
 
 ## Limits and roadmap
 
-0.94.0 is deliberately small:
+0.95.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
 - [x] Chinese-site content roots (WeChat/Zhihu/CSDN/Juejin/Jianshu) and lazy images (`data-*` / `srcset` / noscript / Referer).
 - [ ] No PDF support; use `dsh-pdf-mineru` or a document reader for PDFs.
 - [x] Browser bookmark HTML import (placeholders with fetch-on-demand).
-- [ ] No browser extension yet; URL, paste-text, JSON/bookmark/RSS import, bookmarklet and agent tools are covered.
+- [x] Optional Manifest V3 browser extension (right-click page/link/selection to open the inbox; loopback addresses only).
 - [x] Local backup/restore is built in; cross-device sync is still out of scope and the directory remains portable.
 - [x] AI summary and auto tags (optional, uses the DSH default model).
 - [x] Bulk AI summaries (up to 20 clips per batch with per-clip results).
