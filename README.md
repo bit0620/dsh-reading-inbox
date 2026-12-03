@@ -94,7 +94,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.122.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.123.0`。
 
 直接从 GitHub 安装：
 
@@ -153,7 +153,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 35. 想检查收藏链接是否失效时，可以让 Agent 调用 `reading_links`；它会返回检查数、异常数和每个链接的状态。
 36. 让 Agent 直接回答“我收藏里关于 X 怎么说”时，可用 `reading_answer` 返回基于证据的回答和引用深链；没有证据时会明确说明。
 37. 订阅 chip 的“过滤”可以设置包含/排除关键词，刷新时只导入匹配条目；排除词优先于包含词。
-38. 统计面板的“检查链接”会检查最近 100 篇的 URL 状态，并在 toast 里报告异常数量。
+38. 统计面板的“检查链接”会检查最近 100 篇的 URL 状态，并列出异常链接和状态码；同面板的“本周报告”生成本地 7 天阅读总结。
 39. JSON/完整备份会保留阅读目标记录、AI 译文、订阅过滤条件、自动规则和历史原文快照，换机器恢复后仍可继续使用。
 
 ### 让 Agent 帮你
@@ -306,7 +306,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 233 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 235 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -323,7 +323,7 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.122.0，刻意不做大而全：
+当前版本是 0.123.0，刻意不做大而全：
 
 - [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -417,6 +417,7 @@ npm run verify         # 端到端自检
 - [x] 每日高亮回顾（高亮面板每天挑最多 5 条旧高亮，优先未回顾/久未回顾；记录回顾次数，可跳过或打开原文）。
 - [x] Obsidian 导出（每篇一个带 frontmatter/批注的 Markdown，图片附件与双链索引一起打包）。
 - [x] 阅读统计面板（顶栏“统计”展示状态/字数/批注/合集/回收站、常用标签和来源站点，可点击筛选）。
+- [x] 本周报告（统计面板生成最近 7 天新增/读完/活跃天数和常用标签/来源，纯本地，无需 AI）。
 - [x] 阅读目标与连续阅读（统计面板显示今日已读/目标篇数和连续天数，目标由 `DSH_READING_INBOX_DAILY_GOAL` 配置）。
 
 ## 许可

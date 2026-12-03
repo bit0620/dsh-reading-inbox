@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — weekly reading report: the stats panel generates a local 7-day report of saved clips, words, read articles, active days and top tags/sites, backed by `GET /api/reports/weekly` (0.123.0)
 - **2026-12-04** — feed rename and filter marker: subscription chips can be renamed inline and show a “过滤” marker when include/exclude keywords are active; `reading_feeds update` accepts `title` (0.122.0)
 - **2026-12-04** — publish-date sorting: the list can sort by article publication time, with clipped time as fallback; `reading_list` / `reading_search` accept `sort: "published"` (0.121.0)
 - **2026-12-04** — single-article EPUB export: the detail view can download just the open article as an EPUB, backed by `GET /api/items/:id/epub` (0.120.0)

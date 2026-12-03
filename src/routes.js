@@ -252,6 +252,12 @@ async function handleApi(req, res, url, inbox) {
     return writeJson(res, 200, { ok: true, ...result })
   }
 
+  if (segments[0] === 'reports' && segments.length === 2 && segments[1] === 'weekly') {
+    if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+    const days = Number(url.searchParams.get('days')) || 7
+    return writeJson(res, 200, { ok: true, ...await inbox.weeklyReport({ days }) })
+  }
+
   if (segments[0] === 'answer' && segments.length === 1) {
     if (method !== 'POST') return writeError(res, 405, 'method not allowed')
     const body = await readJsonBody(req)

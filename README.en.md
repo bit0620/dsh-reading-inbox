@@ -93,7 +93,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.122.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.123.0`.
 
 From GitHub:
 
@@ -152,7 +152,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 35. To check link rot, ask the agent to call `reading_links`; it returns checked/broken counts and per-link status.
 36. For a direct “what do my saved articles say about X?” answer, `reading_answer` returns a grounded answer plus citation deep links; it explicitly says when no evidence is found.
 37. A feed chip's “Filter” action sets include/exclude keywords; refresh only imports matching entries, with exclude taking priority.
-38. The Stats panel's “Check links” button checks the latest 100 URLs and reports the broken count in a toast.
+38. The Stats panel's “Check links” button checks the latest 100 URLs and lists broken links with status codes; “Weekly report” in the same panel produces a local 7-day reading summary.
 39. JSON/full backups preserve reading-goal days, AI translations, feed filters, automation rules and archived original snapshots across machines.
 
 ### Ask the agent
@@ -305,7 +305,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 233 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 235 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -322,7 +322,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.122.0 is deliberately small:
+0.123.0 is deliberately small:
 
 - [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
@@ -412,6 +412,7 @@ Layout:
 - [x] Daily highlight review (up to five older highlights per day, preferring never/long-unreviewed; review counts, skip and open-article actions).
 - [x] Obsidian export (one Markdown note per article with frontmatter/annotations, image attachments and a backlink index in one ZIP).
 - [x] Reading stats panel (“Stats” shows status/word/annotation/collection/trash counts, top tags and source sites; click to filter).
+- [x] Weekly report (the stats panel produces a local 7-day summary of new/read clips, active days, top tags and sites; no AI needed).
 - [x] Reading goal and streak (today’s read count vs. `DSH_READING_INBOX_DAILY_GOAL`, plus consecutive-day streak).
 - [x] Annotation quotes and notes in full-text search (`has:note` filter).
 - [x] Tag management (global rename/merge and delete, `reading_tags` tool and filter-bar actions).

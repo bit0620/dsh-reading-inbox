@@ -252,6 +252,8 @@ const els = {
   digestGenerate: $('#digest-generate'),
   digestCopy: $('#digest-copy'),
   digestOutput: $('#digest-output'),
+  weeklyReport: $('#weekly-report'),
+  weeklyReportOutput: $('#weekly-report-output'),
   linkCheckResults: $('#link-check-results'),
   answerToggle: $('#answer-toggle'),
   answerPanel: $('#answer-panel'),
@@ -2100,6 +2102,22 @@ async function generateDigest() {
   }
 }
 
+async function generateWeeklyReport() {
+  if (!els.weeklyReport || !els.weeklyReportOutput) return
+  els.weeklyReport.disabled = true
+  els.weeklyReport.textContent = '统计中…'
+  try {
+    const data = await api('/reports/weekly?days=7')
+    els.weeklyReportOutput.textContent = data.markdown || '（本周还没有阅读记录）'
+    els.weeklyReportOutput.hidden = false
+  } catch (error) {
+    toast(error.message, true)
+  } finally {
+    els.weeklyReport.disabled = false
+    els.weeklyReport.textContent = '本周报告'
+  }
+}
+
 function renderLinkCheckResults(results) {
   if (!els.linkCheckResults) return
   const broken = (Array.isArray(results) ? results : []).filter(result => result?.ok !== true)
@@ -3781,6 +3799,7 @@ if (els.linkCheck) {
   })
 }
 if (els.digestGenerate) els.digestGenerate.addEventListener('click', () => { void generateDigest() })
+if (els.weeklyReport) els.weeklyReport.addEventListener('click', () => { void generateWeeklyReport() })
 if (els.digestCopy) {
   els.digestCopy.addEventListener('click', async () => {
     try {

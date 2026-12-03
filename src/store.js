@@ -3714,6 +3714,68 @@ export class ReadingInbox {
     }
   }
 
+  async weeklyReport(options = {}) {
+    await this.ready()
+    const days = Math.max(1, Math.min(90, Number(options.days) || 7))
+    const now = new Date()
+    const end = localDayString(now)
+    const startDate = new Date(now)
+    startDate.setDate(startDate.getDate() - (days - 1))
+    const start = localDayString(startDate)
+    const inRange = value => typeof value === 'string' && value >= start && value <= end
+    const clipped = this._clips.filter(meta => inRange(localDayFromTimestamp(meta.clippedAt)))
+    let words = 0
+    let readArticles = 0
+    const readDays = new Set()
+    const tags = new Map()
+    const sites = new Map()
+    for (const meta of clipped) {
+      words += Number(meta.wordCount) || 0
+      for (const tag of meta.tags ?? []) tags.set(tag, (tags.get(tag) ?? 0) + 1)
+      const site = String(meta.site ?? '').trim()
+      if (site !== '') sites.set(site, (sites.get(site) ?? 0) + 1)
+    }
+    for (const meta of this._clips) {
+      const daysRead = (Array.isArray(meta.readDays) ? meta.readDays : []).filter(inRange)
+      if (daysRead.length === 0) continue
+      readArticles += 1
+      for (const day of daysRead) readDays.add(day)
+    }
+    const topTags = [...tags.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 5)
+      .map(([name, count]) => ({ name, count }))
+    const topSites = [...sites.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 5)
+      .map(([name, count]) => ({ name, count }))
+    const lines = [
+      `# 阅读箱周报（${start} ~ ${end}）`,
+      '',
+      `- 新增收藏：${clipped.length} 篇，共 ${words} 字`,
+      `- 读完文章：${readArticles} 篇`,
+      `- 阅读活跃：${readDays.size} / ${days} 天`,
+    ]
+    if (topTags.length > 0) {
+      lines.push('', '## 常用标签', ...topTags.map(item => `- ${item.name}（${item.count}）`))
+    }
+    if (topSites.length > 0) {
+      lines.push('', '## 来源站点', ...topSites.map(item => `- ${item.name}（${item.count}）`))
+    }
+    return {
+      start,
+      end,
+      days,
+      clipped: clipped.length,
+      words,
+      readArticles,
+      activeDays: readDays.size,
+      topTags,
+      topSites,
+      markdown: lines.join('\n'),
+    }
+  }
+
   async dailyReview(options = {}) {
     await this.ready()
     const limit = Math.max(1, Math.min(10, Number(options.limit) || 5))

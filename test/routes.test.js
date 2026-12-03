@@ -1045,6 +1045,21 @@ test('answer API validates the question and returns citations', async () => {
   assert.deepEqual(received, [['为什么？', { limit: 5, maxChars: 2000 }]])
 })
 
+test('weekly report API forwards the requested range', async () => {
+  let received
+  const inbox = {
+    async weeklyReport(options) {
+      received = options
+      return { start: '2026-11-28', end: '2026-12-04', days: 7, clipped: 2, readArticles: 1, activeDays: 1, topTags: [], topSites: [], markdown: '# 阅读箱周报' }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const response = await call(route.handler, request('/dsh-reading-inbox/api/reports/weekly?days=14'))
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).markdown, '# 阅读箱周报')
+  assert.deepEqual(received, { days: 14 })
+})
+
 test('backups API lists and restores backups', async () => {
   let restoredName
   const inbox = {
