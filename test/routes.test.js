@@ -73,6 +73,29 @@ test('rejects non-loopback requests before routing', async () => {
   assert.match(res.body, /loopback-only/)
 })
 
+test('rules API lists, creates, updates and deletes rules', async () => {
+  const calls = []
+  const inbox = {
+    async listRules() { return [{ id: 'rule-1', name: 'AI', keywords: ['AI'], actions: { addTags: [] } }] },
+    async createRule(input) { calls.push(['create', input]); return { id: 'rule-2', ...input } },
+    async updateRule(id, patch) { calls.push(['update', id, patch]); return { id, ...patch } },
+    async deleteRule(id) { calls.push(['delete', id]); return { count: 0 } },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const listed = await call(route.handler, request('/dsh-reading-inbox/api/rules'))
+  assert.equal(listed.status, 200)
+  assert.equal(JSON.parse(listed.body).total, 1)
+  const created = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/rules', 'POST', { name: 'AI', keywords: ['AI'] }))
+  assert.equal(created.status, 200)
+  assert.equal(JSON.parse(created.body).rule.id, 'rule-2')
+  const updated = await call(route.handler, jsonRequest('/dsh-reading-inbox/api/rules/rule-2', 'PATCH', { enabled: false }))
+  assert.equal(updated.status, 200)
+  assert.equal(JSON.parse(updated.body).rule.enabled, false)
+  const deleted = await call(route.handler, request('/dsh-reading-inbox/api/rules/rule-2', { method: 'DELETE' }))
+  assert.equal(deleted.status, 200)
+  assert.deepEqual(calls.map(call => call[0]), ['create', 'update', 'delete'])
+})
+
 test('import-html API accepts rendered DOM from the extension origin', async () => {
   let received
   const inbox = {

@@ -37,6 +37,7 @@
       <button type="button" id="import-toggle" class="button">导入</button>
       <button type="button" id="bookmarklet-toggle" class="button">书签</button>
       <button type="button" id="feed-toggle" class="button">RSS</button>
+      <button type="button" id="rules-toggle" class="button">规则</button>
       <button type="button" id="bulk-toggle" class="button">批量</button>
       <button type="button" id="highlights-toggle" class="button">高亮</button>
       <button type="button" id="review-toggle" class="button">今日</button>
@@ -154,6 +155,63 @@
           </div>
         </div>
         <div id="highlights-list" class="highlights-list"></div>
+      </div>
+    </section>
+
+    <section id="rules-panel" class="text-panel" hidden>
+      <div class="rules-card">
+        <div class="rules-head">
+          <div>
+            <h3>自动整理规则</h3>
+            <p id="rules-summary">按关键词自动给新文章加标签、改状态、置顶或加入合集。</p>
+          </div>
+          <div class="rules-actions">
+            <button type="button" id="rule-new" class="button small">新建规则</button>
+            <button type="button" id="rules-close" class="button ghost">关闭</button>
+          </div>
+        </div>
+        <div id="rules-list" class="rules-list"></div>
+        <form id="rule-form" class="rule-form" hidden>
+          <input type="hidden" id="rule-id">
+          <label>名称<input id="rule-name" type="text" maxlength="80" required></label>
+          <label>关键词（逗号分隔）<input id="rule-keywords" type="text" placeholder="AI, 机器学习" required></label>
+          <div class="rule-form-row">
+            <label>匹配字段
+              <select id="rule-field">
+                <option value="all">全部</option>
+                <option value="title">标题</option>
+                <option value="url">URL</option>
+                <option value="site">站点</option>
+                <option value="content">正文</option>
+              </select>
+            </label>
+            <label>匹配方式
+              <select id="rule-match">
+                <option value="any">任一关键词</option>
+                <option value="all">全部关键词</option>
+              </select>
+            </label>
+          </div>
+          <label>自动标签（逗号分隔）<input id="rule-tags" type="text" placeholder="AI, 待读"></label>
+          <div class="rule-form-row">
+            <label>自动状态
+              <select id="rule-status">
+                <option value="">不改变</option>
+                <option value="unread">未读</option>
+                <option value="reading">在读</option>
+                <option value="read">已读</option>
+                <option value="archived">归档</option>
+              </select>
+            </label>
+            <label>加入合集<select id="rule-collection"><option value="">不加入</option></select></label>
+          </div>
+          <label class="rule-check"><input id="rule-pin" type="checkbox"> 自动置顶</label>
+          <div class="rule-form-actions">
+            <button type="submit" class="button primary">保存规则</button>
+            <button type="button" id="rule-cancel" class="button ghost">取消</button>
+            <span id="rule-form-status"></span>
+          </div>
+        </form>
       </div>
     </section>
 

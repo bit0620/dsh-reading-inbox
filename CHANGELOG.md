@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-04** — rules panel: visual create/edit/enable/disable/delete for automation rules, with live rule list and collection picker (0.104.0)
 - **2026-12-04** — automation rules: `reading_rules` manages keyword rules over title/URL/site/body that add tags, set status, pin or file new clips into a collection; stored in `rules.json` (0.103.0)
 - **2026-12-04** — AI translation: `AI 翻译` translates a clip into Simplified Chinese with Markdown structure preserved, caches it in `translation.md`, supports original/translation toggling and exposes `reading_translate` (0.102.0)
 - **2026-12-03** — reading goal: stats now track articles read today against `DSH_READING_INBOX_DAILY_GOAL` and a consecutive-day streak, with per-article read days stored locally (0.101.0)

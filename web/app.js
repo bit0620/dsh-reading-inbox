@@ -16,6 +16,8 @@ const state = {
   tag: '',
   collection: '',
   feed: '',
+  rulesOpen: false,
+  rules: [],
   sort: 'recent',
   items: [],
   total: 0,
@@ -147,6 +149,24 @@ const els = {
   importToggle: $('#import-toggle'),
   importFile: $('#import-file'),
   feedToggle: $('#feed-toggle'),
+  rulesToggle: $('#rules-toggle'),
+  rulesPanel: $('#rules-panel'),
+  rulesSummary: $('#rules-summary'),
+  rulesList: $('#rules-list'),
+  rulesClose: $('#rules-close'),
+  ruleNew: $('#rule-new'),
+  ruleForm: $('#rule-form'),
+  ruleId: $('#rule-id'),
+  ruleName: $('#rule-name'),
+  ruleKeywords: $('#rule-keywords'),
+  ruleField: $('#rule-field'),
+  ruleMatch: $('#rule-match'),
+  ruleTags: $('#rule-tags'),
+  ruleStatus: $('#rule-status'),
+  ruleCollection: $('#rule-collection'),
+  rulePin: $('#rule-pin'),
+  ruleCancel: $('#rule-cancel'),
+  ruleFormStatus: $('#rule-form-status'),
   tagFilter: $('#tag-filter'),
   tagFilterName: $('#tag-filter-name'),
   tagClear: $('#tag-clear'),
@@ -1750,6 +1770,136 @@ function renderReview(data) {
   `).join('')
 }
 
+function ruleFieldLabel(field) {
+  return { all: '全部字段', title: '标题', url: 'URL', site: '站点', content: '正文' }[field] ?? '全部字段'
+}
+
+function renderRules() {
+  if (!els.rulesList) return
+  if (els.rulesSummary) {
+    els.rulesSummary.textContent = state.rules.length === 0
+      ? '按关键词自动给新文章加标签、改状态、置顶或加入合集。'
+      : `共 ${state.rules.length} 条规则；只对新剪藏生效。`
+  }
+  if (state.rules.length === 0) {
+    els.rulesList.innerHTML = '<div class="rules-empty">还没有规则。点“新建规则”开始。</div>'
+    return
+  }
+  els.rulesList.innerHTML = state.rules.map(rule => {
+    const actions = []
+    if (rule.actions.addTags.length > 0) actions.push(`标签：${rule.actions.addTags.join('、')}`)
+    if (rule.actions.status !== '') actions.push(`状态：${rule.actions.status}`)
+    if (rule.actions.pin) actions.push('置顶')
+    if (rule.actions.collectionId !== '') {
+      const collection = state.collections.find(item => item.id === rule.actions.collectionId)
+      actions.push(`合集：${collection?.name ?? rule.actions.collectionId}`)
+    }
+    return `<article class="rule-card" data-rule-id="${escapeAttr(rule.id)}">
+      <div class="rule-card-head">
+        <label class="rule-check"><input type="checkbox" data-rule-enabled ${rule.enabled ? 'checked' : ''}> ${escapeHtml(rule.name)}</label>
+        <div class="rule-card-actions">
+          <button type="button" class="button small ghost" data-rule-edit>编辑</button>
+          <button type="button" class="button small danger" data-rule-delete>删除</button>
+        </div>
+      </div>
+      <p>${escapeHtml(ruleFieldLabel(rule.field))} · ${rule.match === 'all' ? '全部关键词' : '任一关键词'} · ${escapeHtml(rule.keywords.join('、'))}</p>
+      <p class="rule-actions-text">${escapeHtml(actions.join(' · ') || '无动作')}</p>
+    </article>`
+  }).join('')
+}
+
+async function loadRules() {
+  if (!els.rulesList) return
+  try {
+    const data = await api('/rules')
+    state.rules = Array.isArray(data.rules) ? data.rules : []
+    renderRules()
+  } catch (error) {
+    toast(error.message, true)
+    els.rulesList.innerHTML = '<div class="rules-empty">规则加载失败。</div>'
+  }
+}
+
+function fillRuleCollections() {
+  if (!els.ruleCollection) return
+  const current = els.ruleCollection.value
+  els.ruleCollection.innerHTML = '<option value="">不加入</option>' + state.collections.map(collection =>
+    `<option value="${escapeAttr(collection.id)}">${escapeHtml(collection.name)}</option>`).join('')
+  if ([...els.ruleCollection.options].some(option => option.value === current)) els.ruleCollection.value = current
+}
+
+function showRuleForm(rule = null) {
+  if (!els.ruleForm) return
+  fillRuleCollections()
+  els.ruleForm.hidden = false
+  els.ruleId.value = rule?.id ?? ''
+  els.ruleName.value = rule?.name ?? ''
+  els.ruleKeywords.value = rule?.keywords?.join(', ') ?? ''
+  els.ruleField.value = rule?.field ?? 'all'
+  els.ruleMatch.value = rule?.match ?? 'any'
+  els.ruleTags.value = rule?.actions?.addTags?.join(', ') ?? ''
+  els.ruleStatus.value = rule?.actions?.status ?? ''
+  els.ruleCollection.value = rule?.actions?.collectionId ?? ''
+  els.rulePin.checked = rule?.actions?.pin === true
+  if (els.ruleFormStatus) els.ruleFormStatus.textContent = rule === null ? '新规则' : `编辑 ${rule.name}`
+  els.ruleName.focus()
+}
+
+function hideRuleForm() {
+  if (els.ruleForm) els.ruleForm.hidden = true
+  if (els.ruleFormStatus) els.ruleFormStatus.textContent = ''
+}
+
+async function saveRuleForm(event) {
+  event.preventDefault()
+  if (!els.ruleForm) return
+  const payload = {
+    name: els.ruleName.value.trim(),
+    keywords: els.ruleKeywords.value.split(/[,，\n]/).map(value => value.trim()).filter(Boolean),
+    field: els.ruleField.value,
+    match: els.ruleMatch.value,
+    actions: {
+      addTags: els.ruleTags.value.split(/[,，\n]/).map(value => value.trim()).filter(Boolean),
+      status: els.ruleStatus.value,
+      pin: els.rulePin.checked,
+      collectionId: els.ruleCollection.value,
+    },
+  }
+  if (payload.name === '' || payload.keywords.length === 0) {
+    if (els.ruleFormStatus) els.ruleFormStatus.textContent = '名称和关键词不能为空'
+    return
+  }
+  try {
+    const id = els.ruleId.value
+    if (id === '') {
+      await api('/rules', { method: 'POST', body: JSON.stringify(payload) })
+    } else {
+      await api(`/rules/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) })
+    }
+    toast('规则已保存')
+    hideRuleForm()
+    await loadRules()
+  } catch (error) {
+    if (els.ruleFormStatus) els.ruleFormStatus.textContent = error.message
+  }
+}
+
+async function setRulesOpen(open) {
+  state.rulesOpen = open
+  if (els.rulesPanel) els.rulesPanel.hidden = !open
+  if (els.rulesToggle) els.rulesToggle.classList.toggle('active', open)
+  if (open) {
+    setHighlightsOpen(false)
+    await setStatsOpen(false)
+    void setReviewOpen(false)
+    void setBackupPanelOpen(false)
+    void setOnboardingOpen(false)
+    setShortcutsOpen(false)
+    hideRuleForm()
+    await loadRules()
+  }
+}
+
 async function setStatsOpen(open) {
   state.statsOpen = open
   if (els.statsPanel) els.statsPanel.hidden = !open
@@ -3295,6 +3445,50 @@ if (els.highlightsList) {
     if (card === null || card === undefined) return
     event.preventDefault()
     void openHighlight(card.dataset.highlightClip, card.dataset.highlightId)
+  })
+}
+if (els.rulesToggle) els.rulesToggle.addEventListener('click', () => { void setRulesOpen(!state.rulesOpen) })
+if (els.rulesClose) els.rulesClose.addEventListener('click', () => { void setRulesOpen(false) })
+if (els.ruleNew) els.ruleNew.addEventListener('click', () => showRuleForm())
+if (els.ruleCancel) els.ruleCancel.addEventListener('click', hideRuleForm)
+if (els.ruleForm) els.ruleForm.addEventListener('submit', saveRuleForm)
+if (els.rulesList) {
+  els.rulesList.addEventListener('click', async event => {
+    const card = event.target.closest?.('.rule-card')
+    if (card === null || card === undefined) return
+    const rule = state.rules.find(item => item.id === card.dataset.ruleId)
+    if (rule === undefined) return
+    if (event.target.closest?.('[data-rule-edit]') !== null && event.target.closest?.('[data-rule-edit]') !== undefined) {
+      showRuleForm(rule)
+      return
+    }
+    if (event.target.closest?.('[data-rule-delete]') !== null && event.target.closest?.('[data-rule-delete]') !== undefined) {
+      if (!window.confirm(`删除规则「${rule.name}」？`)) return
+      try {
+        await api(`/rules/${encodeURIComponent(rule.id)}`, { method: 'DELETE' })
+        toast('规则已删除')
+        await loadRules()
+      } catch (error) {
+        toast(error.message, true)
+      }
+    }
+  })
+  els.rulesList.addEventListener('change', async event => {
+    const checkbox = event.target.closest?.('[data-rule-enabled]')
+    if (checkbox === null || checkbox === undefined) return
+    const card = checkbox.closest('.rule-card')
+    const rule = state.rules.find(item => item.id === card?.dataset.ruleId)
+    if (rule === undefined) return
+    try {
+      await api(`/rules/${encodeURIComponent(rule.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ enabled: checkbox.checked }),
+      })
+      rule.enabled = checkbox.checked
+    } catch (error) {
+      checkbox.checked = !checkbox.checked
+      toast(error.message, true)
+    }
   })
 }
 if (els.statsToggle) els.statsToggle.addEventListener('click', () => { void setStatsOpen(!state.statsOpen) })
