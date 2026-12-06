@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-06** — `has:note` is answered from an indexed `annotationNoteCount` instead of reading and parsing every clip's `annotations.json` on each query: 2,000 clips went from ~275 ms to ~1.2 ms and 5,000 from ~762 ms to ~3.3 ms (about 200× on both); `reading_audit` now flags a stale note count (0.144.0)
 - **2026-12-04** — per-feed refresh accounting: `refreshDueFeeds()` now distinguishes successful and failed feed refreshes (0.143.0)
 - **2026-12-04** — per-feed refresh timer overlap guard: a slow refresh batch no longer starts another minute tick (0.142.0)
 - **2026-12-04** — reading-goal progress bar in the stats panel, with ARIA values and a width based on today’s read count (0.141.0)
