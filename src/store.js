@@ -229,6 +229,21 @@ function annotationsText(annotations) {
     .join(' ')
 }
 
+// `has:note` must match a clip whose article note is set OR that has at least
+// one annotation carrying a note. The article note lives in meta, but the
+// annotation note lives in annotations.json, so we cache how many annotations
+// have a non-empty note. Without this cache, every `has:note` query re-read and
+// re-parsed annotations.json for every clip in the library.
+export function countAnnotationNotes(annotations) {
+  return (Array.isArray(annotations) ? annotations : [])
+    .filter(annotation => String(annotation?.note ?? '').trim() !== '').length
+}
+
+function hasNote(meta) {
+  if (String(meta?.note ?? '').trim() !== '') return true
+  return (Number(meta?.annotationNoteCount) || 0) > 0
+}
+
 function toSearchDoc(meta, body, annotations = [], translation = '') {
   return {
     id: meta.id,
@@ -502,6 +517,9 @@ export class ReadingInbox {
     for (const item of this._clips) {
       const body = await this.readBody(item.id).catch(() => '')
       const annotations = await this.readAnnotations(item).catch(() => [])
+      // Annotations are read here anyway, so derive the note count now rather
+      // than leaving the field stale until the next annotation write.
+      item.annotationNoteCount = countAnnotationNotes(annotations)
       try {
         await this.indexClip(item, body, annotations)
       } catch (error) {
@@ -639,6 +657,9 @@ export class ReadingInbox {
       contentVersion: meta.contentHash ?? '',
       annotations,
     })
+    // Keep the cached note count in step with the file on every write so
+    // `has:note` can be answered from the in-memory index.
+    meta.annotationNoteCount = countAnnotationNotes(annotations)
   }
 
   async listAnnotations(id, body = null) {
@@ -1977,6 +1998,7 @@ export class ReadingInbox {
       this.rebuildUrlIndex()
       const body = await this.readBody(meta.id).catch(() => '')
       const annotations = await this.readAnnotations(meta).catch(() => [])
+      meta.annotationNoteCount = countAnnotationNotes(annotations)
       await this.indexClip(meta, body, annotations)
       this._trash = this._trash.filter(item => item.id !== entry.id)
       this._trashIds.delete(entry.id)
@@ -2919,7 +2941,9 @@ export class ReadingInbox {
     meta.lang = parsed.lang
     meta.images = parsed.images
     meta.truncated = parsed.truncated === true
-    meta.annotationCount = (await this.readAnnotations(meta)).length
+    const refreshedAnnotations = await this.readAnnotations(meta)
+    meta.annotationCount = refreshedAnnotations.length
+    meta.annotationNoteCount = countAnnotationNotes(refreshedAnnotations)
     meta.updatedAt = now
     if (wasBookmark) this.applyRulesToMeta(meta, markdown)
     delete meta.bookmark
@@ -3100,16 +3124,6 @@ export class ReadingInbox {
     if (!SORT_OPTIONS.has(sort)) {
       throw new Error(`无效排序：${sort}；可选 recent/oldest/title/words/progress/published`)
     }
-    let annotationNoteIds = null
-    if (parsed.hasNote) {
-      annotationNoteIds = new Set()
-      for (const item of this._clips) {
-        const annotations = await this.readAnnotations(item).catch(() => [])
-        if (annotations.some(annotation => String(annotation.note ?? '').trim() !== '')) {
-          annotationNoteIds.add(item.id)
-        }
-      }
-    }
     const status = options.status ?? 'all'
     const tag = String(options.tag ?? '').trim().toLowerCase()
     const tags = [tag, ...parsed.tags].filter(value => value !== '')
@@ -3184,7 +3198,7 @@ export class ReadingInbox {
       if (parsed.after !== '' && day < parsed.after) return false
       if (parsed.before !== '' && day > parsed.before) return false
       if (parsed.hasHighlight && !(Number.isInteger(item.annotationCount) && item.annotationCount > 0)) return false
-      if (parsed.hasNote && !annotationNoteIds.has(item.id) && String(item.note ?? '').trim() === '') return false
+      if (parsed.hasNote && !hasNote(item)) return false
       if (parsed.hasImage && !(Number.isInteger(item.images) && item.images > 0)) return false
       if (parsed.bookmarkOnly && item.bookmark !== true) return false
       if (parsed.pinnedOnly && item.pinned !== true) return false
@@ -3284,17 +3298,6 @@ export class ReadingInbox {
       }
     }
 
-    let annotationNoteIds = null
-    if (parsed.hasNote) {
-      annotationNoteIds = new Set()
-      for (const item of this._clips) {
-        const annotations = await this.readAnnotations(item).catch(() => [])
-        if (annotations.some(annotation => String(annotation.note ?? '').trim() !== '')) {
-          annotationNoteIds.add(item.id)
-        }
-      }
-    }
-
     const matchesFilters = meta => {
       if (parsed.statuses.length > 0 && !parsed.statuses.includes(meta.status)) return false
       const tags = (meta.tags ?? []).map(value => String(value).toLowerCase())
@@ -3326,7 +3329,7 @@ export class ReadingInbox {
       if (parsed.after !== '' && day < parsed.after) return false
       if (parsed.before !== '' && day > parsed.before) return false
       if (parsed.hasHighlight && !(Number.isInteger(meta.annotationCount) && meta.annotationCount > 0)) return false
-      if (parsed.hasNote && !annotationNoteIds.has(meta.id) && String(meta.note ?? '').trim() === '') return false
+      if (parsed.hasNote && !hasNote(meta)) return false
       if (parsed.hasImage && !(Number.isInteger(meta.images) && meta.images > 0)) return false
       if (parsed.bookmarkOnly && meta.bookmark !== true) return false
       if (parsed.pinnedOnly && meta.pinned !== true) return false
@@ -3683,6 +3686,15 @@ export class ReadingInbox {
         const expected = Number.isInteger(meta.annotationCount) ? meta.annotationCount : 0
         if (annotations.length !== expected) {
           add('annotation-count-mismatch', meta.id, `meta.annotationCount=${expected}，实际 ${annotations.length}`)
+        }
+        const expectedNotes = Number.isInteger(meta.annotationNoteCount) ? meta.annotationNoteCount : 0
+        const actualNotes = countAnnotationNotes(annotations)
+        if (actualNotes !== expectedNotes) {
+          add(
+            'annotation-note-count-mismatch',
+            meta.id,
+            `meta.annotationNoteCount=${expectedNotes}，实际 ${actualNotes}（has:note 会漏判）`,
+          )
         }
       } catch {
         add('annotation-read-error', meta.id, 'annotations.json 读取失败')
@@ -4501,6 +4513,7 @@ export class ReadingInbox {
                 .filter(asset => /^assets\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(asset.path))
               : [],
             annotationCount: annotations.length,
+            annotationNoteCount: countAnnotationNotes(annotations),
             note: String(metaIn.note ?? '').slice(0, 20_000),
             contentHash: digest(article, 16),
             manual: metaIn.manual === true,
