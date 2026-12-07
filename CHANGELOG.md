@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-07** — browser-rendered clipping fallback: `reading_clip` / `POST /api/clip` accept `render: "browser" | "auto"`, the top bar has a “浏览器渲染” checkbox, and `DSH_READING_INBOX_BROWSER_FALLBACK=1` enables automatic retry after 401/403/405/429/503 or no-article results; it reuses installed Chrome/Edge through `playwright-core` (no Chromium download), guards redirects/subresources/WebSockets with `assertPublicUrl`, records browser provenance and the fallback reason, and archives the rendered DOM (0.145.0)
 - **2026-12-06** — `has:note` is answered from an indexed `annotationNoteCount` instead of reading and parsing every clip's `annotations.json` on each query: 2,000 clips went from ~275 ms to ~1.2 ms and 5,000 from ~762 ms to ~3.3 ms (about 200× on both); `reading_audit` now flags a stale note count (0.144.0)
 - **2026-12-04** — per-feed refresh accounting: `refreshDueFeeds()` now distinguishes successful and failed feed refreshes (0.143.0)
 - **2026-12-04** — per-feed refresh timer overlap guard: a slow refresh batch no longer starts another minute tick (0.142.0)

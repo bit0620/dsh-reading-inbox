@@ -231,6 +231,11 @@ export function registerTools(ctx, { inbox }) {
           enum: ['remote', 'local'],
           description: 'Image policy for this clip: local downloads images into the clip assets directory; remote keeps original URLs.',
         },
+        render: {
+          type: 'string',
+          enum: ['auto', 'browser'],
+          description: 'Rendering policy: browser opens the page in the local Chrome/Edge before extraction (for SPA or login-shell pages); auto first uses the normal fetch and retries in the browser only when extraction fails.',
+        },
       },
       required: ['url'],
     },
@@ -258,6 +263,7 @@ export function registerTools(ctx, { inbox }) {
         tags: Array.isArray(args.tags) ? args.tags : [],
         force: args.force === true,
         assets: args.assets,
+        render: args.render,
         signal: exec.signal,
       })
     },

@@ -14,6 +14,7 @@ import { parseAiResult } from './ai.js'
 import { parseBookmarksHtml } from './bookmarks.js'
 import { buildOpml, discoverFeedUrl, parseFeed, parseOpml } from './feed.js'
 import { buildEpub } from './epub.js'
+import { renderBrowserPage } from './browser.js'
 import { fetchBinary, fetchHtml, fetchLinkStatus } from './fetch.js'
 import { countWords, exportMarkdown, htmlToMarkdown, parseArticle, parseFrontmatter, renderMarkdown, renderedText } from './markdown.js'
 import { extractPdfDocument } from './pdf.js'
@@ -447,6 +448,7 @@ export class ReadingInbox {
     // uses its own validating dispatcher (or ProxyAgent) when no override is
     // present; defaulting to globalThis.fetch here used to bypass both.
     this.fetchImpl = options.fetchImpl
+    this.renderBrowser = typeof options.renderBrowser === 'function' ? options.renderBrowser : renderBrowserPage
     this.complete = typeof options.complete === 'function' ? options.complete : null
     this.dir = config.dir
     this.clipsDir = join(this.dir, 'clips')
@@ -1604,10 +1606,13 @@ export class ReadingInbox {
     let failed = 0
     for (const meta of targets) {
       try {
+        const render = options.render
+          ?? (meta.render === 'browser' || meta.render === 'auto' ? meta.render : undefined)
         const result = await this.clip(meta.url, {
           force: true,
           expectedId: meta.id,
           tags: meta.tags,
+          render,
           signal: options.signal,
         })
         fetched += 1
@@ -1680,6 +1685,7 @@ export class ReadingInbox {
         meta.tags = nextTags
         meta.tagSources = tagSourcesFor(nextTags, 'user')
       }
+      if (options.render === 'browser' || options.render === 'auto') meta.render = options.render
       meta.fetchStartedAt = nowIso()
       meta.fetchError = ''
       await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
@@ -1693,10 +1699,14 @@ export class ReadingInbox {
     if (pending !== undefined) return pending
     const task = (async () => {
       try {
+        const render = options.render
+          ?? (meta.render === 'browser' || meta.render === 'auto' ? meta.render : undefined)
         await this.clip(meta.url, {
           force: true,
           expectedId: meta.id,
           assets: options.assets,
+          render,
+          signal: options.signal,
         })
       } catch (error) {
         await this.recordDeferredFailure(meta.id, error)
@@ -2686,11 +2696,43 @@ export class ReadingInbox {
       return { ...publicMeta(existing), duplicate: true, preview: body.slice(0, 500) }
     }
 
-    const fetched = await fetchHtml(url, this.config, {
-      fetchImpl: this.fetchImpl,
-      signal: options.signal,
-      acceptPdf: true,
-    })
+    const explicitRender = options.render === 'browser' || options.render === 'auto'
+      ? options.render
+      : ''
+    let renderMode = explicitRender === '' && this.config.browserFallback === true ? 'auto' : explicitRender
+    if (renderMode === 'browser') {
+      try {
+        if (/\.pdf$/i.test(new URL(url).pathname)) renderMode = ''
+      } catch {
+        // normalizeUrl already validated the URL; keep the requested mode.
+      }
+    }
+    let fetched
+    let usedBrowser = false
+    let browserReason = ''
+    if (renderMode === 'browser') {
+      fetched = await this.renderBrowser(url, this.config, { signal: options.signal })
+      usedBrowser = true
+    } else {
+      try {
+        fetched = await fetchHtml(url, this.config, {
+          fetchImpl: this.fetchImpl,
+          signal: options.signal,
+          acceptPdf: true,
+        })
+      } catch (error) {
+        const fetchMessage = error instanceof Error ? error.message : String(error)
+        if (renderMode !== 'auto' || !/HTTP (?:401|403|405|429|503)\b/.test(fetchMessage)) throw error
+        browserReason = fetchMessage
+        try {
+          fetched = await this.renderBrowser(url, this.config, { signal: options.signal })
+          usedBrowser = true
+        } catch (browserError) {
+          const browserMessage = browserError instanceof Error ? browserError.message : String(browserError)
+          throw new Error(`${browserReason}；浏览器回退失败：${browserMessage}`)
+        }
+      }
+    }
     let parsed
     if (fetched.pdf !== undefined) {
       const pdf = await extractPdfDocument(fetched.pdf, { maxPages: this.config.pdfMaxPages })
@@ -2733,8 +2775,35 @@ export class ReadingInbox {
         url: fetched.finalUrl,
         maxMarkdownChars: this.config.maxMarkdownChars,
       })
+      if (parsed.ok !== true && renderMode === 'auto' && usedBrowser !== true) {
+        const originalReason = parsed.reason
+        browserReason = originalReason
+        try {
+          const rendered = await this.renderBrowser(url, this.config, { signal: options.signal })
+          const renderedParsed = parseArticle(rendered.html, {
+            url: rendered.finalUrl,
+            maxMarkdownChars: this.config.maxMarkdownChars,
+          })
+          if (renderedParsed.ok === true) {
+            fetched = rendered
+            parsed = renderedParsed
+            usedBrowser = true
+          } else {
+            parsed = {
+              ok: false,
+              reason: `${originalReason}；浏览器渲染后仍未提取到正文：${renderedParsed.reason}`,
+            }
+          }
+        } catch (browserError) {
+          const browserMessage = browserError instanceof Error ? browserError.message : String(browserError)
+          parsed = { ok: false, reason: `${originalReason}；浏览器回退失败：${browserMessage}` }
+        }
+      }
     }
     if (parsed.ok !== true) throw new Error(parsed.reason)
+    if (usedBrowser && browserReason !== '' && fetched.browser !== undefined) {
+      fetched.browser = { ...fetched.browser, fallbackReason: browserReason.slice(0, 500) }
+    }
 
     const canonicalUrl = parsed.canonicalUrl || fetched.finalUrl
 
@@ -2827,7 +2896,8 @@ export class ReadingInbox {
           bytes: fetched.bytes,
           originalBytes: fetched.bytes,
           fetchedAt: now,
-          extractor: 'readability+turndown',
+          extractor: usedBrowser ? 'browser+readability+turndown' : 'readability+turndown',
+          ...(fetched.browser === undefined ? {} : { browser: fetched.browser }),
           warnings: assetWarnings,
         },
         contentHash: digest(markdown, 16),
@@ -2947,6 +3017,7 @@ export class ReadingInbox {
     meta.updatedAt = now
     if (wasBookmark) this.applyRulesToMeta(meta, markdown)
     delete meta.bookmark
+    delete meta.render
     delete meta.fetchStartedAt
     delete meta.fetchFailedAt
     delete meta.fetchError
@@ -2962,7 +3033,8 @@ export class ReadingInbox {
       bytes: fetched.bytes,
       originalBytes: fetched.bytes,
       fetchedAt: now,
-      extractor: 'readability+turndown',
+      extractor: fetched.browser === undefined ? 'readability+turndown' : 'browser+readability+turndown',
+      ...(fetched.browser === undefined ? {} : { browser: fetched.browser }),
       warnings: assetWarnings,
     }
     meta.original = originalInfo(fetched.html, meta.htmlPath, now, {

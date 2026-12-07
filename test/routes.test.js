@@ -204,12 +204,13 @@ test('clip API forwards the image policy and force flag', async () => {
   const res = await call(route.handler, jsonRequest(
     '/dsh-reading-inbox/api/clip',
     'POST',
-    { url: 'https://example.com/a', assets: 'local', force: true },
+    { url: 'https://example.com/a', assets: 'local', force: true, render: 'browser' },
   ))
   assert.equal(res.status, 200)
   assert.equal(received.url, 'https://example.com/a')
   assert.equal(received.options.assets, 'local')
   assert.equal(received.options.force, true)
+  assert.equal(received.options.render, 'browser')
 })
 
 test('clip API supports deferred background clipping', async () => {
@@ -224,11 +225,11 @@ test('clip API supports deferred background clipping', async () => {
   const res = await call(route.handler, jsonRequest(
     '/dsh-reading-inbox/api/clip',
     'POST',
-    { url: 'https://example.com/a', tags: ['延迟'], background: true },
+    { url: 'https://example.com/a', tags: ['延迟'], background: true, render: 'browser' },
   ))
   assert.equal(res.status, 200)
   assert.equal(received.url, 'https://example.com/a')
-  assert.deepEqual(received.options, { tags: ['延迟'], assets: undefined })
+  assert.deepEqual(received.options, { tags: ['延迟'], assets: undefined, render: 'browser' })
   assert.equal(JSON.parse(res.body).clip.pending, true)
 })
 

@@ -605,12 +605,15 @@ async function handleApi(req, res, url, inbox) {
       return writeError(res, 400, '缺少 url')
     }
     const tags = Array.isArray(body.tags) ? body.tags : []
+    const render = body.render === 'browser' || body.render === 'auto' ? body.render : undefined
+    const renderOption = render === undefined ? {} : { render }
     const result = body.background === true
-      ? await inbox.clipDeferred(body.url, { tags, assets: body.assets })
+      ? await inbox.clipDeferred(body.url, { tags, assets: body.assets, ...renderOption })
       : await inbox.clip(body.url, {
           tags,
           force: body.force === true,
           assets: body.assets,
+          ...renderOption,
         })
     return writeJson(res, 200, { ok: true, clip: result })
   }

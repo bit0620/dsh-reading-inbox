@@ -27,9 +27,10 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 ## 功能
 
 - **一键剪藏**：粘贴 URL → Readability 提取正文 → Markdown + 原文 HTML + 标题/作者/日期/来源/摘要。
+- **浏览器渲染回退**：遇到 SPA、登录壳或反爬页面提取不到正文时，可勾选顶部“浏览器渲染”，用本机 Chrome/Edge 渲染后再提取；设置 `DSH_READING_INBOX_BROWSER_FALLBACK=1` 后普通抓取失败也会自动回退，Agent 可传 `reading_clip({ render: 'browser' | 'auto' })`。使用 `playwright-core` 复用已安装浏览器，不下载 Chromium；渲染期间的 HTTP 请求和每一跳重定向都经过私网/SSRF 校验，Worker、WebSocket、WebRTC 和 WebTransport 会被禁用；原文保存渲染后的 DOM，provenance 记录浏览器与回退原因。登录墙仍建议用浏览器扩展或粘贴文本。
 - **剪藏先入箱**：粘贴链接时先把标题和 URL 保存为占位条目，正文在后台抓取；页面慢、超时、反爬或断网都不会丢链接。详情页会轮询结果，失败保留占位并显示原因，可点“抓取正文”重试；插件重启后会自动继续未完成的后台抓取。
 - **文本/选区采集**：没有可抓取 URL 时，可以直接粘贴正文、Markdown 或 HTML，保存成同一阅读箱条目。
-- **PDF 剪藏**：粘贴 PDF 链接会下载并抽取逐页文字，按“第 N 页”分节保存为 Markdown，可继续检索、批注和阅读；默认最多 200 页（`DSH_READING_INBOX_PDF_MAX_PAGES`），原始 PDF 不落盘，源链接仍保留在条目里。
+- **PDF 剪藏**：粘贴 PDF 链接会下载并抽取逐页文字，按“第 N 页”分节保存为 Markdown，可继续检索、批注和阅读；默认最多 200 页（`DSH_READING_INBOX_PDF_MAX_PAGES`），原始 PDF 不落盘，源链接仍保留在条目里。即使勾选“浏览器渲染”，PDF 仍走服务端逐页抽取。
 - **导入/导出**：一键导出全部 JSON（可选原始 HTML）、Markdown、CSV、EPUB 或完整 ZIP（本地图片一并打包），详情页也可单独导出当前文章的 Markdown 或 EPUB；导入 JSON 恢复文章、批注和保存视图，也支持一次选择多个 `.md` 文件导入或用“批量 URL”一次粘贴多行网址。
 - **Obsidian 导出**：顶栏“Obsidian”下载可直接放进 Obsidian 库的 ZIP：每篇文章一个带 YAML frontmatter 和批注的 Markdown，图片放进 `阅读箱/attachments/` 并自动改写相对路径，另带一篇 `阅读箱索引.md` 双链目录。
 - **浏览器书签导入**：支持 Chrome / Edge / Firefox / Safari 导出的 HTML 书签；文件夹名和 `TAGS` 变成标签，先保存为占位条目，详情页点“抓取正文”再抓取。单次最多 500 个链接，重复 URL 自动跳过。
@@ -82,7 +83,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 - **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_tags`、`reading_stats`、`reading_report`、`reading_note`、`reading_audit`、`reading_collections`、`reading_export`、`reading_import`、`reading_import_feed`、`reading_feeds`、`reading_repair`、`reading_read`、`reading_update`、`reading_bulk`、`reading_trash`、`reading_highlight`、`reading_enrich`、`reading_translate`、`reading_digest`、`reading_rules`、`reading_links`、`reading_answer`。
 - **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
 - **中文网页友好**：自动识别 GBK / GB2312 / UTF-8 / Big5 编码，避免乱码。
-- **安全默认**：只允许 http/https；逐跳校验重定向；DNS 解析结果在连接时再校验一次（防 DNS rebinding）；拒绝本机/内网/云元数据地址；5 MB、20 秒、5 次重定向的硬上限。
+- **安全默认**：只允许 http/https；逐跳校验重定向；DNS 解析结果在连接时再校验一次（防 DNS rebinding）；拒绝本机/内网/云元数据地址；5 MB、20 秒、5 次重定向的硬上限。浏览器渲染默认关闭，只有勾选“浏览器渲染”或设置 `DSH_READING_INBOX_BROWSER_FALLBACK=1` 才启动本机浏览器；渲染请求也经过同一套私网校验。
 - **本地优先**：没有遥测，没有账号，不把正文发到任何服务器。
 - **可导出**：带 YAML frontmatter 的 Markdown，直接放进 Obsidian / Logseq / 任何笔记库。
 
@@ -96,7 +97,7 @@ DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它�
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.144.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.145.0`。
 
 直接从 GitHub 安装：
 
@@ -148,15 +149,16 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 28. 顶栏“高亮”→“今日回顾”会每天挑最多 5 条旧高亮；点“已掌握”记一次回顾，点“跳过”换下一条，点“打开原文”回到出处。回顾记录保存在本地批注文件里。
 29. 顶栏“Obsidian”会下载一个 `dsh-reading-inbox-obsidian.zip`；解压后把 `阅读箱/` 文件夹放进 Obsidian 库即可，文章带 frontmatter、批注和可用的本地图片相对路径。
 30. 顶栏“统计”会显示今日已读篇数（目标由 `DSH_READING_INBOX_DAILY_GOAL` 设置，默认 3）和连续阅读天数；标记已读或读到 100% 会记入当天。
-31. 详情页“AI 翻译”会生成中文译文并保存到本机，按钮可在原文/译文之间切换；没有配置 DSH 默认模型时按钮不显示。
-32. 顶栏“规则”可新建关键词规则，例如“标题含 AI 的新文章自动加标签 AI 并归档”；可以预览匹配数量或把当前规则应用到现有文章，也可以让 Agent 用 `reading_rules` 管理。
-33. 粘贴 PDF 链接会抽取逐页文字并保存为 Markdown；扫描版或加密 PDF 可能抽不出文字，请保留源链接或使用专门的 PDF 工具。
-34. 详情页标题下方会列出原文版本下载入口；重新抓取多次后，可下载旧快照核对内容变化。
-35. 想检查收藏链接是否失效时，可以让 Agent 调用 `reading_links`；它会返回检查数、异常数和每个链接的状态。
-36. 让 Agent 直接回答“我收藏里关于 X 怎么说”时，可用 `reading_answer` 返回基于证据的回答和引用深链；没有证据时会明确说明。
-37. 订阅 chip 的“过滤”可以设置包含/排除关键词，刷新时只导入匹配条目；排除词优先于包含词。
-38. 统计面板的“检查链接”会检查最近 100 篇的 URL 状态，并列出异常链接和状态码；同面板的“本周报告”生成本地 7 天阅读总结。
-39. JSON/完整备份会保留阅读目标记录、AI 译文、订阅过滤条件、自动规则和历史原文快照，换机器恢复后仍可继续使用。
+31. 遇到 SPA 或 JS 动态渲染页面提取不到正文时，勾选输入框旁的“浏览器渲染”再保存，会用本机 Chrome/Edge 渲染后再提取；需要自动回退可设置 `DSH_READING_INBOX_BROWSER_FALLBACK=1`。首次使用会启动本机浏览器；未安装时会提示用 `DSH_READING_INBOX_BROWSER_PATH` 指定 Chrome/Edge 路径。
+32. 详情页“AI 翻译”会生成中文译文并保存到本机，按钮可在原文/译文之间切换；没有配置 DSH 默认模型时按钮不显示。
+33. 顶栏“规则”可新建关键词规则，例如“标题含 AI 的新文章自动加标签 AI 并归档”；可以预览匹配数量或把当前规则应用到现有文章，也可以让 Agent 用 `reading_rules` 管理。
+34. 粘贴 PDF 链接会抽取逐页文字并保存为 Markdown；扫描版或加密 PDF 可能抽不出文字，请保留源链接或使用专门的 PDF 工具。
+35. 详情页标题下方会列出原文版本下载入口；重新抓取多次后，可下载旧快照核对内容变化。
+36. 想检查收藏链接是否失效时，可以让 Agent 调用 `reading_links`；它会返回检查数、异常数和每个链接的状态。
+37. 让 Agent 直接回答“我收藏里关于 X 怎么说”时，可用 `reading_answer` 返回基于证据的回答和引用深链；没有证据时会明确说明。
+38. 订阅 chip 的“过滤”可以设置包含/排除关键词，刷新时只导入匹配条目；排除词优先于包含词。
+39. 统计面板的“检查链接”会检查最近 100 篇的 URL 状态，并列出异常链接和状态码；同面板的“本周报告”生成本地 7 天阅读总结。
+40. JSON/完整备份会保留阅读目标记录、AI 译文、订阅过滤条件、自动规则和历史原文快照，换机器恢复后仍可继续使用。
 
 ### 让 Agent 帮你
 
@@ -192,7 +194,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 
 | 工具 | 作用 |
 | --- | --- |
-| `reading_clip` | 抓取 URL，提取正文，保存 Markdown + 原文 HTML，写入索引。重复 URL 默认返回已有条目；`force: true` 重新抓取；`assets: 'local'` 下载正文图片。 |
+| `reading_clip` | 抓取 URL，提取正文，保存 Markdown + 原文 HTML，写入索引。重复 URL 默认返回已有条目；`force: true` 重新抓取；`assets: 'local'` 下载正文图片；`render: 'browser'` 用本机 Chrome/Edge 渲染 SPA/反爬页，`render: 'auto'` 普通抓取失败后再回退。 |
 | `reading_search` | 全文搜索，支持 `tag:` / `is:` / `collection:` / `site:` / `title:` / `author:` / `after:` / `before:` / `has:highlight` / `has:note` 查询语法、状态/标签/合集过滤、`sort` 排序和分页；也会搜索批注引文和笔记。可传 `view` 复用保存视图，返回元数据 + 命中 snippet，不返回全文。 |
 | `reading_list` | 按时间列出，支持状态/标签/合集过滤、`sort` 排序（recent/oldest/title/words/progress/published）和 `view` 保存视图。 |
 | `reading_views` | 列出保存的检索视图（名称、查询、id），供 Agent 选择后再传给 `reading_search` / `reading_list`。 |
@@ -240,13 +242,19 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 | `DSH_READING_INBOX_DAILY_GOAL` | `3` | 统计面板的每日阅读目标篇数 |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | 设为 `1` 才允许抓取本机/内网；只用于本地测试 |
 | `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.42 ...` | 抓取时的 User-Agent |
-| `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；走代理时目标由代理解析 |
+| `DSH_READING_INBOX_PROXY` | 读 `HTTPS_PROXY` / `HTTP_PROXY` | HTTP 代理地址，例如 `http://127.0.0.1:7890`；普通抓取和浏览器渲染都使用它；走代理时目标由代理解析 |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | 设为 `1` 时拒绝 Clash/Mihomo TUN 的 `198.18.0.0/15` fake-IP；更严格，但会让 fake-IP 环境无法剪藏 |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | 空 | 默认标签，逗号分隔；用户没给标签时生效 |
 | `DSH_READING_INBOX_AUTO_BACKUP_DAYS` | `0` | 设为 `1` 时启动时每天自动备份一次到 `exports/auto-backup-<日期>.json`；0 关闭 |
 | `DSH_READING_INBOX_AUTO_BACKUP_KEEP` | `7` | 自动备份保留份数 |
 | `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES` | `0` | 设为正整数时，按该分钟间隔自动刷新全部 RSS 订阅；0 关闭 |
 | `DSH_READING_INBOX_TRASH_RETENTION_DAYS` | `0` | 回收站保留天数；大于 0 时启动自动清理超期条目，0 关闭 |
+| `DSH_READING_INBOX_BROWSER_FALLBACK` | `0` | 设为 `1`/`auto` 时，普通抓取遇到 401/403/405/429/503 或无正文时自动用本机 Chrome/Edge 重试；0 关闭 |
+| `DSH_READING_INBOX_BROWSER_PATH` | 空 | Chrome/Edge 可执行文件路径；留空时依次尝试 Chrome、Edge |
+| `DSH_READING_INBOX_BROWSER_CHANNEL` | 空 | `chrome` 或 `edge`，限定使用哪个已安装浏览器 |
+| `DSH_READING_INBOX_BROWSER_TIMEOUT_MS` | `30000` | 浏览器导航超时 |
+| `DSH_READING_INBOX_BROWSER_LAUNCH_TIMEOUT_MS` | `15000` | 启动浏览器超时 |
+| `DSH_READING_INBOX_BROWSER_SETTLE_MS` | `800` | 页面加载后等待动态渲染的毫秒数 |
 
 ## 数据目录
 
@@ -312,7 +320,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 241 个测试：提取、渲染、SSRF、DNS 校验、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
+npm test               # 256 个测试（4 项真实浏览器测试默认跳过，设置 DSH_READING_INBOX_TEST_BROWSER=1 运行）：提取、渲染、SSRF/DNS 校验、浏览器渲染回退与重定向/Worker 防护、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、客户端 bundle
 npm run verify         # 端到端自检
 ```
 
@@ -329,9 +337,10 @@ npm run verify         # 端到端自检
 
 ## 限制与 Roadmap
 
-当前版本是 0.144.0，刻意不做大而全：
+当前版本是 0.145.0，刻意不做大而全：
 
-- [ ] SPA / 登录页 / 反爬页可能提取不到正文；下一步加 Playwright fallback。
+- [x] SPA / JS 渲染页 / 反爬页可选用本机 Chrome/Edge 渲染回退（`DSH_READING_INBOX_BROWSER_FALLBACK`、界面“浏览器渲染”或 `reading_clip render`）；登录墙仍建议用扩展或粘贴文本。
+- [x] 浏览器渲染会校验 URL、重定向和子资源，并禁用 Worker、SharedWorker、WebSocket、WebRTC 和 WebTransport；它仍使用 Chromium 自身 DNS 解析，不提供普通抓取在 socket 层固定 DNS 结果的保证，高安全场景请保持关闭或使用可信代理。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
 - [x] 中文站点正文适配（公众号/知乎/CSDN/掘金/简书容器）与懒加载图片（`data-*` / `srcset` / noscript / Referer）。
 - [x] PDF 全文剪藏（逐页抽取文字并按页分节保存；扫描版/加密 PDF 仍需专用工具）。

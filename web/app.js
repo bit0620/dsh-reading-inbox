@@ -123,6 +123,7 @@ const els = {
   clipUrl: $('#clip-url'),
   clipTags: $('#clip-tags'),
   clipAssets: $('#clip-assets'),
+  clipBrowser: $('#clip-browser'),
   clipSubmit: $('#clip-submit'),
   saveTextToggle: $('#save-text-toggle'),
   bulkUrlToggle: $('#bulk-url-toggle'),
@@ -3560,6 +3561,7 @@ els.clipForm.addEventListener('submit', async event => {
         url,
         tags,
         assets: els.clipAssets?.checked ? 'local' : undefined,
+        render: els.clipBrowser?.checked ? 'browser' : undefined,
         background: true,
       }),
     })

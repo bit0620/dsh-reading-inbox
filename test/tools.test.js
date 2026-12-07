@@ -21,6 +21,7 @@ const annotation = {
 
 function collectTools() {
   const tools = new Map()
+  const clipCalls = []
   let feedFullText = false
   let feedTitle = '测试订阅'
   registerTools({
@@ -31,6 +32,38 @@ function collectTools() {
     },
   }, {
     inbox: {
+      async clip(url, options) {
+        clipCalls.push({ url, options })
+        return {
+          id: 'clip-1',
+          title: '文章',
+          url,
+          site: 'example.com',
+          author: '',
+          published: '',
+          clippedAt: '2026-12-07T00:00:00.000Z',
+          tags: [],
+          status: 'unread',
+          excerpt: '摘要',
+          wordCount: 10,
+          charCount: 10,
+          lang: 'zh',
+          images: 0,
+          truncated: false,
+          annotationCount: 0,
+          summary: '',
+          aiTags: [],
+          progress: { percent: 0, offset: 0, anchor: '', updatedAt: '' },
+          bookmark: false,
+          pinned: false,
+          collectionIds: [],
+          originalBytes: 10,
+          originalSha256: '',
+          originalVersions: 0,
+          duplicate: false,
+          preview: '正文',
+        }
+      },
       async addAnnotation() { return annotation },
       async listAnnotations() { return [annotation] },
       async updateAnnotation() { return annotation },
@@ -223,8 +256,23 @@ function collectTools() {
       },
     },
   })
+  tools.clipCalls = clipCalls
   return tools
 }
+
+test('reading_clip forwards the browser render policy', async () => {
+  const tools = collectTools()
+  const tool = tools.get('reading_clip')
+  assert.ok(tool)
+  assert.deepEqual(tool.parameters.properties.render.enum, ['auto', 'browser'])
+  const result = await tool.execute(
+    { url: 'https://example.com/article', render: 'browser' },
+    { signal: new AbortController().signal },
+  )
+  assert.equal(result.id, 'clip-1')
+  assert.equal(tools.clipCalls.length, 1)
+  assert.equal(tools.clipCalls[0].options.render, 'browser')
+})
 
 test('reading_enrich requires an id and forwards the execution signal', async () => {
   const tools = collectTools()

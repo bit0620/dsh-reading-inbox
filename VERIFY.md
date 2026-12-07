@@ -791,6 +791,15 @@ dsh --profile inbox-web --no-open --port 4191
 2. 标记文章已读后顶栏数字应更新；打开统计面板应显示相同的今日/目标数据，并显示目标进度条。
 3. 进度条的宽度应随今日已读篇数增长，达到目标后不溢出。
 
+### 3.94 浏览器渲染回退
+
+1. 在已安装 Chrome/Edge 的机器上，打开一个初始 HTML 没有正文、由 JavaScript 动态渲染的文章页；勾选顶部“浏览器渲染”并保存，条目应成功出现正文。
+2. 查看 `clips/<id>/meta.json`：`provenance.extractor` 应为 `browser+readability+turndown`，`provenance.browser.name` 应为 `chrome` 或 `edge`；下载原文 HTML 应包含渲染后的 DOM。
+3. 设置 `DSH_READING_INBOX_BROWSER_FALLBACK=1` 后，不勾选“浏览器渲染”保存同一类页面也应自动回退；`reading_clip` 传 `render: "browser"` 或 `render: "auto"` 应得到相同结果。普通 404 不应触发浏览器回退。
+4. 页面脚本尝试 `new Worker`、`new SharedWorker`、`new WebSocket` 或 `new RTCPeerConnection` 时应抛错。
+5. 让页面跳转或加载指向 `127.0.0.1` / 内网的子资源，浏览器回退应拦截该请求，`provenance.browser.blockedRequests` 记录原因，且不能把私网内容保存为正文。
+6. 未安装 Chrome/Edge 或路径无效时，保存应失败并保留占位条目，错误信息提示安装浏览器或设置 `DSH_READING_INBOX_BROWSER_PATH`；安装后点“抓取正文”可重试。
+
 ## 7. 清理
 
 测试 profile 可以保留，也可以删除：

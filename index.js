@@ -146,7 +146,7 @@ export function apply(ctx) {
       order: 150,
       text: [
         '本机已安装阅读箱（dsh-reading-inbox）。',
-        '当用户说“收藏 / 剪藏 / 阅读箱 / 保存这个链接”时，调用 reading_clip。',
+        '当用户说“收藏 / 剪藏 / 阅读箱 / 保存这个链接”时，调用 reading_clip。若普通抓取只得到 SPA 壳、登录壳或反爬页，可传 render: "browser" 用本机 Chrome/Edge 重新渲染，传 render: "auto" 先普通抓取失败再回退；登录墙仍可能需要扩展或粘贴文本。',
         '当用户粘贴正文、选中文字，或内容没有可抓取的 URL 时，调用 reading_save_text（text/markdown/html 至少一个）。',
         '回答“我收藏的文章里怎么说/有没有提到…”这类问题时，优先调用 reading_evidence：它跨文章返回段落级证据，带标题、出处、Markdown 引用和可点击的阅读箱深链；引用时使用返回的 markdownCitation，不要改写引文。需要列出文章、分页浏览或阅读单篇全文时，再用 reading_search / reading_list / reading_read。',
         '需要复用保存的检索视图时，先用 reading_views 查看名称，再把 view 传给 reading_search 或 reading_list。',

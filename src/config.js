@@ -9,6 +9,12 @@ function positiveInt(value, fallback) {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback
 }
 
+function nonNegativeInt(value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : fallback
+}
+
 function expandHome(path) {
   if (path === '~') return homedir()
   if (path.startsWith('~/') || path.startsWith('~\\')) return join(homedir(), path.slice(2))
@@ -34,12 +40,21 @@ export function loadConfig(env = process.env) {
     refreshFeedsMinutes: positiveInt(env.DSH_READING_INBOX_REFRESH_FEEDS_MINUTES, 0),
     dailyGoal: positiveInt(env.DSH_READING_INBOX_DAILY_GOAL, 3),
     trashRetentionDays: positiveInt(env.DSH_READING_INBOX_TRASH_RETENTION_DAYS, 0),
+    browserFallback:
+      env.DSH_READING_INBOX_BROWSER_FALLBACK === '1'
+      || env.DSH_READING_INBOX_BROWSER_FALLBACK === 'true'
+      || env.DSH_READING_INBOX_BROWSER_FALLBACK === 'auto',
+    browserPath: env.DSH_READING_INBOX_BROWSER_PATH || '',
+    browserChannel: env.DSH_READING_INBOX_BROWSER_CHANNEL || '',
+    browserTimeoutMs: positiveInt(env.DSH_READING_INBOX_BROWSER_TIMEOUT_MS, 30_000),
+    browserLaunchTimeoutMs: positiveInt(env.DSH_READING_INBOX_BROWSER_LAUNCH_TIMEOUT_MS, 15_000),
+    browserSettleMs: nonNegativeInt(env.DSH_READING_INBOX_BROWSER_SETTLE_MS, 800),
     allowPrivate: env.DSH_READING_INBOX_ALLOW_PRIVATE === '1' || env.DSH_READING_INBOX_ALLOW_PRIVATE === 'true',
     blockFakeIp:
       env.DSH_READING_INBOX_BLOCK_FAKE_IP === '1' || env.DSH_READING_INBOX_BLOCK_FAKE_IP === 'true',
     userAgent:
       env.DSH_READING_INBOX_USER_AGENT ||
-      'dsh-reading-inbox/0.143 (+https://github.com/Bit0620/dsh-reading-inbox)',
+      'dsh-reading-inbox/0.145 (+https://github.com/Bit0620/dsh-reading-inbox)',
     proxy:
       env.DSH_READING_INBOX_PROXY ||
       env.HTTPS_PROXY ||

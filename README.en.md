@@ -26,9 +26,10 @@ This plugin is the local implementation of those three things. Everything stays 
 ## Features
 
 - **One-step clipping** — paste a URL; Readability extracts the article; Markdown + original HTML + title/author/date/source/excerpt are saved.
+- **Browser-rendered fallback** — for SPA, login-shell or anti-bot pages where extraction finds no article, tick “Browser render” in the top bar to render with installed Chrome/Edge before extraction, or set `DSH_READING_INBOX_BROWSER_FALLBACK=1` for an automatic retry; the agent can pass `reading_clip({ render: 'browser' | 'auto' })`. It reuses an installed browser through `playwright-core` (no Chromium download); HTTP requests and every redirect hop pass the same private-network/SSRF checks, while Worker, WebSocket, WebRTC and WebTransport are disabled; the rendered DOM is archived, and provenance records the browser and fallback reason. Authenticated walls still work best with the optional extension or pasted text.
 - **Save the link first** — pasting a URL stores the title and URL as a placeholder immediately and fetches the article in the background, so slow pages, timeouts, anti-bot responses or network drops never lose the link. The detail view polls for the result; failures keep the placeholder and show the reason, with a “Fetch article” retry. Unfinished background fetches resume after a plugin restart.
 - **Text/selection capture** — when there is no fetchable URL, paste text, Markdown or HTML into the same read-later library.
-- **PDF clipping** — paste a PDF URL to download it, extract page text and save it as Markdown split by “Page N”, ready for search, notes and reading. Up to 200 pages by default (`DSH_READING_INBOX_PDF_MAX_PAGES`); the original PDF is not stored, but the source URL remains in the clip.
+- **PDF clipping** — paste a PDF URL to download it, extract page text and save it as Markdown split by “Page N”, ready for search, notes and reading. Up to 200 pages by default (`DSH_READING_INBOX_PDF_MAX_PAGES`); the original PDF is not stored, but the source URL remains in the clip. PDF URLs always use server-side page extraction, even when “Browser render” is ticked.
 - **Import/export** — download all clips as JSON (optionally with original HTML), one Markdown, CSV, EPUB or full ZIP file (local images bundled), and export the open article alone as Markdown or EPUB from its detail view; import JSON to restore clips, annotations and saved views, select multiple `.md` files, or paste multiple URLs into “Bulk URLs”.
 - **Obsidian export** — “Obsidian” in the top bar downloads a vault-ready ZIP: one Markdown note per article with YAML frontmatter and annotations, images under `阅读箱/attachments/` with rewritten relative links, plus a `阅读箱索引.md` backlink index.
 - **Browser bookmark import** — import the HTML bookmark export from Chrome, Edge, Firefox or Safari. Folder names and `TAGS` become tags; links are saved as placeholders and a detail-view button fetches the article on demand. Up to 500 links per import, with duplicate URLs skipped.
@@ -81,7 +82,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Agent tools** — `reading_clip`, `reading_save_text`, `reading_search`, `reading_list`, `reading_views`, `reading_tags`, `reading_stats`, `reading_report`, `reading_note`, `reading_audit`, `reading_collections`, `reading_export`, `reading_import`, `reading_import_feed`, `reading_feeds`, `reading_repair`, `reading_read`, `reading_update`, `reading_bulk`, `reading_trash`, `reading_highlight`, `reading_enrich`, `reading_translate`, `reading_digest`, `reading_rules`, `reading_links`, `reading_answer`.
 - **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
 - **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
-- **Safe defaults** — http/https only; every redirect hop is re-validated; DNS answers are checked again at connect time (DNS rebinding defense); loopback, private networks, CGNAT, link-local and cloud metadata addresses are rejected; hard caps of 5 MB, 20 seconds and 5 redirects.
+- **Safe defaults** — http/https only; every redirect hop is re-validated; DNS answers are checked again at connect time (DNS rebinding defense); loopback, private networks, CGNAT, link-local and cloud metadata addresses are rejected; hard caps of 5 MB, 20 seconds and 5 redirects. Browser rendering is off by default and only starts when you tick “Browser render” or set `DSH_READING_INBOX_BROWSER_FALLBACK=1`; browser requests pass the same private-network checks.
 - **Local-first** — no telemetry, no account, no third-party service.
 - **Exportable** — Markdown with YAML frontmatter, ready for Obsidian / Logseq / any notes folder.
 
@@ -95,7 +96,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.144.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.145.0`.
 
 From GitHub:
 
@@ -147,15 +148,16 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 28. In “Highlights”, click “Today’s review” to see up to five older highlights. “Got it” records a review, “Skip” moves to the next one, and “Open article” returns to the source passage. Review counts are stored in the local annotation file.
 29. Click “Obsidian” in the top bar to download `dsh-reading-inbox-obsidian.zip`; unzip it and put the `阅读箱/` folder into your vault. Notes carry frontmatter, annotations and working relative paths to local images.
 30. “Stats” shows today’s read count against `DSH_READING_INBOX_DAILY_GOAL` (default 3) and the consecutive-day streak. Marking an article read or reaching 100% records the day.
-31. “AI 翻译” in the detail view generates a Chinese translation and stores it locally; the button toggles between original and translation. It is hidden when no DSH default model is configured.
-32. Use “Rules” in the top bar (or ask the agent to call `reading_rules`) to create an automation rule such as “add tag AI and archive clips whose title contains AI”; preview matches or apply the current rules to existing clips.
-33. Paste a PDF URL to extract page text into Markdown; scanned or encrypted PDFs may yield no text, so keep the source link or use a dedicated PDF tool.
-34. The detail view lists original-version downloads; after several refreshes you can download old snapshots to compare changes.
-35. To check link rot, ask the agent to call `reading_links`; it returns checked/broken counts and per-link status.
-36. For a direct “what do my saved articles say about X?” answer, `reading_answer` returns a grounded answer plus citation deep links; it explicitly says when no evidence is found.
-37. A feed chip's “Filter” action sets include/exclude keywords; refresh only imports matching entries, with exclude taking priority.
-38. The Stats panel's “Check links” button checks the latest 100 URLs and lists broken links with status codes; “Weekly report” in the same panel produces a local 7-day reading summary.
-39. JSON/full backups preserve reading-goal days, AI translations, feed filters, automation rules and archived original snapshots across machines.
+31. When an SPA or JavaScript-rendered page yields no article, tick “Browser render” next to the URL before saving to render it with installed Chrome/Edge; set `DSH_READING_INBOX_BROWSER_FALLBACK=1` for automatic retries. The first use starts the local browser; if none is installed, the error points to `DSH_READING_INBOX_BROWSER_PATH`.
+32. “AI 翻译” in the detail view generates a Chinese translation and stores it locally; the button toggles between original and translation. It is hidden when no DSH default model is configured.
+33. Use “Rules” in the top bar (or ask the agent to call `reading_rules`) to create an automation rule such as “add tag AI and archive clips whose title contains AI”; preview matches or apply the current rules to existing clips.
+34. Paste a PDF URL to extract page text into Markdown; scanned or encrypted PDFs may yield no text, so keep the source link or use a dedicated PDF tool.
+35. The detail view lists original-version downloads; after several refreshes you can download old snapshots to compare changes.
+36. To check link rot, ask the agent to call `reading_links`; it returns checked/broken counts and per-link status.
+37. For a direct “what do my saved articles say about X?” answer, `reading_answer` returns a grounded answer plus citation deep links; it explicitly says when no evidence is found.
+38. A feed chip's “Filter” action sets include/exclude keywords; refresh only imports matching entries, with exclude taking priority.
+39. The Stats panel's “Check links” button checks the latest 100 URLs and lists broken links with status codes; “Weekly report” in the same panel produces a local 7-day reading summary.
+40. JSON/full backups preserve reading-goal days, AI translations, feed filters, automation rules and archived original snapshots across machines.
 
 ### Ask the agent
 
@@ -191,7 +193,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 
 | Tool | What it does |
 | --- | --- |
-| `reading_clip` | Fetch a URL, extract the article, save Markdown + original HTML, update the index. Duplicate URLs return the existing clip; `force: true` re-fetches; `assets: 'local'` downloads article images. |
+| `reading_clip` | Fetch a URL, extract the article, save Markdown + original HTML, update the index. Duplicate URLs return the existing clip; `force: true` re-fetches; `assets: 'local'` downloads article images; `render: 'browser'` renders SPA/anti-bot pages with installed Chrome/Edge, while `render: 'auto'` retries after a normal fetch fails. |
 | `reading_search` | Full-text search with `tag:` / `is:` / `collection:` / `site:` / `title:` / `author:` / `after:` / `before:` / `has:highlight` / `has:note` grammar, status/tag/collection filters, `sort` and pagination; annotation quotes and notes are searchable; pass `view` to reuse a saved view; returns metadata plus a matched snippet, not the body. |
 | `reading_list` | List by date, filtered by status/tag/collection or a saved `view`, with `sort` (recent/oldest/title/words/progress). |
 | `reading_views` | List saved views (name, query, id) so the agent can choose one for `reading_search` / `reading_list`. |
@@ -239,13 +241,19 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_DAILY_GOAL` | `3` | Daily reading goal in articles for the stats panel |
 | `DSH_READING_INBOX_ALLOW_PRIVATE` | `0` | Set to `1` to allow localhost/private targets; for local tests only |
 | `DSH_READING_INBOX_USER_AGENT` | `dsh-reading-inbox/0.42 ...` | User-Agent for fetches |
-| `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; the proxy resolves the destination |
+| `DSH_READING_INBOX_PROXY` | falls back to `HTTPS_PROXY` / `HTTP_PROXY` | HTTP proxy URL, e.g. `http://127.0.0.1:7890`; used by normal fetches and browser rendering; the proxy resolves the destination |
 | `DSH_READING_INBOX_BLOCK_FAKE_IP` | `0` | Set to `1` to reject Clash/Mihomo TUN fake-IPs in `198.18.0.0/15`; stricter, but fake-IP networks can no longer clip |
 | `DSH_READING_INBOX_DEFAULT_TAGS` | empty | Default tags, comma-separated; used only when the user supplies none |
 | `DSH_READING_INBOX_AUTO_BACKUP_DAYS` | `0` | Set to `1` to create one automatic backup per day under `exports/auto-backup-<date>.json` at startup; 0 disables |
 | `DSH_READING_INBOX_AUTO_BACKUP_KEEP` | `7` | Number of automatic backups to retain |
 | `DSH_READING_INBOX_REFRESH_FEEDS_MINUTES` | `0` | Refresh all RSS feeds every N minutes; 0 disables |
 | `DSH_READING_INBOX_TRASH_RETENTION_DAYS` | `0` | Trash retention in days; when > 0, expired entries are purged at startup; 0 disables |
+| `DSH_READING_INBOX_BROWSER_FALLBACK` | `0` | Set to `1`/`auto` to retry 401/403/405/429/503 or no-article results with installed Chrome/Edge; 0 disables |
+| `DSH_READING_INBOX_BROWSER_PATH` | empty | Chrome/Edge executable path; when empty, Chrome then Edge are tried |
+| `DSH_READING_INBOX_BROWSER_CHANNEL` | empty | `chrome` or `edge`, to restrict which installed browser is used |
+| `DSH_READING_INBOX_BROWSER_TIMEOUT_MS` | `30000` | Browser navigation timeout |
+| `DSH_READING_INBOX_BROWSER_LAUNCH_TIMEOUT_MS` | `15000` | Browser launch timeout |
+| `DSH_READING_INBOX_BROWSER_SETTLE_MS` | `800` | Wait after page load for dynamic rendering, in milliseconds |
 
 ## Data layout
 
@@ -311,7 +319,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 241 tests: extraction, rendering, SSRF, DNS checks, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 256 tests (4 real-browser tests are skipped unless DSH_READING_INBOX_TEST_BROWSER=1): extraction, rendering, SSRF/DNS checks, browser fallback with redirect/worker guards, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
 npm run verify         # end-to-end self-check
 ```
 
@@ -328,9 +336,10 @@ Layout:
 
 ## Limits and roadmap
 
-0.144.0 is deliberately small:
+0.145.0 is deliberately small:
 
-- [ ] SPA / login / anti-bot pages may yield no article; add a Playwright fallback.
+- [x] SPA / JavaScript-rendered / anti-bot pages can optionally render through installed Chrome/Edge (`DSH_READING_INBOX_BROWSER_FALLBACK`, the “Browser render” checkbox, or `reading_clip render`); authenticated walls still work best with the extension or pasted text.
+- [x] Browser rendering validates URLs, redirects and subresources, and blocks Worker, SharedWorker, WebSocket, WebRTC and WebTransport; it still uses Chromium's own DNS resolution and does not provide the socket-level DNS pinning of normal fetches, so keep it off or use a trusted proxy for high-security use.
 - [x] Images can be downloaded into `clips/<id>/assets/` with provenance; full CSS/font page mirroring is still out of scope.
 - [x] Chinese-site content roots (WeChat/Zhihu/CSDN/Juejin/Jianshu) and lazy images (`data-*` / `srcset` / noscript / Referer).
 - [x] PDF full-text clipping (page-by-page text extraction with page headings; scanned/encrypted PDFs still need a dedicated tool).
