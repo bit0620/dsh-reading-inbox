@@ -17,6 +17,18 @@ test('extension manifest is a module service worker with required permissions', 
   assert.equal(manifest.options_page, 'options.html')
 })
 
+test('extension ships valid 16/32/48/128 icons', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../extension/manifest.json', import.meta.url), 'utf8'))
+  for (const size of ['16', '32', '48', '128']) {
+    const buffer = await readFile(new URL(`../extension/icons/icon${size}.png`, import.meta.url))
+    assert.deepEqual([...buffer.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10])
+    assert.equal(buffer.readUInt32BE(16), Number(size))
+    assert.equal(buffer.readUInt32BE(20), Number(size))
+    assert.equal(manifest.icons[size], `icons/icon${size}.png`)
+    assert.equal(manifest.action.default_icon[size], `icons/icon${size}.png`)
+  }
+})
+
 test('extension accepts only loopback inbox addresses', () => {
   assert.equal(normalizeBaseUrl('http://127.0.0.1:4191'), 'http://127.0.0.1:4191/dsh-reading-inbox/')
   assert.equal(normalizeBaseUrl('http://localhost:4191/dsh-reading-inbox'), 'http://localhost:4191/dsh-reading-inbox/')

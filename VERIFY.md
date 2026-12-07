@@ -800,6 +800,13 @@ dsh --profile inbox-web --no-open --port 4191
 5. 让页面跳转或加载指向 `127.0.0.1` / 内网的子资源，浏览器回退应拦截该请求，`provenance.browser.blockedRequests` 记录原因，且不能把私网内容保存为正文。
 6. 未安装 Chrome/Edge 或路径无效时，保存应失败并保留占位条目，错误信息提示安装浏览器或设置 `DSH_READING_INBOX_BROWSER_PATH`；安装后点“抓取正文”可重试。
 
+### 3.95 扩展上架材料
+
+1. 运行 `npm run package:extension`，应生成 `dist/dsh-reading-inbox-extension-<version>.zip`；解压后 `manifest.json`、四个尺寸图标和设置页都在。
+2. 在 `chrome://extensions` 加载 `extension/`，打开设置页填本机阅读箱地址，点“测试连接”应显示“连接成功”；地址无效时应显示错误。
+3. `store/` 中应有商店文案、隐私政策、三张 1280×800 截图、440×280 与 1400×560 宣传图；`docs/demo.gif` 应能正常循环播放。
+4. 商店提交前确认隐私政策 URL 可公开访问，并在审核备注中说明需要本机 `dsh-reading-inbox` 插件。
+
 ## 7. 清理
 
 测试 profile 可以保留，也可以删除：

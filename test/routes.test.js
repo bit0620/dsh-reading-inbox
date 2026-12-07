@@ -128,6 +128,28 @@ test('rules API lists, creates, updates and deletes rules', async () => {
   assert.deepEqual(calls.map(call => call[0]), ['create', 'update', 'delete'])
 })
 
+test('health API accepts the extension origin for the connection test', async () => {
+  const inbox = {
+    async health() {
+      return { ok: true, name: 'dsh-reading-inbox', ai: false, warnings: [] }
+    },
+    aiEnabled: false,
+    dir: 'C:/inbox',
+    warnings: [],
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const req = request('/dsh-reading-inbox/api/health', {
+    headers: {
+      host: '127.0.0.1:4191',
+      origin: 'chrome-extension://abc123',
+      'sec-fetch-site': 'cross-site',
+    },
+  })
+  const response = await call(route.handler, req)
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).name, 'dsh-reading-inbox')
+})
+
 test('import-html API accepts rendered DOM from the extension origin', async () => {
   let received
   const inbox = {

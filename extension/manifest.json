@@ -1,8 +1,16 @@
 {
   "manifest_version": 3,
   "name": "阅读箱剪藏",
-  "description": "把当前网页、链接或选中文字发送到本机阅读箱。",
-  "version": "0.145.0",
+  "short_name": "阅读箱",
+  "description": "把当前网页、链接或选中文字保存到本机 DSH 阅读箱，保留正文和原文，不上传云端。",
+  "version": "0.146.0",
+  "homepage_url": "https://github.com/bit0620/dsh-reading-inbox",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "permissions": [
     "activeTab",
     "contextMenus",
@@ -20,7 +28,13 @@
     "type": "module"
   },
   "action": {
-    "default_title": "阅读箱设置"
+    "default_title": "阅读箱设置",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "options_page": "options.html"
 }

@@ -823,7 +823,9 @@ export function createRoutes({ inbox, webDir }) {
     path: PREFIX,
     handler: async (req, res) => {
       const url = new URL(req.url ?? '/', 'http://localhost')
-      const allowExtension = req.method === 'POST' && url.pathname === `${API_PREFIX}/import-html`
+      const allowExtension =
+        (req.method === 'POST' && url.pathname === `${API_PREFIX}/import-html`)
+        || (req.method === 'GET' && url.pathname === `${API_PREFIX}/health`)
       if (!isLoopbackRequest(req, { allowExtension })) {
         writeError(res, 403, 'forbidden: loopback-only')
         return

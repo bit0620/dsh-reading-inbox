@@ -9,7 +9,7 @@
 
 [中文](README.md) | English
 
-![Read-later library](docs/demo.jpg)
+![Reading inbox demo](docs/demo.gif)
 
 ## Why a read-later library
 
@@ -64,7 +64,7 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Reading overview** — the top bar shows total words, annotation count and today’s reading-goal progress, and the stats panel has a goal progress bar; the `reading_stats` tool returns counts, words, annotations, article notes, collections, tags and top sources.
 - **Reading weekly report** — the stats panel generates a local 7/14/30-day summary of new/read clips, article notes, active days, top tags and sites, with one-click Markdown copy; the agent can call `reading_report`.
 - **Browser bookmarklet** — the “Bookmark” panel provides two drag-to-bookmarks-bar buttons: clip the current page automatically, or fill the paste-text panel with the current selection, without a browser extension.
-- **Browser extension (optional)** — `extension/` is a Manifest V3 extension: right-click a page, link or selection to open the inbox with the content prefilled. For a page, it first reads the browser-rendered DOM and saves it directly, which works better on SPA/login/anti-bot pages, and falls back to URL fetching on restricted and PDF pages. Its options page accepts only `127.0.0.1` / `localhost`. Load it via `chrome://extensions` → developer mode → “Load unpacked” → select the `extension/` directory.
+- **Browser extension (optional)** — `extension/` is a Manifest V3 extension: right-click a page, link or selection to open the inbox with the content prefilled. For a page, it first reads the browser-rendered DOM and saves it directly, which works better on SPA/login/anti-bot pages, and falls back to URL fetching on restricted and PDF pages. Its options page accepts only `127.0.0.1` / `localhost` and has a “Test connection” button. Load it via `chrome://extensions` → developer mode → “Load unpacked” → select the `extension/` directory. `store/` contains Chrome Web Store / Edge Add-ons copy, a privacy policy, screenshots and promo images; `npm run package:extension` builds the uploadable zip.
 - **Reader settings** — adjust font size (A−/A/A+), line height and theme (system/light/sepia/dark) in the detail view; preferences persist in localStorage.
 - **Article outline** — long articles get an automatic H1–H3 table of contents; click an entry to jump to that section.
 - **In-article find** — type a keyword in the detail view to highlight every match, show the match count and jump to the first hit.
@@ -96,7 +96,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.145.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.146.0`.
 
 From GitHub:
 
@@ -319,8 +319,11 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 256 tests (4 real-browser tests are skipped unless DSH_READING_INBOX_TEST_BROWSER=1): extraction, rendering, SSRF/DNS checks, browser fallback with redirect/worker guards, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, client bundle
+npm test               # 258 tests (4 real-browser tests are skipped unless DSH_READING_INBOX_TEST_BROWSER=1): extraction, rendering, SSRF/DNS checks, browser fallback with redirect/worker guards, annotation anchoring, store races, search (including annotations), evidence paragraph splitting/ranking/budget, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, extension manifest/icons/health, client bundle
 npm run verify         # end-to-end self-check
+npm run demo:gif       # regenerate docs/demo.gif
+npm run store:assets   # regenerate extension icons, store screenshots and promo tiles
+npm run package:extension # build dist/dsh-reading-inbox-extension-<version>.zip
 ```
 
 Layout:
@@ -336,7 +339,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.145.0 is deliberately small:
+0.146.0 is deliberately small:
 
 - [x] SPA / JavaScript-rendered / anti-bot pages can optionally render through installed Chrome/Edge (`DSH_READING_INBOX_BROWSER_FALLBACK`, the “Browser render” checkbox, or `reading_clip render`); authenticated walls still work best with the extension or pasted text.
 - [x] Browser rendering validates URLs, redirects and subresources, and blocks Worker, SharedWorker, WebSocket, WebRTC and WebTransport; it still uses Chromium's own DNS resolution and does not provide the socket-level DNS pinning of normal fetches, so keep it off or use a trusted proxy for high-security use.
