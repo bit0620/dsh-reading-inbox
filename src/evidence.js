@@ -701,6 +701,24 @@ function escapeCitationText(value) {
     .replace(/`/g, '\\`')
 }
 
+/**
+ * Build the relative inbox deep link used by tool output and the web UI.
+ * Annotation links jump to one highlight; paragraph evidence carries the quote
+ * so the reader can scroll back to the matched passage.
+ */
+export function clipDeepLink(clipId, { quote = '', annotationId = '' } = {}) {
+  const encode = value => encodeURIComponent(wellFormedText(value))
+  const id = encode(clipId)
+  if (id === '') return ''
+  if (wellFormedText(annotationId) !== '') {
+    return `/dsh-reading-inbox/?open=${id}&annotation=${encode(annotationId)}`
+  }
+  if (wellFormedText(quote) !== '') {
+    return `/dsh-reading-inbox/?open=${id}&quote=${encode(quote)}`
+  }
+  return `/dsh-reading-inbox/?open=${id}`
+}
+
 export function buildCitation(item) {
   const text = escapeCitationText(String(item.text ?? '').replace(/\r\n?/g, '\n')).replace(/\n/g, '\n> ')
   const title = escapeCitationText(collapseWhitespace(item.title ?? ''))

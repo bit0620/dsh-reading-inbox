@@ -3,7 +3,7 @@
   "name": "阅读箱剪藏",
   "short_name": "阅读箱",
   "description": "把当前网页、链接或选中文字保存到本机 DSH 阅读箱，保留正文和原文，不上传云端。",
-  "version": "0.146.0",
+  "version": "0.147.0",
   "homepage_url": "https://github.com/bit0620/dsh-reading-inbox",
   "icons": {
     "16": "icons/icon16.png",
@@ -28,12 +28,21 @@
     "type": "module"
   },
   "action": {
-    "default_title": "阅读箱设置",
+    "default_title": "保存当前页面到阅读箱",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Y",
+        "mac": "Command+Shift+Y"
+      },
+      "description": "保存当前页面到阅读箱"
     }
   },
   "options_page": "options.html"

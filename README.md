@@ -97,7 +97,7 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 - **阅读概览**：顶栏统计条显示总字数、批注数和今日阅读目标进度；统计面板有今日目标进度条；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、文章笔记数、合集、标签和主要来源。
 - **阅读周报**：统计面板按 7/14/30 天生成新增收藏、字数、读完文章、文章笔记、活跃天数和常用标签/来源，可一键复制 Markdown；纯本地计算，Agent 可用 `reading_report`。
 - **浏览器书签工具**：顶栏“书签”面板提供“保存到阅读箱”和“保存选中文字”两个书签按钮；拖到书签栏后，在任意页面一键剪藏当前链接或把选中文字填入粘贴文本面板，不需要安装浏览器扩展。
-- **浏览器扩展（可选）**：`extension/` 提供 Manifest V3 扩展，右键网页、链接或选中文字即可打开阅读箱并自动填入；右键网页会优先读取浏览器当前渲染后的 DOM 直接保存，SPA、登录页或反爬页也比服务端重新抓取更容易成功，受限页面和 PDF 页面自动回退到链接抓取。设置页只接受 `127.0.0.1` / `localhost` 地址，并提供“测试连接”按钮。在 Chrome / Edge 的 `chrome://extensions` 开启开发者模式，选择“加载已解压的扩展程序”，指向 `extension/` 目录即可。`store/` 里已准备 Chrome Web Store / Edge Add-ons 文案、隐私政策、截图和宣传图；`npm run package:extension` 生成可直接上传的 zip。
+- **浏览器扩展（可选）**：`extension/` 提供 Manifest V3 扩展；点击工具栏图标或按 `Ctrl+Shift+Y`（macOS `Command+Shift+Y`）会直接保存当前页面，优先读取浏览器渲染后的 DOM，SPA、登录页或反爬页也比服务端重新抓取更容易成功；右键网页、链接或选中文字仍可打开阅读箱并自动填入，受限页面和 PDF 页面自动回退到链接抓取。右键工具栏图标可回到设置页，设置页只接受 `127.0.0.1` / `localhost` 地址，并提供“测试连接”按钮。在 Chrome / Edge 的 `chrome://extensions` 开启开发者模式，选择“加载已解压的扩展程序”，指向 `extension/` 目录即可。`store/` 里已准备 Chrome Web Store / Edge Add-ons 文案、隐私政策、截图和宣传图；`npm run package:extension` 生成可直接上传的 zip。
 - **阅读器设置**：详情页可调字号（A−/A/A+）、行距和阅读主题（跟随系统/浅色/护眼/深色），设置保存在浏览器 localStorage，下次打开继续生效。
 - **文章目录**：长文详情自动生成 H1–H3 目录，点击条目跳到对应小节。
 - **文内查找**：详情页输入关键词即可在当前文章中高亮所有命中并显示命中数，自动滚动到第一处。
@@ -105,12 +105,13 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 - **原文 HTML 下载**：详情页可直接下载该条目的 `original.html` 存档（作为附件，不在页面内渲染），适合长期本地归档。
 - **数据完整性审计**：`reading_audit` 检查缺失正文/原文、原文哈希、批注计数、孤儿目录和回收站目录；数据迁移前后可先跑一次。
 - **阅读箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、排序、置顶、列表分页加载、回收站、RSS 导入、书签工具、阅读器设置、文章目录、详情阅读、上一篇/下一篇、图片灯箱、相关阅读推荐、复制链接、复制 Markdown、导出 Markdown；列表与详情显示字数和预计阅读时间。
-- **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。
+- **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。选区工具条的“复制引用”会生成“引文 + 标题/来源 + 原文 URL + 阅读箱深链”，可直接粘进笔记或文档。
 - **文章笔记**：详情页“我的笔记”可写最多 2 万字的整篇笔记，保存后进入全文检索，并随 Markdown/EPUB 导出和备份一起保留；Agent 可用 `reading_note` 保存或清空。
 - **全局高亮库**：顶栏“高亮”汇总所有文章的批注，支持搜索引文/笔记、按颜色筛选，点击直接打开对应文章并定位到高亮；可把当前筛选结果导出为 Markdown。
 - **每日高亮回顾**：高亮面板里的“今日回顾”每天挑最多 5 条旧高亮重新展示，优先从未回顾或很久没回顾的条目；点“已掌握”记录回顾次数，点“跳过”看下一条，点“打开原文”回到出处。纯本地，不调用模型。
 - **阅读统计**：顶栏“统计”展示各状态文章数、总字数、批注/合集/回收站数量、最近 14 天收藏活动（点柱子按日期筛选），以及常用标签和来源站点，点标签或站点可直接筛选列表；同时显示今日已读 X / `DSH_READING_INBOX_DAILY_GOAL` 篇和连续阅读天数。
 - **全文检索**：中文按单字 + 二元组切分，英文按词切分；标题、标签和批注权重更高，正文、批注引文/笔记和 AI 译文都能搜到；搜索结果里的命中词会高亮。纯本地，不调用模型。
+- **快速启动的检索缓存**：`search-index.json` 持久化 MiniSearch 倒排索引，启动时只重建新增/修改的文章；实测 3,000 篇冷启动从约 9 秒降到约 0.4 秒。缓存损坏会自动重建；`index.json` 损坏时会从 `clips/*/meta.json` 恢复文章列表，而不是显示空库。
 - **检索语法与保存视图**：支持 `tag:security`、`is:unread`、`is:pinned`、`is:bookmark`、`collection:阅读清单`、`site:example.com`、`feed:订阅名`、`title:关键词`、`author:作者`、`date:2026-12-01`、`after:2026-01-01`、`before:2026-12-31`、`has:highlight`、`has:note`（批注或文章笔记）、`has:image`；结果带命中 snippet；常用查询可存成视图并重命名，Agent 可先调用 `reading_views` 查看名称，再把 `view` 传给 `reading_search` / `reading_list` 复用。
 - **Agent 工具**：`reading_clip`、`reading_save_text`、`reading_search`、`reading_list`、`reading_views`、`reading_tags`、`reading_stats`、`reading_report`、`reading_note`、`reading_audit`、`reading_collections`、`reading_export`、`reading_import`、`reading_import_feed`、`reading_feeds`、`reading_repair`、`reading_read`、`reading_update`、`reading_bulk`、`reading_trash`、`reading_highlight`、`reading_enrich`、`reading_translate`、`reading_digest`、`reading_rules`、`reading_links`、`reading_answer`。
 - **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
@@ -129,7 +130,7 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.146.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.147.0`。
 
 直接从 GitHub 安装：
 
@@ -175,7 +176,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 22. 顶栏“今日”会从待读文章里挑 5 篇，优先较早收藏、短篇和读到一半的文章；点“换一批”换一组，点条目直接打开。
 23. 第一次打开且阅读箱为空时会显示“欢迎使用阅读箱”引导，可加载示例文章、打开书签工具或导入旧收藏；之后可点顶栏“引导”重新打开。
 24. 导入 Pocket CSV、Instapaper CSV 或 Wallabag JSON 时，会保留标题、URL、标签、收藏时间和归档状态，先存为占位条目，再按需抓正文。
-25. （可选）在 Chrome / Edge 的 `chrome://extensions` 加载 `extension/` 目录，点扩展图标填写阅读箱地址；之后右键网页会优先保存浏览器当前渲染的正文，右键链接或选中文字仍打开阅读箱并自动填入。
+25. （可选）在 Chrome / Edge 的 `chrome://extensions` 加载 `extension/` 目录，点扩展图标填写阅读箱地址；之后点工具栏图标（或 `Ctrl+Shift+Y`）会立即保存当前页并优先读取浏览器渲染后的正文；右键链接或选中文字仍打开阅读箱并自动填入，右键工具栏图标可回到设置。
 26. 不在输入框时按 `?` 打开快捷键帮助；`/` 搜索、`j`/`k` 切换文章、`m` 已读/未读、`a` 归档、`p` 置顶、`t` 朗读/暂停，Esc 关闭面板或返回列表。输入框里的按键不会被当成快捷键。
 27. 问 Agent “我收藏的文章里关于 X 是怎么说的”时，Agent 可以调用 `reading_evidence` 得到带出处和 Markdown 引用的原文段落；引用里的深链 `?open=<id>&quote=<引文>` 会打开阅读箱并定位高亮该句，批注命中的深链会直接定位到批注。
 28. 顶栏“高亮”→“今日回顾”会每天挑最多 5 条旧高亮；点“已掌握”记一次回顾，点“跳过”换下一条，点“打开原文”回到出处。回顾记录保存在本地批注文件里。
@@ -292,7 +293,8 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 
 ```text
 ~/.dsh-reading-inbox/
-├── index.json                  # 元数据 + 全文检索的源数据
+├── index.json                  # 元数据索引；损坏时从 clips/*/meta.json 重建
+├── search-index.json           # 可删除的检索缓存；首次启动自动生成
 ├── views.json                  # 保存的检索视图
 ├── collections.json            # 合集定义
 ├── feeds.json                  # RSS/Atom 订阅源
@@ -310,7 +312,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
         └── meta.json           # 标题、URL、作者、日期、标签及来源、状态、批注数、AI 摘要、阅读进度、书签占位标记、所属合集、原文哈希与版本
 ```
 
-`index.json` 是唯一索引；可以直接备份整个目录，或只同步 `clips/` 和 `index.json`。
+`index.json` 是文章元数据索引，`search-index.json` 只是可再生的检索缓存（删除后下次启动会自动重建）。可以直接备份整个目录，或只同步 `clips/` 和 `index.json`；只同步这两项也能恢复。
 
 ## 安全与边界
 
@@ -352,7 +354,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 258 个测试（4 项真实浏览器测试默认跳过，设置 DSH_READING_INBOX_TEST_BROWSER=1 运行）：提取、渲染、SSRF/DNS 校验、浏览器渲染回退与重定向/Worker 防护、批注锚定、存储竞态、检索（含批注检索）、证据段落切分与排序/预算、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、扩展清单/图标/健康检查、客户端 bundle
+npm test               # 269 个测试（4 项真实浏览器测试默认跳过，设置 DSH_READING_INBOX_TEST_BROWSER=1 运行）：提取、渲染、SSRF/DNS 校验、浏览器渲染回退与重定向/Worker 防护、批注锚定、存储竞态、检索（含批注检索）、搜索索引缓存/损坏恢复、证据段落切分与排序/预算、深链与引用渲染、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、扩展清单/一键剪藏/图标/健康检查、客户端 bundle、复制引用 UI
 npm run verify         # 端到端自检
 npm run demo:gif       # 重新生成 docs/demo.gif
 npm run store:assets   # 重新生成扩展图标、商店截图和宣传图
@@ -372,8 +374,11 @@ npm run package:extension # 生成 dist/dsh-reading-inbox-extension-<version>.zi
 
 ## 限制与 Roadmap
 
-当前版本是 0.146.0，刻意不做大而全：
+当前版本是 0.147.0，刻意不做大而全：
 
+- [x] 检索索引持久化：`search-index.json` 只重建变更文章，启动加载缓存；`index.json` 损坏时从 `clips/*/meta.json` 自动恢复。
+- [x] 扩展工具栏一键剪藏与 `Ctrl+Shift+Y` 快捷键；设置仍可从工具栏右键菜单进入。
+- [x] 所有检索结果带阅读箱深链，`reading_answer` 引用带原句/小节；选区工具条可复制完整引用。
 - [x] SPA / JS 渲染页 / 反爬页可选用本机 Chrome/Edge 渲染回退（`DSH_READING_INBOX_BROWSER_FALLBACK`、界面“浏览器渲染”或 `reading_clip render`）；登录墙仍建议用扩展或粘贴文本。
 - [x] 浏览器渲染会校验 URL、重定向和子资源，并禁用 Worker、SharedWorker、WebSocket、WebRTC 和 WebTransport；它仍使用 Chromium 自身 DNS 解析，不提供普通抓取在 socket 层固定 DNS 结果的保证，高安全场景请保持关闭或使用可信代理。
 - [x] 图片可下载到 `clips/<id>/assets/`，记录 provenance；仍不做整页 CSS/字体资源的完整离线镜像。
@@ -385,7 +390,7 @@ npm run package:extension # 生成 dist/dsh-reading-inbox-extension-<version>.zi
 - [x] 订阅关键词过滤（每个订阅的包含/排除关键词）。
 - [x] 统计面板一键检查链接（`/api/links/check`）。
 - [x] 浏览器书签 HTML 导入（占位条目 + 详情页一键抓取）。
-- [x] 可选浏览器扩展（Manifest V3，右键网页优先保存渲染后 DOM、链接/选中文字打开阅读箱；只接受本机地址）。
+- [x] 可选浏览器扩展（Manifest V3，工具栏单击/快捷键保存当前页，右键链接或选中文字打开阅读箱；只接受本机地址）。
 - [x] 本地备份/恢复已内置；跨设备同步暂不做，数据目录仍可直接复制。
 - [x] AI 摘要与自动标签（可选，使用 DSH 默认模型）。
 - [x] AI 翻译（可选，保留 Markdown 结构、分段翻译与本地译文缓存）。

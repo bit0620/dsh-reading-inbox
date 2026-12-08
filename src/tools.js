@@ -14,6 +14,7 @@ const progressSchema = {
 
 const metaProperties = {
   id: { type: 'string' },
+  deepLink: { type: 'string' },
   title: { type: 'string' },
   url: { type: 'string' },
   site: { type: 'string' },
@@ -193,6 +194,7 @@ function text(value) {
 function renderMeta(meta, lines = []) {
   lines.push(`《${meta.title}》`)
   lines.push(`id: ${meta.id}`)
+  if (meta.deepLink) lines.push(`deepLink: ${meta.deepLink}`)
   lines.push(`source: ${meta.site || meta.url}`)
   lines.push(`url: ${meta.url}`)
   if (meta.author) lines.push(`author: ${meta.author}`)
@@ -349,6 +351,7 @@ export function registerTools(ctx, { inbox }) {
         for (const item of value.items) {
           lines.push(`- [${item.id}] ${item.title}`)
           lines.push(`  ${item.site || item.url} · ${item.status} · ${item.clippedAt.slice(0, 10)} · ${item.tags.join(', ') || 'no tags'}`)
+          if (item.deepLink) lines.push(`  inbox: ${item.deepLink}`)
           if (item.snippet) lines.push(`  ${item.snippet}`)
         }
         return text(lines.join('\n'))
@@ -399,6 +402,7 @@ export function registerTools(ctx, { inbox }) {
         const lines = [`read-later library: ${value.total} clip(s)`, '']
         for (const item of value.items) {
           lines.push(`- [${item.id}] ${item.title} (${item.status}) — ${item.site || item.url}`)
+          if (item.deepLink) lines.push(`  inbox: ${item.deepLink}`)
         }
         return text(lines.join('\n'))
       },
@@ -1331,6 +1335,7 @@ export function registerTools(ctx, { inbox }) {
         const header = [
           `《${value.title}》`,
           `source: ${value.url}`,
+          ...(value.deepLink ? [`inbox: ${value.deepLink}`] : []),
           `chars: ${value.offset}-${value.offset + value.content.length} / ${value.totalChars}`,
           value.hasMore ? `nextOffset: ${value.nextOffset}` : 'complete: true',
           `annotations: ${value.annotations.length}`,
@@ -1779,7 +1784,15 @@ export function registerTools(ctx, { inbox }) {
       render: (_args, value) => {
         const lines = [value.answer, '']
         for (const citation of value.citations) {
-          lines.push(`[${citation.number}] 《${citation.title}》 ${citation.deepLink}`)
+          const heading = typeof citation.heading === 'string' && citation.heading.trim() !== ''
+            ? ` — ${citation.heading.trim()}`
+            : ''
+          lines.push(`[${citation.number}] 《${citation.title}》${heading}`)
+          const quote = typeof citation.quote === 'string' && citation.quote.trim() !== ''
+            ? citation.quote.trim()
+            : ''
+          if (quote !== '') lines.push(`> ${quote.replace(/\r?\n/g, '\n> ')}`)
+          if (citation.deepLink) lines.push(citation.deepLink)
         }
         lines.push('', `model: ${value.provider}/${value.model}`)
         return text(lines.join('\n'))

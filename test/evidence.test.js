@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   buildCitation,
   cleanInlineMarkdown,
+  clipDeepLink,
   extractParagraphs,
   matchTerms,
   packEvidence,
@@ -224,6 +225,19 @@ test('packEvidence dedupes, sorts by score and enforces the character budget', (
   const tight = packEvidence([{ kind: 'paragraph', clipId: 'x', title: 'X', site: '', text: 'x'.repeat(600), quote: 'x', score: 1, annotations: [] }], { limit: 5, maxChars: 500 })
   assert.equal(tight.items.length, 0)
   assert.equal(tight.clipped, true)
+})
+
+test('clipDeepLink encodes clip ids, quotes and annotation ids', () => {
+  assert.equal(clipDeepLink('clip-1'), '/dsh-reading-inbox/?open=clip-1')
+  assert.equal(
+    clipDeepLink('clip 1', { quote: '一句话 & 符号' }),
+    '/dsh-reading-inbox/?open=clip%201&quote=%E4%B8%80%E5%8F%A5%E8%AF%9D%20%26%20%E7%AC%A6%E5%8F%B7',
+  )
+  assert.equal(
+    clipDeepLink('clip-1', { quote: 'ignored', annotationId: 'hl 1' }),
+    '/dsh-reading-inbox/?open=clip-1&annotation=hl%201',
+  )
+  assert.equal(clipDeepLink(''), '')
 })
 
 test('buildCitation keeps the quote, source and deep link', () => {

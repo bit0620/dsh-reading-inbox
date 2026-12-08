@@ -2373,6 +2373,40 @@ async function saveSelectionAnnotation() {
   }
 }
 
+function selectionCitation(item, selection) {
+  const quote = String(selection?.quote ?? '').trim()
+  if (quote === '') return ''
+  const source = item.site ? `《${item.title}》 · ${item.site}` : `《${item.title}》`
+  const deepLink = new URL(
+    `/dsh-reading-inbox/?open=${encodeURIComponent(item.id)}&quote=${encodeURIComponent(quote)}`,
+    window.location.href,
+  ).href
+  const note = String(els.selectionNote?.value ?? '').trim()
+  const lines = [
+    `> ${quote.replace(/\r?\n/g, '\n> ')}`,
+    '>',
+    `> — ${source}`,
+  ]
+  if (note !== '') lines.push(`> 批注：${note.replace(/\r?\n/g, ' ')}`)
+  lines.push(`> 原文：${item.url || '（无原文链接）'}`)
+  lines.push(`> 阅读箱：${deepLink}`)
+  return lines.join('\n')
+}
+
+async function copySelectionCitation() {
+  const item = state.selected
+  const selection = state.selection
+  if (item === null || selection === null) return
+  const citation = selectionCitation(item, selection)
+  if (citation === '') return
+  try {
+    await navigator.clipboard.writeText(citation)
+    toast('已复制引用')
+  } catch {
+    toast('复制失败，请检查剪贴板权限', true)
+  }
+}
+
 function renderDetail() {
   stopTts(true)
   hideSelectionToolbar()
@@ -4927,6 +4961,7 @@ if (els.selectionToolbar !== null) {
     }
     const action = event.target.closest('[data-action]')?.dataset.action
     if (action === 'save-highlight') saveSelectionAnnotation()
+    if (action === 'copy-citation') void copySelectionCitation()
   })
 }
 

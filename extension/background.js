@@ -17,12 +17,16 @@ function createMenus() {
       title: '保存选中文字到阅读箱',
       contexts: ['selection'],
     })
+    chrome.contextMenus.create({
+      id: 'inbox-options',
+      title: '阅读箱设置',
+      contexts: ['action'],
+    })
   })
 }
 
 chrome.runtime.onInstalled.addListener(createMenus)
 chrome.runtime.onStartup.addListener(createMenus)
-chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage())
 
 async function inboxBaseUrl() {
   const stored = await chrome.storage.local.get('baseUrl')
@@ -69,7 +73,44 @@ async function saveRenderedPage(tab) {
   return response.json()
 }
 
+/**
+ * Toolbar action and its keyboard shortcut: save the current tab immediately.
+ * Restricted pages (chrome://, the PDF viewer, …) fall back to the URL flow,
+ * which opens the inbox UI with the URL prefilled. Settings stay reachable from
+ * the action context menu and the first-run path when no base URL is stored.
+ */
+async function clipCurrentTab(tab) {
+  const base = await inboxBaseUrl()
+  if (base === '') {
+    chrome.runtime.openOptionsPage()
+    return
+  }
+  try {
+    await saveRenderedPage(tab)
+    await flashBadge('✓')
+  } catch {
+    const target = buildClipUrl(base, {
+      url: tab?.url ?? '',
+      title: tab?.title ?? '',
+    })
+    if (target === '') {
+      await flashBadge('!')
+      return
+    }
+    await flashBadge('↗')
+    await chrome.tabs.create({ url: target })
+  }
+}
+
+chrome.action.onClicked.addListener(tab => {
+  void clipCurrentTab(tab).catch(() => flashBadge('!'))
+})
+
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId === 'inbox-options') {
+    chrome.runtime.openOptionsPage()
+    return
+  }
   const base = await inboxBaseUrl()
   if (base === '') {
     chrome.runtime.openOptionsPage()

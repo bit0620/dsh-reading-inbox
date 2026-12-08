@@ -736,3 +736,56 @@ test('reading_evidence forwards the evidence options and renders citations', asy
 
   await assert.rejects(() => tool.execute({ query: '   ' }, {}), /requires a non-empty `query`/)
 })
+
+test('read/search outputs carry inbox deep links and quoted answer citations', async () => {
+  const tools = new Map()
+  const item = {
+    id: 'clip-1',
+    deepLink: '/dsh-reading-inbox/?open=clip-1',
+    title: '文章',
+    url: 'https://example.com/article',
+    site: 'example.com',
+    status: 'unread',
+    clippedAt: '2026-12-07T00:00:00.000Z',
+    tags: ['测试'],
+  }
+  registerTools({
+    tools: {
+      register(definition) {
+        tools.set(definition.name, definition)
+      },
+    },
+  }, {
+    inbox: {
+      async list() {
+        return { total: 1, offset: 0, limit: 20, items: [item] }
+      },
+      async answer() {
+        return {
+          answer: '只根据证据回答。',
+          citations: [{
+            number: 1,
+            clipId: 'clip-1',
+            title: '文章',
+            heading: '证据小节',
+            quote: '证据原句',
+            deepLink: '/dsh-reading-inbox/?open=clip-1&quote=evidence',
+          }],
+          provider: 'fake',
+          model: 'fake-1',
+          evidenceCount: 1,
+        }
+      },
+    },
+  })
+
+  const search = tools.get('reading_search')
+  const searched = search.output.render({}, await search.execute({ query: '证据' }, {}))[0].text
+  assert.match(searched, /inbox: \/dsh-reading-inbox\/\?open=clip-1/)
+
+  const answer = tools.get('reading_answer')
+  const answered = answer.output.render({}, await answer.execute({ question: '证据？' }, {}))[0].text
+  assert.match(answered, /《文章》 — 证据小节/)
+  assert.match(answered, /> 证据原句/)
+  assert.match(answered, /\/dsh-reading-inbox\/\?open=clip-1&quote=evidence/)
+})

@@ -807,6 +807,21 @@ dsh --profile inbox-web --no-open --port 4191
 3. `store/` 中应有商店文案、隐私政策、三张 1280×800 截图、440×280 与 1400×560 宣传图；`docs/demo.gif` 应能正常循环播放。
 4. 商店提交前确认隐私政策 URL 可公开访问，并在审核备注中说明需要本机 `dsh-reading-inbox` 插件。
 
+### 3.96 检索索引缓存与损坏恢复
+
+1. 保存至少两篇文章后重启插件；数据目录应出现 `search-index.json`，第二次启动应明显快于首次（本地 3,000 篇压测约 9s → 0.4s）。
+2. 删除任意一篇文章的 `clips/<id>/article.md` 后重启，搜索该文正文中的独特词仍应命中，说明启动使用了缓存而不是重建正文。
+3. 修改文章笔记、标签或批注后重启，搜索新词应命中；删除文章后重启，不应再搜到该文。
+4. 把 `search-index.json` 改成非法 JSON 后重启，阅读箱应仍能显示并搜索全部文章；把 `index.json` 改成非法 JSON 后重启，应从 `clips/*/meta.json` 恢复文章列表并写回 `index.json`，不能显示空库。
+5. 删除 `search-index.json` 后重启应自动重建，不影响任何文章或批注。
+
+### 3.97 一键剪藏、深链与复制引用
+
+1. 在 `chrome://extensions` 重新加载 `extension/`；点击工具栏图标应直接保存当前标签页并显示 ✓，不再打开设置页；按 `Ctrl+Shift+Y` 应执行同一动作。
+2. 右键工具栏图标应出现“阅读箱设置”；受限页面或 PDF 页面点击图标应回退为打开阅读箱并填入 URL。
+3. Agent 调用 `reading_search` / `reading_list` / `reading_read`，结果中应包含 `inbox: /dsh-reading-inbox/?open=...`；`reading_answer` 的引用应包含原句和小节标题。
+4. 在文章正文选中一句话，点选区工具条的“复制引用”，剪贴板应包含 `> 引文`、标题/来源、原文 URL 和阅读箱深链；粘贴到 Markdown 后链接可打开对应文章。
+
 ## 7. 清理
 
 测试 profile 可以保留，也可以删除：

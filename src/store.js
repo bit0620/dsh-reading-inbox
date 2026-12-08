@@ -22,11 +22,13 @@ import { makeSnippet, parseQuery, queryTerms } from './search.js'
 import { obsidianFileName, rewriteObsidianAssetPaths, uniqueObsidianName } from './obsidian.js'
 import { MAX_RULES, normalizeRule, ruleHaystack, ruleMatches } from './rules.js'
 import { splitTranslationChunks } from './translation.js'
-import { buildCitation, extractParagraphs, matchTerms, packEvidence, rankEvidenceForClip, scoreTerms } from './evidence.js'
+import { buildCitation, clipDeepLink, extractParagraphs, matchTerms, packEvidence, rankEvidenceForClip, scoreTerms } from './evidence.js'
 import { parseReadLaterExport, READ_LATER_FORMAT_LABELS } from './readlater.js'
 import { buildAnswerPrompt, parseAnswerResult } from './answer.js'
 
 const INDEX_VERSION = 1
+const SEARCH_CACHE_VERSION = 1
+const SEARCH_CACHE_FILE = 'search-index.json'
 const STATUSES = new Set(['unread', 'reading', 'read', 'archived'])
 const SORT_OPTIONS = new Set(['recent', 'oldest', 'title', 'words', 'progress', 'published'])
 const MAX_TAGS = 20
@@ -208,8 +210,8 @@ function tokenize(text) {
   return tokens
 }
 
-function createSearchIndex() {
-  return new MiniSearch({
+function searchOptions() {
+  return {
     fields: ['title', 'excerpt', 'body', 'tags', 'site', 'summary', 'aiTags', 'annotations', 'translation', 'note'],
     storeFields: ['id'],
     idField: 'id',
@@ -220,7 +222,11 @@ function createSearchIndex() {
       fuzzy: 0.2,
       combineWith: 'AND',
     },
-  })
+  }
+}
+
+function createSearchIndex() {
+  return new MiniSearch(searchOptions())
 }
 
 function annotationsText(annotations) {
@@ -259,6 +265,60 @@ function toSearchDoc(meta, body, annotations = [], translation = '') {
     translation: String(translation ?? '').slice(0, 40_000),
     note: String(meta.note ?? '').slice(0, 20_000),
   }
+}
+
+/**
+ * Only the searchable parts of an annotation matter for cache invalidation.
+ * Review counters and anchor offsets can change without forcing a reindex.
+ */
+function annotationsSearchHash(annotations) {
+  const searchable = (Array.isArray(annotations) ? annotations : [])
+    .map(annotation => [String(annotation?.quote ?? ''), String(annotation?.note ?? '')])
+  return digest(JSON.stringify(searchable), 16)
+}
+
+/**
+ * Signature of every metadata field that contributes to the MiniSearch doc.
+ * The body itself is represented by contentHash; annotations by a hash of their
+ * quote/note text. This lets startup validate a cached index without reading
+ * each article from disk.
+ */
+function searchSignature(meta) {
+  return digest(JSON.stringify([
+    meta.contentHash ?? '',
+    meta.title ?? '',
+    meta.excerpt ?? '',
+    Array.isArray(meta.tags) ? meta.tags : [],
+    meta.site ?? '',
+    meta.ai?.summary ?? '',
+    Array.isArray(meta.ai?.tags) ? meta.ai.tags : [],
+    Number.isInteger(meta.annotationCount) ? meta.annotationCount : -1,
+    Number.isInteger(meta.annotationNoteCount) ? meta.annotationNoteCount : -1,
+    meta.annotationsHash ?? '',
+    meta.note ?? '',
+    meta.translation === null || typeof meta.translation !== 'object'
+      ? null
+      : [
+          meta.translation.sourceHash ?? '',
+          meta.translation.generatedAt ?? '',
+          meta.translation.version ?? 0,
+        ],
+  ]), 24)
+}
+
+async function mapWithConcurrency(items, limit, fn) {
+  const results = new Array(items.length)
+  let cursor = 0
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    for (;;) {
+      const index = cursor
+      cursor += 1
+      if (index >= items.length) break
+      results[index] = await fn(items[index], index)
+    }
+  })
+  await Promise.all(workers)
+  return results
 }
 
 const TAG_SOURCES = new Set(['user', 'page', 'default', 'ai'])
@@ -319,6 +379,7 @@ function relatedTitleTerms(value) {
 function publicMeta(meta) {
   return {
     id: meta.id,
+    deepLink: clipDeepLink(meta.id),
     title: meta.title,
     url: meta.url,
     site: meta.site,
@@ -424,10 +485,10 @@ function exportMeta(meta) {
 
 let temporaryFileCounter = 0
 
-async function writeJsonAtomic(path, value) {
+async function writeJsonAtomic(path, value, pretty = true) {
   temporaryFileCounter += 1
   const temporary = `${path}.${process.pid}.${temporaryFileCounter}.tmp`
-  await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+  await writeFile(temporary, `${JSON.stringify(value, null, pretty ? 2 : 0)}\n`, 'utf8')
   await rename(temporary, path)
 }
 
@@ -470,6 +531,12 @@ export class ReadingInbox {
     this._trash = []
     this._trashIds = new Set()
     this._search = null
+    this.searchCachePath = join(this.dir, SEARCH_CACHE_FILE)
+    this._indexSignatures = new Map()
+    this._searchDirty = false
+    this._searchPersistTimer = null
+    this._searchWriteChain = Promise.resolve()
+    this._initializing = false
     this._writeChain = Promise.resolve()
     this._feedsWriteChain = Promise.resolve()
     this._mutationChain = Promise.resolve()
@@ -490,6 +557,7 @@ export class ReadingInbox {
   async init() {
     await mkdir(this.clipsDir, { recursive: true })
     await mkdir(this.trashDir, { recursive: true })
+    let recovered = false
     try {
       const raw = await readFile(this.indexPath, 'utf8')
       const parsed = JSON.parse(raw)
@@ -507,7 +575,13 @@ export class ReadingInbox {
         await rename(this.indexPath, backup).catch(() => {})
         this.warnings.push(`索引读取失败，已备份到 ${backup}：${error instanceof Error ? error.message : String(error)}`)
       }
-      this._clips = []
+      // index.json is a cache over clips/<id>/meta.json. Recover from the
+      // per-clip metadata instead of presenting an empty library.
+      this._clips = await this.rebuildIndexFromClips()
+      if (this._clips.length > 0) {
+        recovered = true
+        this.warnings.push(`已从 clips 目录恢复 ${this._clips.length} 篇文章的索引`)
+      }
     }
     this._byId = new Map(this._clips.map(item => [item.id, item]))
     this._byUrl = new Map()
@@ -515,27 +589,167 @@ export class ReadingInbox {
       if (typeof item.url === 'string') this._byUrl.set(item.url, item)
       if (typeof item.canonicalUrl === 'string') this._byUrl.set(item.canonicalUrl, item)
     }
-    this._search = createSearchIndex()
-    for (const item of this._clips) {
-      const body = await this.readBody(item.id).catch(() => '')
-      const annotations = await this.readAnnotations(item).catch(() => [])
-      // Annotations are read here anyway, so derive the note count now rather
-      // than leaving the field stale until the next annotation write.
-      item.annotationNoteCount = countAnnotationNotes(annotations)
-      try {
-        await this.indexClip(item, body, annotations)
-      } catch (error) {
-        this.warnings.push(
-          `索引条目 ${item.id} 重复或损坏，已跳过：${error instanceof Error ? error.message : String(error)}`,
-        )
+
+    const cached = await this.readSearchCache()
+    this._indexSignatures = cached?.signatures ?? new Map()
+    this._search = cached?.search ?? createSearchIndex()
+    let indexChanged = recovered
+    let reindex
+    if (cached === null) {
+      reindex = [...this._clips]
+    } else {
+      for (const id of [...this._indexSignatures.keys()]) {
+        if (this._byId.has(id)) continue
+        try {
+          this._search.discard(id)
+        } catch {
+          // The cached index may already lack this document.
+        }
+        this._indexSignatures.delete(id)
+        this._searchDirty = true
       }
+      reindex = this._clips.filter(item =>
+        !Number.isInteger(item.annotationNoteCount)
+        || typeof item.annotationsHash !== 'string'
+        || this._indexSignatures.get(item.id) !== searchSignature(item)
+        || !this._search.has(item.id))
     }
+    if (reindex.length > 0) indexChanged = true
+
+    this._initializing = true
+    try {
+      // Read a bounded batch concurrently, then index it before reading the
+      // next one. This keeps first-build memory proportional to the batch
+      // instead of retaining every article body at once, while still cutting
+      // the serial filesystem wait.
+      const batchSize = 32
+      for (let start = 0; start < reindex.length; start += batchSize) {
+        const batch = reindex.slice(start, start + batchSize)
+        const docs = await mapWithConcurrency(batch, 16, async item => {
+          const body = await this.readBody(item.id).catch(() => '')
+          const annotations = await this.readAnnotations(item).catch(() => [])
+          // Derive both cached fields here so a full rebuild repairs libraries
+          // created before the search cache existed.
+          item.annotationNoteCount = countAnnotationNotes(annotations)
+          item.annotationsHash = annotationsSearchHash(annotations)
+          return { item, body, annotations }
+        })
+        for (const { item, body, annotations } of docs) {
+          try {
+            await this.indexClip(item, body, annotations)
+          } catch (error) {
+            this.warnings.push(
+              `索引条目 ${item.id} 重复或损坏，已跳过：${error instanceof Error ? error.message : String(error)}`,
+            )
+          }
+        }
+      }
+    } finally {
+      this._initializing = false
+    }
+
     this._collections = await this.readCollections()
     this._feeds = await this.readFeeds()
     this._rules = await this.readRules()
     this._trash = await this.readTrash()
     this._trashIds = new Set(this._trash.map(item => item.id))
+
+    if (indexChanged) {
+      await this.persist().catch(error => {
+        this.warnings.push(`索引写回失败：${error instanceof Error ? error.message : String(error)}`)
+      })
+    }
+    if (this._searchDirty) {
+      await this.persistSearchIndex().catch(error => {
+        this.warnings.push(`搜索索引缓存写入失败：${error instanceof Error ? error.message : String(error)}`)
+      })
+    }
     return this
+  }
+
+  async rebuildIndexFromClips() {
+    let entries
+    try {
+      entries = await readdir(this.clipsDir, { withFileTypes: true })
+    } catch {
+      return []
+    }
+    const clips = []
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      const id = safeClipId(entry.name)
+      if (id === null) continue
+      try {
+        const parsed = JSON.parse(await readFile(join(this.clipsDir, id, 'meta.json'), 'utf8'))
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) continue
+        if (typeof parsed.id === 'string' && parsed.id !== id) {
+          this.warnings.push(`跳过索引不一致的文章目录：${id}（meta.id=${parsed.id}）`)
+          continue
+        }
+        parsed.id = id
+        parsed.articlePath = `clips/${id}/article.md`
+        parsed.htmlPath = `clips/${id}/original.html`
+        parsed.metaPath = `clips/${id}/meta.json`
+        clips.push(parsed)
+      } catch (error) {
+        if (error?.code !== 'ENOENT') {
+          this.warnings.push(`读取文章元数据失败（${id}）：${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
+    }
+    return clips
+  }
+
+  async readSearchCache() {
+    try {
+      const parsed = JSON.parse(await readFile(this.searchCachePath, 'utf8'))
+      if (parsed?.version !== SEARCH_CACHE_VERSION
+        || parsed?.engine !== 'minisearch'
+        || parsed.index === null
+        || typeof parsed.index !== 'object'
+        || parsed.signatures === null
+        || typeof parsed.signatures !== 'object'
+        || Array.isArray(parsed.signatures)) {
+        return null
+      }
+      const search = MiniSearch.loadJS(parsed.index, searchOptions())
+      const signatures = new Map()
+      for (const [id, signature] of Object.entries(parsed.signatures)) {
+        if (typeof signature === 'string' && signature !== '') signatures.set(id, signature)
+      }
+      return { search, signatures }
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        this.warnings.push(`搜索索引缓存读取失败，已重建：${error instanceof Error ? error.message : String(error)}`)
+      }
+      return null
+    }
+  }
+
+  async persistSearchIndex() {
+    if (this._search === null) return
+    this._searchDirty = false
+    const payload = {
+      version: SEARCH_CACHE_VERSION,
+      engine: 'minisearch',
+      signatures: Object.fromEntries(this._indexSignatures),
+      index: this._search.toJSON(),
+    }
+    this._searchWriteChain = this._searchWriteChain
+      .catch(() => {})
+      .then(() => writeJsonAtomic(this.searchCachePath, payload, false))
+    await this._searchWriteChain
+  }
+
+  scheduleSearchPersist(delay = 1_500) {
+    if (this._initializing || !this._searchDirty || this._searchPersistTimer !== null) return
+    this._searchPersistTimer = setTimeout(() => {
+      this._searchPersistTimer = null
+      void this.persistSearchIndex().catch(error => {
+        this.warnings.push(`搜索索引缓存写入失败：${error instanceof Error ? error.message : String(error)}`)
+      })
+    }, delay)
+    this._searchPersistTimer.unref?.()
   }
 
   async readBody(id) {
@@ -659,9 +873,10 @@ export class ReadingInbox {
       contentVersion: meta.contentHash ?? '',
       annotations,
     })
-    // Keep the cached note count in step with the file on every write so
-    // `has:note` can be answered from the in-memory index.
+    // Keep the cached note count and search fingerprint in step with the file
+    // on every write so `has:note` and the persisted search cache stay valid.
     meta.annotationNoteCount = countAnnotationNotes(annotations)
+    meta.annotationsHash = annotationsSearchHash(annotations)
   }
 
   async listAnnotations(id, body = null) {
@@ -1824,6 +2039,9 @@ export class ReadingInbox {
     } catch {
       // A missing index document is fine.
     }
+    this._indexSignatures.delete(meta.id)
+    this._searchDirty = true
+    this.scheduleSearchPersist()
     const entry = {
       id: meta.id,
       title: String(meta.title ?? '').slice(0, 300),
@@ -2009,6 +2227,7 @@ export class ReadingInbox {
       const body = await this.readBody(meta.id).catch(() => '')
       const annotations = await this.readAnnotations(meta).catch(() => [])
       meta.annotationNoteCount = countAnnotationNotes(annotations)
+      meta.annotationsHash = annotationsSearchHash(annotations)
       await this.indexClip(meta, body, annotations)
       this._trash = this._trash.filter(item => item.id !== entry.id)
       this._trashIds.delete(entry.id)
@@ -2414,6 +2633,8 @@ export class ReadingInbox {
         images: (markdown.match(/!\[[^\]]*\]\([^)]*\)/g) ?? []).length,
         truncated,
         annotationCount: 0,
+        annotationNoteCount: 0,
+        annotationsHash: annotationsSearchHash([]),
         assets: [],
         provenance: {
           source: input.feed === true ? 'feed' : (input.bookmark === true ? 'bookmark' : 'manual'),
@@ -2885,6 +3106,8 @@ export class ReadingInbox {
         images: parsed.images,
         truncated: parsed.truncated === true,
         annotationCount: 0,
+        annotationNoteCount: 0,
+        annotationsHash: annotationsSearchHash([]),
         assets,
         provenance: {
           requestedUrl: url,
@@ -3014,6 +3237,7 @@ export class ReadingInbox {
     const refreshedAnnotations = await this.readAnnotations(meta)
     meta.annotationCount = refreshedAnnotations.length
     meta.annotationNoteCount = countAnnotationNotes(refreshedAnnotations)
+    meta.annotationsHash = annotationsSearchHash(refreshedAnnotations)
     meta.updatedAt = now
     if (wasBookmark) this.applyRulesToMeta(meta, markdown)
     delete meta.bookmark
@@ -3450,10 +3674,6 @@ export class ReadingInbox {
       }
     }
 
-    const encodePart = value => {
-      const text = String(value ?? '')
-      return encodeURIComponent(typeof text.toWellFormed === 'function' ? text.toWellFormed() : text)
-    }
     const bodyLimit = Math.max(10_000, Math.min(MAX_EVIDENCE_BODY_CHARS, Number(this.config.maxMarkdownChars) || MAX_EVIDENCE_BODY_CHARS))
 
     const items = []
@@ -3478,9 +3698,10 @@ export class ReadingInbox {
 
     const packed = packEvidence(items, { limit, maxChars })
     const resultItems = packed.items.map(item => {
-      const deepLink = item.kind === 'annotation' && typeof item.annotationId === 'string'
-        ? `/dsh-reading-inbox/?open=${encodePart(item.clipId)}&annotation=${encodePart(item.annotationId)}`
-        : `/dsh-reading-inbox/?open=${encodePart(item.clipId)}&quote=${encodePart(item.quote)}`
+      const deepLink = clipDeepLink(item.clipId, {
+        annotationId: item.kind === 'annotation' ? item.annotationId : '',
+        quote: item.quote,
+      })
       const withLink = { ...item, deepLink }
       return { ...withLink, markdownCitation: buildCitation(withLink) }
     })
@@ -3525,9 +3746,14 @@ export class ReadingInbox {
         return item === undefined ? null : {
           number,
           clipId: item.clipId,
+          kind: item.kind,
           title: item.title,
           site: item.site,
+          url: item.url,
+          heading: item.heading,
+          quote: item.quote,
           deepLink: item.deepLink,
+          markdownCitation: item.markdownCitation,
           text: item.text,
           position,
         }
@@ -4586,6 +4812,7 @@ export class ReadingInbox {
               : [],
             annotationCount: annotations.length,
             annotationNoteCount: countAnnotationNotes(annotations),
+            annotationsHash: annotationsSearchHash(annotations),
             note: String(metaIn.note ?? '').slice(0, 20_000),
             contentHash: digest(article, 16),
             manual: metaIn.manual === true,
@@ -4721,6 +4948,9 @@ export class ReadingInbox {
       // A missing index document is fine.
     }
     this._search.add(toSearchDoc(meta, body, annotations, translation))
+    this._indexSignatures.set(meta.id, searchSignature(meta))
+    this._searchDirty = true
+    this.scheduleSearchPersist()
   }
 
   async persist() {

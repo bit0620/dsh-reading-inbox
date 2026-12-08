@@ -13,7 +13,7 @@
 
 Reading Inbox Clipper is the browser entry point for the DeepSeek Harness reading-inbox plugin.
 
-Right-click a page to read the browser-rendered DOM and save it directly to the local inbox. This works better than a second server-side fetch on SPA, lazy-loaded and logged-in pages. Right-click a link to open the inbox with the URL prefilled, or right-click selected text to send it to the save panel.
+Click the toolbar icon (or press `Ctrl+Shift+Y`; `Command+Shift+Y` on macOS) to read the browser-rendered DOM and save the current page directly to the local inbox. This works better than a second server-side fetch on SPA, lazy-loaded and logged-in pages. Right-click a page for the same flow, right-click a link to open the inbox with the URL prefilled, or right-click selected text to send it to the save panel. Right-click the toolbar icon to reopen settings.
 
 Everything goes only to the `127.0.0.1` / `localhost` inbox address you configure. The extension has no cloud backend, no analytics, and no ads. The reading library, search index, and backups stay on your machine.
 
@@ -21,7 +21,7 @@ Everything goes only to the `127.0.0.1` / `localhost` inbox address you configur
 
 1. Install and start the `dsh-reading-inbox` DeepSeek Harness plugin.
 2. Open the extension options and enter the inbox URL, for example `http://127.0.0.1:4191/dsh-reading-inbox/`.
-3. Right-click a page, link, or selection.
+3. Click the toolbar icon, use the shortcut, or right-click a page, link, or selection.
 
 ## Permissions
 

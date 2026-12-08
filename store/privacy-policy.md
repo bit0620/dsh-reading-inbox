@@ -1,6 +1,6 @@
 # 阅读箱剪藏隐私政策 / Privacy Policy
 
-最后更新：2026-12-07
+最后更新：2026-12-08
 
 ## 中文
 
@@ -8,7 +8,7 @@
 
 ### 收集什么
 
-- 扩展只在你主动右键网页、右键链接或右键选中文字时读取相关内容。
+- 扩展只在你主动点击工具栏图标、按快捷键，或右键网页/链接/选中文字时读取相关内容。
 - 保存网页时，扩展读取当前标签页的页面 DOM、标题和 URL。
 - 扩展不读取其他标签页，不读取浏览历史，不读取剪贴板，不注入广告。
 
@@ -45,7 +45,7 @@ Reading Inbox Clipper is the browser extension for the DeepSeek Harness `dsh-rea
 
 ### What it accesses
 
-- It reads the current tab's rendered DOM, title, and URL only after you explicitly use a right-click action.
+- It reads the current tab's rendered DOM, title, and URL only after you explicitly click the toolbar icon, use its shortcut, or use a right-click action.
 - It does not read other tabs, browsing history, or clipboard contents, and it does not inject ads.
 
 ### Where data goes

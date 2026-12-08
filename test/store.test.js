@@ -42,6 +42,7 @@ test('clip -> list -> search -> read -> update -> export', async (t) => {
   const clip = await inbox.clip(url, { tags: ['阅读', '测试'] })
   assert.equal(clip.duplicate, false)
   assert.equal(clip.title, '测试文章：阅读收件箱')
+  assert.equal(clip.deepLink, `/dsh-reading-inbox/?open=${clip.id}`)
   assert.deepEqual(clip.tags.slice(0, 2), ['阅读', '测试'])
   assert.match(clip.preview, /第一段正文/)
 
@@ -2270,4 +2271,139 @@ test('evidence finds terms beyond the 40k search-index body cap', async (t) => {
   assert.ok(result.items.length > 0)
   assert.equal(result.items[0].clipId, clip.id)
   assert.match(result.items[0].text, /量子纠缠/)
+})
+
+test('persisted search index avoids reading article bodies on restart', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-search-cache-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({ DSH_READING_INBOX_DIR: dir })
+  const inbox = new ReadingInbox(config)
+  const clip = await inbox.saveText({
+    title: '缓存命中文章',
+    markdown: '这段正文包含一个只应出现在索引里的词：琥珀索引。',
+  })
+  await inbox.persistSearchIndex()
+  await rm(join(dir, 'clips', clip.id, 'article.md'))
+
+  const reopened = new ReadingInbox(config)
+  await reopened.ready()
+  const result = await reopened.list({ q: '琥珀索引' })
+  assert.equal(result.total, 1)
+  assert.equal(result.items[0].id, clip.id)
+})
+
+test('search cache is invalidated when a clip note changes', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-search-cache-note-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({ DSH_READING_INBOX_DIR: dir })
+  const inbox = new ReadingInbox(config)
+  const clip = await inbox.saveText({ title: '笔记缓存测试', markdown: '正文不包含那个词。' })
+  await inbox.persistSearchIndex()
+  await inbox.saveNote(clip.id, '后来补充的笔记词：月光缓存')
+  await inbox.persistSearchIndex()
+
+  const reopened = new ReadingInbox(config)
+  await reopened.ready()
+  assert.equal((await reopened.list({ q: '月光缓存' })).total, 1)
+})
+
+test('search cache drops clips moved to the trash', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-search-cache-trash-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({ DSH_READING_INBOX_DIR: dir })
+  const inbox = new ReadingInbox(config)
+  const kept = await inbox.saveText({ title: '保留文章', markdown: '保留文章里的唯一词：晨星。' })
+  const removed = await inbox.saveText({ title: '删除文章', markdown: '删除文章里的唯一词：暮色。' })
+  await inbox.trashClip(removed.id)
+  await inbox.persistSearchIndex()
+
+  const reopened = new ReadingInbox(config)
+  await reopened.ready()
+  assert.equal((await reopened.list({ q: '暮色' })).total, 0)
+  const result = await reopened.list({ q: '晨星' })
+  assert.equal(result.total, 1)
+  assert.equal(result.items[0].id, kept.id)
+})
+
+test('a full rebuild persists derived annotation fields for the next cache hit', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-search-cache-upgrade-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({ DSH_READING_INBOX_DIR: dir })
+  const inbox = new ReadingInbox(config)
+  const clip = await inbox.saveText({
+    title: '旧索引升级测试',
+    markdown: '这篇旧索引里的正文包含升级关键词。',
+  })
+  const indexPath = join(dir, 'index.json')
+  const index = JSON.parse(await readFile(indexPath, 'utf8'))
+  delete index.clips[0].annotationNoteCount
+  delete index.clips[0].annotationsHash
+  await writeFile(indexPath, JSON.stringify(index), 'utf8')
+  await rm(join(dir, 'search-index.json'), { force: true })
+
+  const upgraded = new ReadingInbox(config)
+  await upgraded.ready()
+  const saved = JSON.parse(await readFile(indexPath, 'utf8'))
+  assert.equal(saved.clips[0].annotationNoteCount, 0)
+  assert.equal(typeof saved.clips[0].annotationsHash, 'string')
+
+  await rm(join(dir, 'clips', clip.id, 'article.md'))
+  const cached = new ReadingInbox(config)
+  await cached.ready()
+  assert.equal((await cached.list({ q: '升级关键词' })).total, 1)
+})
+
+test('corrupt search cache rebuilds instead of hiding clips', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-search-cache-bad-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({ DSH_READING_INBOX_DIR: dir })
+  const inbox = new ReadingInbox(config)
+  const clip = await inbox.saveText({ title: '坏缓存测试', markdown: '正文包含重建关键词。' })
+  await inbox.persistSearchIndex()
+  await writeFile(join(dir, 'search-index.json'), '{not json', 'utf8')
+
+  const reopened = new ReadingInbox(config)
+  await reopened.ready()
+  const result = await reopened.list({ q: '重建关键词' })
+  assert.equal(result.total, 1)
+  assert.equal(result.items[0].id, clip.id)
+})
+
+test('corrupt index.json is rebuilt from per-clip metadata', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-index-recover-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({ DSH_READING_INBOX_DIR: dir })
+  const inbox = new ReadingInbox(config)
+  const clip = await inbox.saveText({
+    title: '索引恢复测试',
+    markdown: '这是一篇需要从 clips 目录恢复的文章，包含恢复关键词。',
+  })
+  await writeFile(join(dir, 'index.json'), '{broken', 'utf8')
+
+  const reopened = new ReadingInbox(config)
+  await reopened.ready()
+  assert.ok(reopened.warnings.some(message => message.includes('从 clips 目录恢复')))
+  const result = await reopened.list({ q: '恢复关键词' })
+  assert.equal(result.total, 1)
+  assert.equal(result.items[0].id, clip.id)
+  const restored = JSON.parse(await readFile(join(dir, 'index.json'), 'utf8'))
+  assert.equal(restored.clips.length, 1)
 })
