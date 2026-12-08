@@ -1,6 +1,7 @@
 # 阅读箱（dsh-reading-inbox）
 
-> **一键存下网页，稍后慢慢读：正文和原文都留在本机，随时搜、随时划线批注。** 这是给 DeepSeek Harness 用的阅读箱插件。
+> **把网页存进本机阅读箱，让 DSH Agent 能搜索、引用、总结你读过的文章。**
+> 不用账号，不上传正文；链接失效后，原文还在。
 
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
@@ -11,18 +12,49 @@
 
 ![阅读箱演示](docs/demo.gif)
 
-## 为什么需要它
+## 60 秒上手
 
-网页会消失，链接会失效，收藏夹会变成一个再也不打开的垃圾场。
+要求 **DSH >= 0.2.0 < 0.3.0**、**Node.js >= 22.12**。
 
-`dsh-reading-inbox` 是给 DeepSeek Harness 用的阅读箱插件：看到想读的文章，粘贴链接就会存下干净正文（Markdown）和一份原文 HTML，链接以后失效也能照常阅读。之后可以按未读/在读/已读/归档整理，用中文全文搜索找回任何一句话，划线写批注；也可以让 DSH 里的 Agent 帮你剪藏、检索和总结。所有数据只保存在你自己的电脑上，不需要账号，也不会上传正文。
+```sh
+dsh plugin --profile web add dsh-reading-inbox
+```
 
-DSH 已经有 `web_fetch`、`read_url` 这类“读一次”的工具，但它们不解决三件事：
+重启 `dsh web`，侧栏会出现 **阅读箱**；也可以直接输入：
 
-1. **存下来**：正文变成 Markdown，原文 HTML 也留一份，链接失效还能读。
-2. **找得到**：标题、正文、标签、来源全文检索；按未读/在读/已读/归档管理。
-3. **Agent 能用**：模型可以剪藏、搜索、读取、改状态，而不是只能看当前这一页。
+```text
+/inbox https://example.com/article 架构, 阅读
+```
 
+> DSH Desktop 的 profile 由桌面应用管理；如果侧栏没有出现，请在桌面应用的 **Plugins → Add plugin** 安装 `dsh-reading-inbox`。
+
+## 三个真实场景
+
+### 1. 让 Agent 用你读过的文章回答
+
+收藏几篇关于 SSRF 的文章后，直接问 Agent：
+
+> 我收藏的文章里，关于 SSRF 是怎么说的？给我原文引用。
+
+Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、出处、Markdown 引用和可点击深链；不是凭记忆编答案。
+
+### 2. 剪藏、整理、稍后读
+
+粘贴 URL → Readability 提取正文 → 保存 Markdown + 原文 HTML。之后按未读/在读/已读/归档整理，用中文全文搜索找回任何一句话；支持标签、合集、RSS、批量操作、回收站和浏览器书签/扩展。
+
+### 3. 把阅读沉淀成自己的资料
+
+选中文字划线批注，写文章笔记；AI 摘要、自动标签、翻译和阅读简报都可选；支持 Markdown、EPUB、CSV、Obsidian 和完整 ZIP 备份。所有数据默认在 `~/.dsh-reading-inbox`，换机器可以直接迁移。
+
+## 它和 web_fetch / 浏览器书签有什么不同
+
+| | `web_fetch` / `read_url` | 浏览器书签 | 阅读箱 |
+| --- | --- | --- | --- |
+| 保存正文 | 否 | 否 | 是，Markdown + 原文 HTML |
+| 链接失效后还能读 | 否 | 否 | 是 |
+| 全文检索 / 划线批注 | 否 | 否 | 是 |
+| Agent 能跨文章引用 | 否 | 否 | 是，`reading_evidence` / `reading_answer` |
+| 数据位置 | 当前请求 | 浏览器 | 本机目录，可备份/迁移 |
 
 ## 功能
 
