@@ -9,6 +9,8 @@
 
 [中文](README.md) | English
 
+[DSH community discussion](https://github.com/deepseek-ai/deepseek-harness/discussions/15157) · [GitHub Issues](https://github.com/bit0620/dsh-reading-inbox/issues)
+
 ![Reading inbox demo](docs/demo.gif)
 
 ## Why a read-later library
@@ -97,7 +99,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.147.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.147.1`.
 
 From GitHub:
 
@@ -341,7 +343,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.147.0 is deliberately small:
+0.147.1 is deliberately small:
 
 - [x] Persisted search index: `search-index.json` loads on startup and only changed clips are reindexed; a corrupt `index.json` is rebuilt from `clips/*/meta.json`.
 - [x] Extension toolbar one-click clipping and `Ctrl+Shift+Y` shortcut; settings remain reachable from the toolbar context menu.

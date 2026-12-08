@@ -10,6 +10,8 @@
 
 中文 | [English](README.en.md)
 
+[DSH 社区讨论与反馈](https://github.com/deepseek-ai/deepseek-harness/discussions/15157) · [GitHub Issues](https://github.com/bit0620/dsh-reading-inbox/issues)
+
 ![阅读箱演示](docs/demo.gif)
 
 ## 60 秒上手
@@ -130,7 +132,7 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.147.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.147.1`。
 
 直接从 GitHub 安装：
 
@@ -374,7 +376,7 @@ npm run package:extension # 生成 dist/dsh-reading-inbox-extension-<version>.zi
 
 ## 限制与 Roadmap
 
-当前版本是 0.147.0，刻意不做大而全：
+当前版本是 0.147.1，刻意不做大而全：
 
 - [x] 检索索引持久化：`search-index.json` 只重建变更文章，启动加载缓存；`index.json` 损坏时从 `clips/*/meta.json` 自动恢复。
 - [x] 扩展工具栏一键剪藏与 `Ctrl+Shift+Y` 快捷键；设置仍可从工具栏右键菜单进入。
