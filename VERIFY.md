@@ -41,7 +41,7 @@ dsh --profile inbox-web --no-open --port 4191
 
 1. 粘贴一个公开文章 URL，例如 `https://example.com/`。
 2. 点“保存”。
-3. 期望：右侧出现文章标题和正文；左侧列表出现条目；`~/.dsh-reading-inbox/clips/<id>/` 下有 `article.md`、`original.html`、`meta.json`。
+3. 期望：右侧出现文章标题和正文；左侧列表出现条目；`~/.dsh/reading-inbox/clips/<id>/` 下有 `article.md`、`original.html`、`meta.json`（旧安装若仍在 `~/.dsh-reading-inbox` 会自动兼容）。
 4. 点“导出 Markdown”，应下载带 YAML frontmatter 的 `.md`。
 
 如果 `example.com` 正文太短，换一篇真实文章。错误应显示在底部 toast，而不是空白。
@@ -830,7 +830,7 @@ dsh --profile inbox-web --no-open --port 4191
 rm -rf ~/.dsh/profiles/inbox-web
 ```
 
-数据在 `~/.dsh-reading-inbox/`；确认不需要后再删除。
+数据在 `~/.dsh/reading-inbox/`（旧安装可能在 `~/.dsh-reading-inbox/`）；确认不需要后再删除。
 
 ## 结果记录
 

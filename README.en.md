@@ -99,7 +99,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.147.1`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.148.0`.
 
 From GitHub:
 
@@ -230,7 +230,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `DSH_READING_INBOX_DIR` | `~/.dsh-reading-inbox` | Data directory |
+| `DSH_READING_INBOX_DIR` | `~/.dsh/reading-inbox` | Data directory; the legacy `~/.dsh-reading-inbox` is detected automatically |
 | `DSH_READING_INBOX_TIMEOUT_MS` | `20000` | Per-fetch timeout |
 | `DSH_READING_INBOX_MAX_BYTES` | `5242880` | Max page size (5 MB) |
 | `DSH_READING_INBOX_MAX_MARKDOWN_CHARS` | `400000` | Max Markdown chars per article; longer content is truncated and flagged |
@@ -261,7 +261,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 ## Data layout
 
 ```text
-~/.dsh-reading-inbox/
+~/.dsh/reading-inbox/
 ├── index.json                  # metadata index; rebuilt from clips/*/meta.json if corrupt
 ├── search-index.json           # regenerable MiniSearch cache; created on first start
 ├── views.json                  # saved search views
@@ -282,6 +282,8 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 ```
 
 `index.json` is the article metadata index; `search-index.json` is a regenerable search cache (delete it and the next start rebuilds it). Back up the whole directory, or sync `clips/` and `index.json`; those two are enough to restore.
+
+New installs use `~/.dsh/reading-inbox`. If a legacy `~/.dsh-reading-inbox` exists and the new directory has no `index.json`, the plugin keeps using the legacy directory automatically. To migrate deliberately, move/rename it to `~/.dsh/reading-inbox`, or set `DSH_READING_INBOX_DIR`.
 
 ## Security and boundaries
 
@@ -323,7 +325,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 269 tests (4 real-browser tests are skipped unless DSH_READING_INBOX_TEST_BROWSER=1): extraction, rendering, SSRF/DNS checks, browser fallback with redirect/worker guards, annotation anchoring, store races, search (including annotations), search-cache/corrupt-index recovery, evidence splitting/ranking/budget, deep links and citation rendering, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, extension manifest/one-click clip/icons/health, client bundle, copy-citation UI
+npm test               # 271 tests (4 real-browser tests are skipped unless DSH_READING_INBOX_TEST_BROWSER=1): extraction, rendering, SSRF/DNS checks, browser fallback with redirect/worker guards, annotation anchoring, store races, search (including annotations), search-cache/corrupt-index recovery, data-directory compatibility, evidence splitting/ranking/budget, deep links and citation rendering, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export, archive versions and repair, trash, bulk actions, selected export, reading annotations in read tool, extension manifest/one-click clip/icons/health, client bundle, copy-citation UI
 npm run verify         # end-to-end self-check
 npm run demo:gif       # regenerate docs/demo.gif
 npm run store:assets   # regenerate extension icons, store screenshots and promo tiles
@@ -343,7 +345,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.147.1 is deliberately small:
+0.148.0 is deliberately small:
 
 - [x] Persisted search index: `search-index.json` loads on startup and only changed clips are reindexed; a corrupt `index.json` is rebuilt from `clips/*/meta.json`.
 - [x] Extension toolbar one-click clipping and `Ctrl+Shift+Y` shortcut; settings remain reachable from the toolbar context menu.

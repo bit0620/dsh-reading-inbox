@@ -1,7 +1,31 @@
+import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-export const DEFAULT_DIR = join(homedir(), '.dsh-reading-inbox')
+export const DEFAULT_DIR = join(homedir(), '.dsh', 'reading-inbox')
+export const LEGACY_DEFAULT_DIR = join(homedir(), '.dsh-reading-inbox')
+
+/**
+ * New installs live under ~/.dsh/reading-inbox. Existing users keep their
+ * ~/.dsh-reading-inbox data automatically; an explicitly configured
+ * DSH_READING_INBOX_DIR always wins.
+ */
+export function resolveDefaultDir({ home = homedir(), exists = existsSync } = {}) {
+  const standard = join(home, '.dsh', 'reading-inbox')
+  const legacy = join(home, '.dsh-reading-inbox')
+  const has = path => {
+    try {
+      return exists(path)
+    } catch {
+      return false
+    }
+  }
+  if (has(join(standard, 'index.json'))) return standard
+  if (has(join(legacy, 'index.json'))) return legacy
+  if (has(standard)) return standard
+  if (has(legacy)) return legacy
+  return standard
+}
 
 function positiveInt(value, fallback) {
   if (value === undefined || value === null || value === '') return fallback
@@ -22,7 +46,7 @@ function expandHome(path) {
 }
 
 export function loadConfig(env = process.env) {
-  const dir = resolve(expandHome(env.DSH_READING_INBOX_DIR || DEFAULT_DIR))
+  const dir = resolve(expandHome(env.DSH_READING_INBOX_DIR || resolveDefaultDir()))
   return {
     dir,
     timeoutMs: positiveInt(env.DSH_READING_INBOX_TIMEOUT_MS, 20_000),
@@ -54,7 +78,7 @@ export function loadConfig(env = process.env) {
       env.DSH_READING_INBOX_BLOCK_FAKE_IP === '1' || env.DSH_READING_INBOX_BLOCK_FAKE_IP === 'true',
     userAgent:
       env.DSH_READING_INBOX_USER_AGENT ||
-      'dsh-reading-inbox/0.147.1 (+https://github.com/Bit0620/dsh-reading-inbox)',
+      'dsh-reading-inbox/0.148.0 (+https://github.com/Bit0620/dsh-reading-inbox)',
     proxy:
       env.DSH_READING_INBOX_PROXY ||
       env.HTTPS_PROXY ||

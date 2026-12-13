@@ -12,7 +12,7 @@ export const inject = ['webServer', 'tools', 'commands', 'systemPrompt']
 const webDir = fileURLToPath(new URL('./web/', import.meta.url))
 
 /**
- * Mount the read-later library: storage under ~/.dsh-reading-inbox, a web panel on
+ * Mount the read-later library: storage under ~/.dsh/reading-inbox, a web panel on
  * the host webserver, the reading_* tools, a /inbox command, and one system
  * prompt section so the model knows when to clip, save text, search, retrieve
  * evidence, annotate, bulk-edit, import/refresh feeds, manage tags, summarize

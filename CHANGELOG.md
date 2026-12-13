@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-13** — standard data directory: new installs default to `~/.dsh/reading-inbox` instead of putting a folder directly under the home directory; existing `~/.dsh-reading-inbox` data is detected and kept automatically, and `DSH_READING_INBOX_DIR` still overrides both (0.148.0)
 - **2026-12-08** — docs-only release: add the DSH community discussion link to the README and npm page, next to GitHub Issues, so users can report scenarios and request the next feature (0.147.1)
 - **2026-12-08** — fast startup, one-click capture and citable results: `search-index.json` persists the MiniSearch index and only reindexes changed clips (3,000-clip cold start measured at ~9 s → ~0.4 s); a corrupt `index.json` is rebuilt from `clips/*/meta.json`; the extension toolbar button and `Ctrl+Shift+Y` clip the current tab, with settings kept in the action context menu; every search/list/read result now carries an inbox deep link, `reading_answer` citations include quote/heading, and the selection toolbar can copy a quote + source URL + deep link (0.147.0)
 - **2026-12-07** — browser-extension store readiness: 16/32/48/128 icons and manifest metadata, a “Test connection” button on the options page, `npm run package:extension` to build the uploadable ZIP, Chrome/Edge listing copy, privacy policy, 1280×800 screenshots and promo tiles under `store/`, and a short README demo GIF generated from the real UI (0.146.0)
