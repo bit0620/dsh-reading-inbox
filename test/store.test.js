@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -865,6 +865,9 @@ test('imports bookmarks as placeholders and fetches them on demand', async (t) =
   const imported = await inbox.importBookmarks(html)
   assert.equal(imported.imported, 1)
   assert.equal(imported.skipped, 0)
+  assert.equal(imported.total, 1)
+  assert.equal(imported.truncated, false)
+  assert.equal(imported.limit, 500)
   const list = await inbox.list({ includeTagSources: true })
   const item = list.items[0]
   assert.equal(item.bookmark, true)
@@ -881,6 +884,38 @@ test('imports bookmarks as placeholders and fetches them on demand', async (t) =
   assert.equal((await inbox.get(refreshed.id)).bookmark, false)
   assert.match((await inbox.get(refreshed.id)).content, /第一段正文/)
   await assert.rejects(() => inbox.importBookmarks('<p>not bookmarks</p>'), /没有找到可导入的书签链接/)
+})
+
+test('bookmark import reports how many links were truncated by the cap', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-bookmarks-cap-'))
+  t.after(async () => {
+    // The 500-clip import leaves a debounced search-index write in flight on
+    // Windows; retry briefly instead of racing it with rmdir.
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      try {
+        await rm(dir, { recursive: true, force: true })
+        return
+      } catch (error) {
+        if (error?.code !== 'ENOTEMPTY' && error?.code !== 'EBUSY') throw error
+        await new Promise(resolve => setTimeout(resolve, 100))
+      }
+    }
+    await rm(dir, { recursive: true, force: true })
+  })
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const links = Array.from(
+    { length: 600 },
+    (_, index) => `<DT><A HREF="https://example.com/bookmark-${index}">书签 ${index}</A>`,
+  ).join('\n')
+
+  const result = await inbox.importBookmarks(
+    `<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p>${links}</DL><p>`,
+  )
+  assert.equal(result.total, 600)
+  assert.equal(result.imported, 500)
+  assert.equal(result.truncated, true)
+  assert.equal(result.limit, 500)
+  assert.equal((await inbox.list({})).total, 500)
 })
 
 test('imports Pocket CSV as placeholders with tags, times and archive status', async (t) => {
@@ -1040,6 +1075,81 @@ test('trash keeps clips recoverable and excludes them from search', async (t) =>
   const reopened = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
   await reopened.ready()
   assert.equal((await reopened.listTrash()).length, 0)
+})
+
+test('corrupt trash.json is backed up and rebuilt from trash directories', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-trash-recover-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const first = await inbox.saveText({ title: '回收一', text: '回收正文一' })
+  const second = await inbox.saveText({ title: '回收二', text: '回收正文二' })
+  await inbox.trashClip(first.id)
+  await inbox.trashClip(second.id)
+  await writeFile(join(dir, 'trash.json'), '{broken', 'utf8')
+
+  const reopened = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const trash = await reopened.listTrash()
+  assert.equal(trash.length, 2)
+  assert.deepEqual(new Set(trash.map(item => item.id)), new Set([first.id, second.id]))
+  assert.equal(trash.find(item => item.id === first.id).title, '回收一')
+  // Recovery must keep the deletion time recent: the clip's own meta.json
+  // mtime can be months old and would make retention purge it immediately.
+  const recoveredAt = Date.now()
+  for (const item of trash) {
+    assert.ok(recoveredAt - Date.parse(item.deletedAt) < 60_000, `stale deletedAt: ${item.deletedAt}`)
+  }
+  const purge = await reopened.purgeExpiredTrash({ days: 30 })
+  assert.equal(purge.purged, 0)
+  assert.ok(reopened.warnings.some(message => /回收站索引损坏/.test(message) && /已恢复 2 篇/.test(message)))
+  assert.ok(reopened.warnings.every(message => !message.includes(dir)))
+  const corruptFiles = (await readdir(dir)).filter(name => name.startsWith('trash.json.corrupt-'))
+  assert.equal(corruptFiles.length, 1)
+  const repaired = JSON.parse(await readFile(join(dir, 'trash.json'), 'utf8'))
+  assert.equal(repaired.items.length, 2)
+
+  // A later write must not lose the entries recovered at startup.
+  const third = await reopened.saveText({ title: '回收三', text: '回收正文三' })
+  await reopened.trashClip(third.id)
+  const after = await reopened.listTrash()
+  assert.equal(after.length, 3)
+  assert.ok(after.some(item => item.id === first.id))
+  assert.ok(after.some(item => item.id === second.id))
+  assert.ok(after.some(item => item.id === third.id))
+})
+
+test('structurally invalid or missing trash.json is rebuilt from trash directories', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-trash-shape-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const clip = await inbox.saveText({ title: '格式回收', text: '格式回收正文' })
+  await inbox.trashClip(clip.id)
+
+  // Valid JSON but no items array used to be treated as an empty recycle bin.
+  await writeFile(join(dir, 'trash.json'), JSON.stringify({ version: 1, items: null }), 'utf8')
+  const malformed = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  assert.equal((await malformed.listTrash()).length, 1)
+  assert.ok(malformed.warnings.some(message => /回收站索引损坏/.test(message) && /已恢复 1 篇/.test(message)))
+
+  // A missing index with entries on disk (interrupted repair/rename) rebuilds too.
+  await rm(join(dir, 'trash.json'))
+  const missing = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  assert.equal((await missing.listTrash()).length, 1)
+  assert.ok(missing.warnings.some(message => /回收站索引缺失/.test(message) && /恢复 1 篇/.test(message)))
+})
+
+test('corrupt trash.json without recoverable entries warns and returns empty', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-trash-empty-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  await inbox.ready()
+  await writeFile(join(dir, 'trash.json'), '{broken', 'utf8')
+
+  const reopened = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  assert.deepEqual(await reopened.listTrash(), [])
+  const trashWarnings = reopened.warnings.filter(message => /回收站索引损坏/.test(message))
+  assert.equal(trashWarnings.length, 1)
+  assert.match(trashWarnings[0], /没有找到可恢复的条目/)
+  assert.ok(!trashWarnings[0].includes(dir))
 })
 
 test('purgeExpiredTrash removes only entries past retention', async (t) => {
@@ -1994,6 +2104,36 @@ test('audit reports missing files and orphan clip directories', async (t) => {
   assert.ok(audit.issues.some(issue => issue.type === 'orphan-clip' && issue.id === 'orphan-directory'))
 })
 
+test('a missing article body resolves get with bodyMissing instead of failing', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-missing-body-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const clip = await inbox.saveText({ title: '缺正文文章', text: '这段正文稍后会丢失。' })
+  await inbox.addAnnotation(clip.id, { quote: '这段正文', note: '稍后丢失的批注' })
+  await rm(join(dir, 'clips', clip.id, 'article.md'))
+
+  const detail = await inbox.get(clip.id)
+  assert.equal(detail.bodyMissing, true)
+  assert.equal(detail.content, '')
+  assert.equal(detail.html, '')
+  assert.deepEqual(detail.annotations, [])
+  // The stored annotation still exists; only its text anchoring is unavailable.
+  assert.equal(detail.annotationCount, 1)
+
+  await assert.rejects(() => inbox.readBody(clip.id), error => {
+    assert.equal(error.code, 'ARTICLE_MISSING')
+    assert.match(error.message, /文章正文文件缺失/)
+    assert.ok(!error.message.includes(dir))
+    return true
+  })
+  await assert.rejects(() => inbox.export(clip.id), /文章正文文件缺失/)
+
+  const healthy = await inbox.saveText({ title: '正常文章', text: '正常正文内容。' })
+  const normal = await inbox.get(healthy.id)
+  assert.equal(normal.bodyMissing, false)
+  assert.match(normal.content, /正常正文内容/)
+})
+
 test('refuses private hosts unless explicitly allowed', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))
@@ -2086,6 +2226,52 @@ test('autoBackupIfDue writes one snapshot per day and can be disabled', async (t
   assert.equal(parsed.clips.length, 1)
   const disabled = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
   assert.equal((await disabled.autoBackupIfDue()).reason, 'disabled')
+})
+
+test('backups report skipped articles and retry incomplete auto backups', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-backup-skip-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_AUTO_BACKUP_DAYS: '1',
+  }))
+  await inbox.saveText({ title: '完整文章', text: '完整正文内容' })
+  const second = await inbox.saveText({ title: '缺正文文章', text: '稍后删除正文' })
+  const articlePath = join(dir, 'clips', second.id, 'article.md')
+  const articleText = await readFile(articlePath, 'utf8')
+  await rm(articlePath)
+
+  const bundle = await inbox.exportBundle()
+  assert.equal(bundle.clips.length, 1)
+  assert.equal(bundle.skipped.length, 1)
+  assert.equal(bundle.skipped[0].id, second.id)
+  assert.equal(bundle.skipped[0].title, '缺正文文章')
+  assert.match(bundle.skipped[0].message, /文章正文文件缺失/)
+
+  const backup = await inbox.backupNow()
+  assert.equal(backup.skippedCount, 1)
+  assert.equal(backup.skipped.length, 1)
+  assert.equal(backup.skipped[0].id, second.id)
+
+  const firstAuto = await inbox.autoBackupIfDue()
+  assert.equal(firstAuto.backedUp, true)
+  assert.equal(firstAuto.incomplete, true)
+  assert.equal(firstAuto.skippedCount, 1)
+  assert.equal(firstAuto.skipped[0].id, second.id)
+  const marker = `${firstAuto.path}.incomplete`
+  assert.ok((await stat(marker)).isFile())
+
+  // The body comes back: the next run retries the same day despite the file
+  // already existing, and clears the marker once the snapshot is complete.
+  await writeFile(articlePath, articleText, 'utf8')
+  const secondAuto = await inbox.autoBackupIfDue()
+  assert.equal(secondAuto.backedUp, true)
+  assert.equal(secondAuto.incomplete, false)
+  assert.equal(secondAuto.skippedCount, 0)
+  await assert.rejects(() => stat(marker), error => error.code === 'ENOENT')
+  const saved = JSON.parse(await readFile(secondAuto.path, 'utf8'))
+  assert.equal(saved.clips.length, 2)
+  assert.deepEqual(saved.skipped, [])
 })
 
 test('export and import bundles include feed subscriptions', async (t) => {
@@ -2313,6 +2499,21 @@ test('search cache is invalidated when a clip note changes', async (t) => {
   assert.equal((await reopened.list({ q: '月光缓存' })).total, 1)
 })
 
+test('getNote returns the stored note and rejects unknown ids', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-get-note-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({ DSH_READING_INBOX_DIR: dir })
+  const inbox = new ReadingInbox(config)
+  const clip = await inbox.saveText({ title: '笔记读取测试', markdown: '正文。' })
+  assert.deepEqual(await inbox.getNote(clip.id), { id: clip.id, note: '' })
+  await inbox.saveNote(clip.id, '第一行')
+  assert.equal((await inbox.getNote(clip.id)).note, '第一行')
+  await assert.rejects(() => inbox.getNote('missing-id'), /找不到文章/)
+})
+
 test('search cache drops clips moved to the trash', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-search-cache-trash-'))
   t.after(async () => {
@@ -2400,7 +2601,18 @@ test('corrupt index.json is rebuilt from per-clip metadata', async (t) => {
 
   const reopened = new ReadingInbox(config)
   await reopened.ready()
-  assert.ok(reopened.warnings.some(message => message.includes('从 clips 目录恢复')))
+  const stats = await reopened.stats()
+  assert.equal(stats.warnings.length, 1)
+  assert.match(stats.warnings[0], /索引损坏/)
+  assert.match(stats.warnings[0], /已从 clips 目录恢复 1 篇文章/)
+  assert.ok(!stats.warnings[0].includes(dir))
+  // Internal readers such as listTags() call stats(); they must not consume
+  // the one-time warnings before the HTTP UI sees them.
+  await reopened.listTags()
+  assert.equal((await reopened.stats()).warnings.length, 1)
+  const taken = reopened.takeWarnings()
+  assert.equal(taken.length, 1)
+  assert.deepEqual((await reopened.stats()).warnings, [])
   const result = await reopened.list({ q: '恢复关键词' })
   assert.equal(result.total, 1)
   assert.equal(result.items[0].id, clip.id)

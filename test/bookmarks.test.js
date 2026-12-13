@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { parseBookmarksHtml } from '../src/bookmarks.js'
+import { MAX_BOOKMARKS, parseBookmarksHtml, parseBookmarksHtmlDetailed } from '../src/bookmarks.js'
 
 const html = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
@@ -37,4 +37,27 @@ test('parseBookmarksHtml keeps http links, folders and tags', () => {
 test('parseBookmarksHtml rejects empty or non-bookmark input', () => {
   assert.deepEqual(parseBookmarksHtml(''), [])
   assert.deepEqual(parseBookmarksHtml('<p>not a bookmark file</p>'), [])
+  assert.deepEqual(parseBookmarksHtmlDetailed(''), { bookmarks: [], total: 0 })
+})
+
+test('parseBookmarksHtmlDetailed keeps the full total beyond the cap', () => {
+  const links = Array.from(
+    { length: 600 },
+    (_, index) => `<DT><A HREF="https://example.com/bookmark-${index}">书签 ${index}</A>`,
+  ).join('\n')
+  const html600 = `<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p>${links}</DL><p>`
+
+  const detailed = parseBookmarksHtmlDetailed(html600)
+  assert.equal(detailed.bookmarks.length, MAX_BOOKMARKS)
+  assert.equal(detailed.bookmarks.length, 500)
+  assert.equal(detailed.total, 600)
+  assert.equal(parseBookmarksHtml(html600).length, MAX_BOOKMARKS)
+
+  const capped = parseBookmarksHtmlDetailed(html600, { limit: 10 })
+  assert.equal(capped.bookmarks.length, 10)
+  assert.equal(capped.total, 600)
+
+  const small = parseBookmarksHtmlDetailed(html)
+  assert.equal(small.bookmarks.length, 3)
+  assert.equal(small.total, 3)
 })

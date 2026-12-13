@@ -11,7 +11,7 @@ import {
   resolveAnnotations,
 } from './annotations.js'
 import { parseAiResult } from './ai.js'
-import { parseBookmarksHtml } from './bookmarks.js'
+import { MAX_BOOKMARKS, parseBookmarksHtmlDetailed } from './bookmarks.js'
 import { buildOpml, discoverFeedUrl, parseFeed, parseOpml } from './feed.js'
 import { buildEpub } from './epub.js'
 import { renderBrowserPage } from './browser.js'
@@ -555,6 +555,12 @@ export class ReadingInbox {
   }
 
   async init() {
+    if (this.config?.dirCollision) {
+      const { standard, legacy } = this.config.dirCollision
+      this.warnings.push(
+        `检测到两个数据目录都有内容（旧：${legacy}，新：${standard}），当前使用 ${this.dir}；如需旧库请设置 DSH_READING_INBOX_DIR`,
+      )
+    }
     await mkdir(this.clipsDir, { recursive: true })
     await mkdir(this.trashDir, { recursive: true })
     let recovered = false
@@ -570,17 +576,28 @@ export class ReadingInbox {
       }
       this._clips = [...byId.values()]
     } catch (error) {
+      let backupName = ''
+      let backupOk = false
       if (error?.code !== 'ENOENT') {
         const backup = `${this.indexPath}.corrupt-${Date.now()}`
-        await rename(this.indexPath, backup).catch(() => {})
-        this.warnings.push(`索引读取失败，已备份到 ${backup}：${error instanceof Error ? error.message : String(error)}`)
+        backupName = basename(backup)
+        backupOk = await rename(this.indexPath, backup).then(() => true).catch(() => false)
       }
       // index.json is a cache over clips/<id>/meta.json. Recover from the
       // per-clip metadata instead of presenting an empty library.
       this._clips = await this.rebuildIndexFromClips()
-      if (this._clips.length > 0) {
-        recovered = true
-        this.warnings.push(`已从 clips 目录恢复 ${this._clips.length} 篇文章的索引`)
+      recovered = this._clips.length > 0
+      if (error?.code !== 'ENOENT') {
+        const count = this._clips.length
+        if (!backupOk) {
+          this.warnings.push(count > 0
+            ? `索引损坏且备份失败；已从 clips 目录恢复 ${count} 篇文章`
+            : '索引损坏且备份失败；clips 目录中没有可恢复的文章')
+        } else {
+          this.warnings.push(count > 0
+            ? `索引损坏，已备份到 ${backupName}；已从 clips 目录恢复 ${count} 篇文章`
+            : `索引损坏，已备份到 ${backupName}；clips 目录中没有可恢复的文章`)
+        }
       }
     }
     this._byId = new Map(this._clips.map(item => [item.id, item]))
@@ -755,7 +772,16 @@ export class ReadingInbox {
   async readBody(id) {
     const meta = this._byId.get(id)
     if (meta === undefined) throw new Error(`找不到文章：${id}`)
-    return readFile(join(this.dir, meta.articlePath), 'utf8')
+    try {
+      return await readFile(join(this.dir, meta.articlePath), 'utf8')
+    } catch (error) {
+      if (error?.code === 'ENOENT') {
+        const missing = new Error('文章正文文件缺失，可在详情页重新抓取或删除')
+        missing.code = 'ARTICLE_MISSING'
+        throw missing
+      }
+      throw error
+    }
   }
 
   annotationPath(meta) {
@@ -1985,7 +2011,13 @@ export class ReadingInbox {
     try {
       const raw = await readFile(this.trashPath, 'utf8')
       const parsed = JSON.parse(raw)
-      const source = Array.isArray(parsed?.items) ? parsed.items : []
+      // JSON.parse alone is not enough: {} / [] / {items:null} must take the
+      // same backup-and-rebuild path as syntactically broken JSON, otherwise
+      // the directories on disk become orphans on the next trash write.
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.items)) {
+        throw new Error('回收站索引格式无效')
+      }
+      const source = parsed.items
       const seen = new Set()
       const result = []
       for (const item of source) {
@@ -2009,11 +2041,85 @@ export class ReadingInbox {
       }
       return result
     } catch (error) {
-      if (error?.code !== 'ENOENT') {
-        this.warnings.push(`回收站读取失败：${error instanceof Error ? error.message : String(error)}`)
+      if (error?.code === 'ENOENT') {
+        // A missing index with entries on disk can happen after an interrupted
+        // repair or a second process reading during the rename window. Rebuild
+        // instead of silently starting with an empty recycle bin.
+        const recovered = await this.recoverTrashEntries()
+        if (recovered.length === 0) return []
+        await writeJsonAtomic(this.trashPath, { version: 1, items: recovered }).catch(() => {})
+        this.warnings.push(`回收站索引缺失，已从 trash 目录恢复 ${recovered.length} 篇`)
+        return recovered
       }
+      // trash.json is an index over trash/<id>/meta.json. A corrupt index must
+      // not hide the trashed clips: back it up, rebuild the entries from the
+      // per-entry metadata, and write the repaired index back. readTrash runs
+      // before this._trash exists, so persistence is done here directly.
+      const backup = `${this.trashPath}.corrupt-${Date.now()}`
+      const backupOk = await rename(this.trashPath, backup).then(() => true).catch(() => false)
+      const recovered = await this.recoverTrashEntries()
+      await writeJsonAtomic(this.trashPath, { version: 1, items: recovered }).catch(() => {})
+      const backupName = basename(backup)
+      if (!backupOk) {
+        this.warnings.push(recovered.length > 0
+          ? `回收站索引损坏且备份失败；已恢复 ${recovered.length} 篇`
+          : '回收站索引损坏且备份失败；没有找到可恢复的条目')
+      } else {
+        this.warnings.push(recovered.length > 0
+          ? `回收站索引损坏，已备份到 ${backupName}；已恢复 ${recovered.length} 篇`
+          : `回收站索引损坏，已备份到 ${backupName}；没有找到可恢复的条目`)
+      }
+      return recovered
+    }
+  }
+
+  async recoverTrashEntries() {
+    let entries
+    try {
+      entries = await readdir(this.trashDir, { withFileTypes: true })
+    } catch {
       return []
     }
+    const seen = new Set()
+    const recovered = []
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      const id = safeClipId(entry.name)
+      if (id === null || seen.has(id)) continue
+      const metaPath = join(this.trashDir, id, 'meta.json')
+      let meta
+      try {
+        meta = JSON.parse(await readFile(metaPath, 'utf8'))
+      } catch {
+        continue
+      }
+      if (meta === null || typeof meta !== 'object' || Array.isArray(meta)) continue
+      if (meta.id !== id) continue
+      let deletedAt = nowIso()
+      try {
+        // The clip's own meta.json mtime is its last edit time, not the time
+        // it was trashed; using it would make retention purge freshly deleted
+        // clips. Prefer the deletion marker written by _moveToTrash, and for
+        // older entries default to now so they survive the next purge.
+        const recorded = Date.parse((await readFile(join(this.trashDir, id, 'deleted-at'), 'utf8')).trim())
+        if (!Number.isNaN(recorded)) deletedAt = new Date(recorded).toISOString()
+      } catch {
+        // No deletion marker: keep the safe nowIso() fallback.
+      }
+      seen.add(id)
+      recovered.push({
+        id,
+        title: String(meta.title ?? '').slice(0, 300),
+        url: String(meta.url ?? '').slice(0, 2_000),
+        site: String(meta.site ?? '').slice(0, 200),
+        tags: normalizeTags(meta.tags),
+        status: STATUSES.has(meta.status) ? meta.status : 'unread',
+        wordCount: Number.isInteger(meta.wordCount) ? meta.wordCount : 0,
+        excerpt: String(meta.excerpt ?? '').slice(0, 240),
+        deletedAt,
+      })
+    }
+    return recovered
   }
 
   async writeTrash() {
@@ -2031,6 +2137,10 @@ export class ReadingInbox {
     const target = join(this.trashDir, meta.id)
     if (await pathExists(target)) throw new Error(`回收站里已有同 ID 的条目：${meta.id}`)
     await rename(join(this.clipsDir, meta.id), target)
+    // Record the deletion time next to the moved clip: trash.json can be
+    // rebuilt, but the clip directory's own meta.json mtime is the clip's
+    // edit time, not the time it was trashed.
+    await writeFile(join(target, 'deleted-at'), `${deletedAt}\n`, 'utf8').catch(() => {})
     this._clips = this._clips.filter(item => item.id !== meta.id)
     this._byId.delete(meta.id)
     this.rebuildUrlIndex()
@@ -2836,8 +2946,8 @@ export class ReadingInbox {
 
   async importBookmarks(html) {
     await this.ready()
-    const bookmarks = parseBookmarksHtml(html)
-    if (bookmarks.length === 0) throw new Error('没有找到可导入的书签链接')
+    const { bookmarks, total } = parseBookmarksHtmlDetailed(html)
+    if (total === 0) throw new Error('没有找到可导入的书签链接')
     let imported = 0
     let skipped = 0
     const errors = []
@@ -2862,7 +2972,14 @@ export class ReadingInbox {
       }
     }
     if (imported > 0) await this.persist()
-    return { imported, skipped, errors, total: bookmarks.length }
+    return {
+      imported,
+      skipped,
+      errors,
+      total,
+      truncated: total > bookmarks.length,
+      limit: MAX_BOOKMARKS,
+    }
   }
 
   async importReadingList(text, filename = '') {
@@ -3772,8 +3889,17 @@ export class ReadingInbox {
     await this.ready()
     const meta = this._byId.get(String(id))
     if (meta === undefined) throw new Error(`找不到文章：${id}`)
-    const body = await this.readBody(meta.id)
-    const annotations = await this.listAnnotations(meta.id, body)
+    let body = ''
+    let bodyMissing = false
+    try {
+      body = await this.readBody(meta.id)
+    } catch (error) {
+      if (error?.code !== 'ARTICLE_MISSING') throw error
+      bodyMissing = true
+    }
+    const annotations = bodyMissing
+      ? []
+      : await this.listAnnotations(meta.id, body).catch(() => [])
     const collectionIds = normalizeCollectionIds(meta.collectionIds)
     const translation = await readFile(join(this.clipsDir, meta.id, 'translation.md'), 'utf8').catch(() => '')
     return {
@@ -3783,13 +3909,18 @@ export class ReadingInbox {
       collections: this._collections
         .filter(collection => collectionIds.includes(collection.id))
         .map(collection => ({ id: collection.id, name: collection.name })),
-      annotationCount: annotations.length,
+      // Without article.md the annotations cannot be anchored/read, but the
+      // stored count is still real; do not report it as zero.
+      annotationCount: bodyMissing
+        ? (Number.isInteger(meta.annotationCount) ? meta.annotationCount : 0)
+        : annotations.length,
       fetching: meta.bookmark === true
         && typeof meta.fetchStartedAt === 'string'
         && meta.fetchStartedAt !== '',
       fetchError: String(meta.fetchError ?? '').slice(0, 500),
+      bodyMissing,
       content: body,
-      html: renderMarkdown(body),
+      html: bodyMissing ? '' : renderMarkdown(body),
       translation: translation.trim(),
       translationHtml: translation.trim() === '' ? '' : renderMarkdown(translation),
       translationMeta: meta.translation !== null && typeof meta.translation === 'object'
@@ -3823,6 +3954,13 @@ export class ReadingInbox {
       hasMore: nextOffset < body.length,
       annotations: await this.listAnnotations(meta.id, body),
     }
+  }
+
+  async getNote(id) {
+    await this.ready()
+    const meta = this._byId.get(String(id))
+    if (meta === undefined) throw new Error(`找不到文章：${id}`)
+    return { id: meta.id, note: String(meta.note ?? '') }
   }
 
   async saveNote(id, text) {
@@ -4022,6 +4160,16 @@ export class ReadingInbox {
     }
   }
 
+  /**
+   * Return the warnings accumulated since the last call and clear them, so a
+   * long-lived UI does not re-show the same startup problem on every refresh.
+   */
+  takeWarnings() {
+    const warnings = [...this.warnings]
+    this.warnings = []
+    return warnings
+  }
+
   async stats() {
     await this.ready()
     const counts = { all: this._clips.length, unread: 0, reading: 0, read: 0, archived: 0 }
@@ -4088,7 +4236,9 @@ export class ReadingInbox {
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .slice(0, 10)
         .map(([name, count]) => ({ name, count })),
-      warnings: this.warnings,
+      // Internal readers (listTags, reading_stats) also call stats(); only the
+      // HTTP /api/stats handler drains the warnings with takeWarnings().
+      warnings: [...this.warnings],
     }
   }
 
@@ -4353,11 +4503,28 @@ export class ReadingInbox {
     const exportsDir = join(this.dir, 'exports')
     const stamp = new Date().toISOString().slice(0, 10)
     const path = join(exportsDir, `auto-backup-${stamp}.json`)
-    if (await pathExists(path)) return { backedUp: false, reason: 'already-exists', path }
-    const bundle = await this.exportBundle({ includeOriginal: false })
+    const marker = `${path}.incomplete`
+    if (await pathExists(path) && !await pathExists(marker)) {
+      return { backedUp: false, reason: 'already-exists', path }
+    }
     await mkdir(exportsDir, { recursive: true })
+    // Write the marker BEFORE the snapshot. If the process dies between the
+    // two writes, the next startup sees the marker and retries instead of
+    // treating a partial snapshot as today's complete backup.
+    await writeFile(marker, `${JSON.stringify({ startedAt: nowIso() })}\n`, 'utf8')
+    const bundle = await this.exportBundle({ includeOriginal: false })
     const text = `${JSON.stringify(bundle, null, 2)}\n`
     await writeJsonAtomic(path, bundle)
+    if (bundle.skipped.length > 0) {
+      // A snapshot with skipped articles is not final: keep the marker so the
+      // next run retries instead of treating today's partial backup as final.
+      await writeFile(marker, `${JSON.stringify({
+        skippedAt: nowIso(),
+        skippedCount: bundle.skipped.length,
+      })}\n`, 'utf8')
+    } else {
+      await rm(marker, { force: true })
+    }
     const keep = Math.max(1, Number(this.config.autoBackupKeep) || 7)
     const files = (await readdir(exportsDir).catch(() => []))
       .filter(name => /^auto-backup-\d{4}-\d{2}-\d{2}\.json$/.test(name))
@@ -4371,6 +4538,9 @@ export class ReadingInbox {
       bytes: Buffer.byteLength(text, 'utf8'),
       sha256: createHash('sha256').update(text).digest('hex'),
       clips: bundle.clips.length,
+      incomplete: bundle.skipped.length > 0,
+      skippedCount: bundle.skipped.length,
+      skipped: bundle.skipped,
     }
   }
 
@@ -4390,6 +4560,8 @@ export class ReadingInbox {
       bytes: Buffer.byteLength(text, 'utf8'),
       sha256: createHash('sha256').update(text).digest('hex'),
       clips: bundle.clips.length,
+      skippedCount: bundle.skipped.length,
+      skipped: bundle.skipped,
     }
   }
 
@@ -4543,13 +4715,26 @@ export class ReadingInbox {
   async exportBundle(options = {}) {
     await this.ready()
     const clips = []
+    const skipped = []
     const ids = Array.isArray(options.ids) && options.ids.length > 0
       ? new Set(options.ids.map(value => String(value)))
       : null
     for (const meta of this._clips) {
       if (ids !== null && !ids.has(meta.id)) continue
-      const article = await this.readBody(meta.id).catch(() => '')
-      if (article === '') continue
+      let article = ''
+      let skipMessage = ''
+      try {
+        article = await this.readBody(meta.id)
+        if (article === '') skipMessage = '文章正文为空'
+      } catch (error) {
+        skipMessage = error instanceof Error ? error.message : String(error)
+      }
+      if (skipMessage !== '') {
+        // Surface unreadable articles in the bundle instead of dropping them
+        // silently, so a backup reports what it could not save.
+        skipped.push({ id: meta.id, title: String(meta.title ?? '').slice(0, 300), message: skipMessage })
+        continue
+      }
       const annotations = await this.readAnnotations(meta)
       const item = { meta: exportMeta(meta), article, annotations }
       const translation = await readFile(join(this.clipsDir, meta.id, 'translation.md'), 'utf8').catch(() => '')
@@ -4563,6 +4748,7 @@ export class ReadingInbox {
       version: 1,
       exportedAt: nowIso(),
       clips,
+      skipped,
       views: await this.readViews(),
       collections: this._collections.map(collection => ({ ...collection })),
       feeds: this._feeds.map(feed => ({ ...feed })),

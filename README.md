@@ -132,7 +132,7 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.148.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.149.0`。
 
 直接从 GitHub 安装：
 
@@ -263,7 +263,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 
 | 变量 | 默认值 | 含义 |
 | --- | --- | --- |
-| `DSH_READING_INBOX_DIR` | `~/.dsh/reading-inbox` | 数据目录；旧 `~/.dsh-reading-inbox` 会自动兼容 |
+| `DSH_READING_INBOX_DIR` | `~/.dsh/reading-inbox` | 数据目录；旧 `~/.dsh-reading-inbox` 在新目录还没有数据时自动兼容 |
 | `DSH_READING_INBOX_TIMEOUT_MS` | `20000` | 单次抓取超时 |
 | `DSH_READING_INBOX_MAX_BYTES` | `5242880` | 单页最大字节数（5 MB） |
 | `DSH_READING_INBOX_MAX_MARKDOWN_CHARS` | `400000` | 单篇 Markdown 最大字符数，超出截断并标记 |
@@ -316,7 +316,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 
 `index.json` 是文章元数据索引，`search-index.json` 只是可再生的检索缓存（删除后下次启动会自动重建）。可以直接备份整个目录，或只同步 `clips/` 和 `index.json`；只同步这两项也能恢复。
 
-新安装默认使用 `~/.dsh/reading-inbox`。如果检测到旧的 `~/.dsh-reading-inbox`，且新目录还没有 `index.json`，插件会自动继续使用旧目录；想主动迁移时，把旧目录移动/重命名为 `~/.dsh/reading-inbox` 即可，或设置 `DSH_READING_INBOX_DIR`。
+新安装默认使用 `~/.dsh/reading-inbox`。只要新目录还没有数据（没有 `index.json` 也没有 `clips/`），而旧的 `~/.dsh-reading-inbox` 有数据，插件就会继续使用旧目录。两个目录都有数据时优先使用新目录，并在顶栏提示一次；想明确选择哪一个，设置 `DSH_READING_INBOX_DIR`。主动迁移时，把旧目录的内容合并到 `~/.dsh/reading-inbox` 即可。
 
 ## 安全与边界
 
@@ -358,7 +358,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 271 个测试（4 项真实浏览器测试默认跳过，设置 DSH_READING_INBOX_TEST_BROWSER=1 运行）：提取、渲染、SSRF/DNS 校验、浏览器渲染回退与重定向/Worker 防护、批注锚定、存储竞态、检索（含批注检索）、搜索索引缓存/损坏恢复、数据目录兼容、证据段落切分与排序/预算、深链与引用渲染、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出、归档版本与修复、回收站、批量操作、选中导出、阅读工具批注返回、扩展清单/一键剪藏/图标/健康检查、客户端 bundle、复制引用 UI
+npm test               # 293 个测试（4 项真实浏览器测试默认跳过，设置 DSH_READING_INBOX_TEST_BROWSER=1 运行）：提取、渲染、SSRF/DNS 校验、浏览器渲染回退与重定向/Worker 防护、批注锚定、存储竞态、检索（含批注检索）、搜索索引缓存/损坏恢复、数据目录兼容与冲突提示、证据段落切分与排序/预算、深链与引用渲染、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入与截断提示、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出与跳过正文报告、自动备份补全、归档版本与修复、回收站损坏恢复、批量操作、选中导出、笔记追加与原笔记替换提示、阅读工具批注返回、扩展清单/一键剪藏/图标/健康检查/断连与受限页提示、客户端 bundle、复制引用 UI、面板失败重试与输入框 Esc 保护
 npm run verify         # 端到端自检
 npm run demo:gif       # 重新生成 docs/demo.gif
 npm run store:assets   # 重新生成扩展图标、商店截图和宣传图
@@ -378,7 +378,7 @@ npm run package:extension # 生成 dist/dsh-reading-inbox-extension-<version>.zi
 
 ## 限制与 Roadmap
 
-当前版本是 0.148.0，刻意不做大而全：
+当前版本是 0.149.0，刻意不做大而全：
 
 - [x] 检索索引持久化：`search-index.json` 只重建变更文章，启动加载缓存；`index.json` 损坏时从 `clips/*/meta.json` 自动恢复。
 - [x] 扩展工具栏一键剪藏与 `Ctrl+Shift+Y` 快捷键；设置仍可从工具栏右键菜单进入。

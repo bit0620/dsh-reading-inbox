@@ -43,6 +43,36 @@ test('extension ships valid 16/32/48/128 icons', async () => {
   }
 })
 
+test('extension reports an unreachable inbox in place instead of opening a tab', async () => {
+  const source = await readFile(new URL('../extension/background.js', import.meta.url), 'utf8')
+  assert.match(source, /INBOX_UNREACHABLE/)
+  assert.match(source, /error\?\.code === 'INBOX_UNREACHABLE'/)
+  assert.match(source, /throw error/)
+  assert.match(source, /typeof AbortSignal !== 'undefined' && typeof AbortSignal\.timeout === 'function'/)
+  assert.match(source, /AbortSignal\.timeout\(30_000\)/)
+  // The network branch returns before the URL-fallback tab creation.
+  const networkBranch = source.slice(source.indexOf("error?.code === 'INBOX_UNREACHABLE'"))
+  assert.match(networkBranch.slice(0, networkBranch.indexOf('}')), /flashError\(UNREACHABLE_TITLE\)/)
+  assert.match(networkBranch.slice(0, networkBranch.indexOf('}')), /return/)
+})
+
+test('extension flashes error states through the action title', async () => {
+  const source = await readFile(new URL('../extension/background.js', import.meta.url), 'utf8')
+  assert.match(source, /const DEFAULT_ACTION_TITLE = '保存当前页面到阅读箱'/)
+  assert.match(source, /async function resetActionTitle\(\)/)
+  assert.match(source, /async function flashError\(title\)/)
+  assert.match(source, /chrome\.action\.setTitle/)
+  assert.match(source, /await resetActionTitle\(\)/)
+  assert.match(source, /await flashError\(UNREACHABLE_TITLE\)/)
+  assert.match(source, /await flashError\(UNSUPPORTED_PAGE_TITLE\)/)
+  // A timeout is not proof that the inbox is down: only TypeError (network
+  // refusal) may suppress the URL fallback.
+  assert.match(source, /error\?\.name === 'TimeoutError'/)
+  assert.match(source, /AbortSignal\.timeout\(30_000\)/)
+  assert.match(source, /阅读箱未连接，请确认 DSH 正在运行/)
+  assert.match(source, /这个页面不支持剪藏；请复制正文后用“粘贴文本”保存/)
+})
+
 test('extension accepts only loopback inbox addresses', () => {
   assert.equal(normalizeBaseUrl('http://127.0.0.1:4191'), 'http://127.0.0.1:4191/dsh-reading-inbox/')
   assert.equal(normalizeBaseUrl('http://localhost:4191/dsh-reading-inbox'), 'http://localhost:4191/dsh-reading-inbox/')
@@ -52,6 +82,9 @@ test('extension accepts only loopback inbox addresses', () => {
   )
   assert.equal(normalizeBaseUrl('http://192.168.1.5:4191'), '')
   assert.equal(normalizeBaseUrl('https://example.com/dsh-reading-inbox/'), '')
+  // Not in manifest host_permissions; rejecting it here avoids a false
+  // "unreachable" diagnosis later.
+  assert.equal(normalizeBaseUrl('http://[::1]:4191'), '')
   assert.equal(normalizeBaseUrl('not a url'), '')
 })
 
@@ -87,6 +120,7 @@ test('extension action saves the rendered DOM and falls back to the URL flow', a
   const createdTabs = []
   const fetched = []
   const badges = []
+  const titles = []
   let optionsOpened = 0
 
   globalThis.chrome = {
@@ -98,6 +132,7 @@ test('extension action saves the rendered DOM and falls back to the URL flow', a
     action: {
       onClicked: { addListener(listener) { actionListeners.push(listener) } },
       async setBadgeText({ text }) { badges.push(text) },
+      async setTitle({ title }) { titles.push(title) },
     },
     contextMenus: {
       removeAll(callback) { callback() },
@@ -149,12 +184,58 @@ test('extension action saves the rendered DOM and falls back to the URL flow', a
     assert.equal(createdTabs.length, 1)
     assert.match(createdTabs[0].url, /\?clip=https%3A%2F%2Fexample.com%2Frestricted/)
 
+    // A network failure is reported in place (badge + title), without opening
+    // a tab that would hit the same unreachable inbox.
+    chrome.scripting.executeScript = async () => [{
+      result: {
+        html: '<html><body>Rendered page</body></html>',
+        title: '示例页面',
+        url: 'https://example.com/article',
+      },
+    }]
+    globalThis.fetch = async () => { throw new TypeError('Failed to fetch') }
+    await actionListeners[0]({ id: 3, url: 'https://example.com/article', title: '示例页面' })
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.equal(createdTabs.length, 1)
+    assert.equal(badges.at(-1), '!')
+    assert.equal(titles.at(-1), '阅读箱未连接，请确认 DSH 正在运行')
+
+    // Unsupported pages explain how to clip instead of silently returning.
+    await actionListeners[0]({ id: 4, url: 'chrome://extensions', title: '扩展程序' })
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.equal(createdTabs.length, 1)
+    assert.equal(badges.at(-1), '!')
+    assert.equal(titles.at(-1), '这个页面不支持剪藏；请复制正文后用“粘贴文本”保存')
+
     await menuListeners[0]({ menuItemId: 'inbox-options' }, {})
     assert.equal(optionsOpened, 1)
 
-    // flashBadge clears the badge after 3 s; let those timers finish before
-    // removing the chrome mock so they do not throw after the test ends.
-    await new Promise(resolve => setTimeout(resolve, 3_100))
+    // The context-menu page clip takes the same in-place unreachable path.
+    const tabsBeforeMenu = createdTabs.length
+    await menuListeners[0]({ menuItemId: 'inbox-page' }, { id: 5, url: 'https://example.com/article', title: '示例页面' })
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.equal(createdTabs.length, tabsBeforeMenu)
+    assert.equal(badges.at(-1), '!')
+    assert.equal(titles.at(-1), '阅读箱未连接，请确认 DSH 正在运行')
+
+    // A timeout is not a network refusal: the URL fallback still opens so the
+    // user can retry in the UI.
+    globalThis.fetch = async () => {
+      const timeout = new Error('timeout')
+      timeout.name = 'TimeoutError'
+      throw timeout
+    }
+    await actionListeners[0]({ id: 6, url: 'https://example.com/article', title: '示例页面' })
+    await new Promise(resolve => setTimeout(resolve, 30))
+    assert.equal(createdTabs.length, tabsBeforeMenu + 1)
+    assert.match(createdTabs.at(-1).url, /\?clip=https%3A%2F%2Fexample.com%2Farticle/)
+
+    // flashError clears the badge and restores the default action title after
+    // 6 s; let those timers finish before removing the chrome mock so they do
+    // not throw after the test ends.
+    await new Promise(resolve => setTimeout(resolve, 6_200))
+    assert.equal(badges.at(-1), '')
+    assert.equal(titles.at(-1), '保存当前页面到阅读箱')
   } finally {
     delete globalThis.chrome
     delete globalThis.fetch

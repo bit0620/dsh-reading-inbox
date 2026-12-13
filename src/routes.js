@@ -199,7 +199,10 @@ async function handleApi(req, res, url, inbox) {
 
   if (segments[0] === 'stats' && segments.length === 1) {
     if (method !== 'GET') return writeError(res, 405, 'method not allowed')
-    return writeJson(res, 200, { ok: true, ...(await inbox.stats()) })
+    const stats = await inbox.stats()
+    // Other internal readers (listTags, reading_stats) also call stats(); only
+    // the HTTP stats response may consume the one-time startup warnings.
+    return writeJson(res, 200, { ok: true, ...stats, warnings: inbox.takeWarnings() })
   }
 
   if (segments[0] === 'review' && segments.length === 1) {

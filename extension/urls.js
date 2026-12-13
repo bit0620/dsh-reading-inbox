@@ -1,4 +1,7 @@
-const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
+// Keep this in sync with manifest host_permissions. [::1] is intentionally not
+// accepted: the manifest grants 127.0.0.1/localhost only, and accepting an
+// address the extension cannot fetch would surface as a false "unreachable".
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost'])
 
 /**
  * Normalize the user's inbox address to the plugin prefix. Only loopback hosts

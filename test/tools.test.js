@@ -24,6 +24,7 @@ function collectTools() {
   const clipCalls = []
   let feedFullText = false
   let feedTitle = '测试订阅'
+  let storedNote = ''
   registerTools({
     tools: {
       register(definition) {
@@ -153,8 +154,12 @@ function collectTools() {
           errors: [],
         }
       },
+      async getNote(id) {
+        return { id, note: storedNote }
+      },
       async saveNote(id, note) {
-        return { id, note }
+        storedNote = String(note ?? '').trim()
+        return { id, note: storedNote }
       },
       async listTags() {
         return [{ name: '旧标签', count: 2 }]
@@ -460,10 +465,12 @@ test('reading_export and reading_import expose file-first backup tools', async (
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-tools-transfer-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))
   const tools = new Map()
+  const exportCalls = []
   const inbox = {
     dir,
     async exportBundle(options) {
-      return { clips: [{ meta: { id: 'clip-1' }, article: '正文' }], views: [], collections: [], options }
+      exportCalls.push(options)
+      return { clips: [{ meta: { id: 'clip-1' }, article: '正文' }], views: [], collections: [], skipped: [] }
     },
     async exportAllMarkdown() { return '# 备份' },
     async export(id) { return { markdown: `# ${id}` } },
@@ -478,10 +485,39 @@ test('reading_export and reading_import expose file-first backup tools', async (
 
   const exportTool = tools.get('reading_export')
   assert.ok(exportTool)
+  assert.match(exportTool.description, /omits original\.html snapshots/)
+  assert.match(exportTool.description, /includeOriginal:true for full backups or migration/)
+  assert.ok(exportTool.output.schema.required.includes('skippedCount'))
+  assert.ok(exportTool.output.schema.required.includes('skipped'))
+  assert.ok(exportTool.output.schema.required.includes('includeOriginal'))
   const exported = await exportTool.execute({ format: 'json', includeOriginal: true }, {})
   assert.equal(exported.ok, true)
   assert.equal(exported.clips, 1)
+  assert.equal(exported.skippedCount, 0)
+  assert.deepEqual(exported.skipped, [])
+  assert.equal(exported.includeOriginal, true)
+  assert.deepEqual(exportCalls.at(-1), { includeOriginal: true })
   assert.ok((await readFile(exported.path, 'utf8')).includes('clip-1'))
+  const exportedText = exportTool.output.render({}, exported)[0].text
+  assert.match(exportedText, /原文存档：已包含/)
+  assert.match(exportedText, /sha256: [a-f0-9]{64}/)
+  assert.doesNotMatch(exportedText, /正文读取失败/)
+
+  const plain = await exportTool.execute({ format: 'json' }, {})
+  assert.equal(plain.includeOriginal, false)
+  assert.deepEqual(exportCalls.at(-1), { includeOriginal: false })
+  assert.match(
+    exportTool.output.render({}, plain)[0].text,
+    /原文存档：未包含（完整备份\/迁移请加 includeOriginal:true）/,
+  )
+  assert.match(
+    exportTool.output.render({}, { ...plain, skippedCount: 2 })[0].text,
+    /注意：2 篇正文读取失败，未写入备份/,
+  )
+  assert.match(
+    exportTool.output.render({ format: 'markdown' }, { ...plain, format: 'markdown', includeOriginal: false })[0].text,
+    /Markdown 格式不包含 original.html/,
+  )
 
   const importTool = tools.get('reading_import')
   assert.ok(importTool)
@@ -653,16 +689,60 @@ test('reading_stats summarizes the inbox', async () => {
   assert.match(tool.output.render({}, stats)[0].text, /120 字/)
 })
 
-test('reading_note saves and clears an article note', async () => {
+test('reading_note saves, appends and clears an article note', async () => {
   const tool = collectTools().get('reading_note')
   assert.ok(tool)
+  assert.deepEqual(tool.parameters.properties.mode.enum, ['replace', 'append'])
+  assert.match(tool.description, /REPLACES the whole existing note/)
+  assert.ok(tool.output.schema.required.includes('previousLength'))
+
   const saved = await tool.execute({ id: 'clip-1', note: '我的笔记' }, {})
   assert.equal(saved.note, '我的笔记')
-  assert.match(tool.output.render({}, saved)[0].text, /已保存文章笔记/)
+  assert.equal(saved.previousLength, 0)
+  assert.match(tool.output.render({}, saved)[0].text, /已保存文章笔记（4 字）/)
+
+  const appended = await tool.execute({ id: 'clip-1', note: ' 追加一句 ', mode: 'append' }, {})
+  assert.equal(appended.note, '我的笔记\n追加一句')
+  assert.equal(appended.previousLength, 4)
+  assert.match(
+    tool.output.render({ mode: 'append' }, appended)[0].text,
+    /已追加笔记（原 4 字 → 新 9 字）/,
+  )
+
+  const replaced = await tool.execute({ id: 'clip-1', note: '整篇重写' }, {})
+  assert.equal(replaced.note, '整篇重写')
+  assert.equal(replaced.previousLength, 9)
+  assert.match(
+    tool.output.render({}, replaced)[0].text,
+    /已替换原笔记（原 9 字 → 新 4 字）/,
+  )
+
   const cleared = await tool.execute({ id: 'clip-1', note: '' }, {})
   assert.equal(cleared.note, '')
+  assert.equal(cleared.previousLength, 4)
   assert.match(tool.output.render({}, cleared)[0].text, /已清空文章笔记/)
+
+  const fresh = collectTools().get('reading_note')
+  const appendedFresh = await fresh.execute({ id: 'clip-2', note: '第一句', mode: 'append' }, {})
+  assert.equal(appendedFresh.note, '第一句')
+  assert.equal(appendedFresh.previousLength, 0)
+  assert.match(
+    fresh.output.render({ mode: 'append' }, appendedFresh)[0].text,
+    /已追加笔记（原 0 字 → 新 3 字）/,
+  )
+
   await assert.rejects(() => tool.execute({ id: 'clip-1' }, {}), /requires `note`/)
+  await assert.rejects(() => tool.execute({ id: 'clip-1', note: 'x', mode: 'APPEND' }, {}), /mode 只能是/)
+  await assert.rejects(() => tool.execute({ id: 'clip-1', note: '   ', mode: 'append' }, {}), /不能只有空白/)
+  await assert.rejects(
+    () => tool.execute({ id: 'clip-1', note: 'x'.repeat(20_001) }, {}),
+    /20000 字上限/,
+  )
+  // CRLF text is measured after normalization; a raw 20,004-char note that
+  // becomes 15,003 chars on disk is accepted.
+  const crlf = await tool.execute({ id: 'clip-1', note: 'ab\r\n'.repeat(5_001) }, {})
+  assert.ok(crlf.note.length > 14_000)
+  assert.doesNotMatch(crlf.note, /\r/)
 })
 
 test('reading_report returns the weekly report markdown', async () => {

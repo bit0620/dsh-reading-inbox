@@ -447,8 +447,13 @@ async function loadStats() {
     state.stats = data
     updateTabs()
     renderTagSuggestions()
-    if (data.warnings?.length) toast(data.warnings[0], true)
+    // Store warnings arrive once; surface them together as one neutral toast.
+    if (Array.isArray(data.warnings) && data.warnings.length > 0) toast(data.warnings.join('；'))
+    // A failed load while the panel was open must clear its error state as soon
+    // as any later load succeeds (mark read, clip, note save, feed refresh...).
+    if (state.statsOpen) renderStatsPanel()
   } catch (error) {
+    if (els.stats) els.stats.textContent = '统计加载失败，点“统计”重试'
     toast(error.message, true)
   }
 }
@@ -1636,6 +1641,24 @@ function renderHighlights() {
   }).join('')
 }
 
+// Render a failure block with a retry button using DOM APIs so error text is
+// never treated as markup.
+function renderPanelRetry(container, message, retry) {
+  if (container === null || container === undefined) return
+  const box = document.createElement('div')
+  box.className = 'panel-retry'
+  const text = document.createElement('span')
+  text.className = 'panel-retry-message'
+  text.textContent = message
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'button small'
+  button.textContent = '重试'
+  button.addEventListener('click', () => { void retry() })
+  box.append(text, button)
+  container.replaceChildren(box)
+}
+
 async function loadHighlights() {
   if (!els.highlightsList) return
   if (els.highlightsSummary) els.highlightsSummary.textContent = '加载中…'
@@ -1645,7 +1668,8 @@ async function loadHighlights() {
     renderHighlights()
   } catch (error) {
     toast(error.message, true)
-    if (els.highlightsList) els.highlightsList.innerHTML = '<div class="highlight-empty">加载高亮失败。</div>'
+    if (els.highlightsSummary) els.highlightsSummary.textContent = '加载失败'
+    renderPanelRetry(els.highlightsList, error.message || '加载高亮失败，请重试', loadHighlights)
   }
 }
 
@@ -1711,6 +1735,26 @@ async function openHighlight(clipId, annotationId) {
 
 function renderStatsPanel() {
   if (!els.statsPanel) return
+  // A failed /stats load leaves state.stats null; show a retry hint instead of
+  // rendering zeros as though they were real data.
+  if (state.stats === null) {
+    if (els.statsSummary) els.statsSummary.textContent = '统计加载失败，请重试'
+    if (els.statsGrid) {
+      const retry = document.createElement('button')
+      retry.type = 'button'
+      retry.className = 'button small'
+      retry.textContent = '重试'
+      retry.addEventListener('click', async () => {
+        await loadStats()
+        renderStatsPanel()
+      })
+      els.statsGrid.replaceChildren(retry)
+    }
+    if (els.statsActivity) els.statsActivity.replaceChildren()
+    if (els.statsTags) els.statsTags.replaceChildren()
+    if (els.statsSites) els.statsSites.replaceChildren()
+    return
+  }
   const data = state.stats ?? {}
   if (els.statsSummary) {
     const goal = Number(data.dailyGoal) || 3
@@ -1813,7 +1857,7 @@ function setShortcutsOpen(open) {
 
 function maybeShowOnboarding() {
   if (onboardingDismissed() || state.items.length > 0) return
-  if (state.selected !== null || deepLinkPending) return
+  if (state.selected !== null || deepLinkPending || clipDeepLinkPending) return
   const params = new URLSearchParams(window.location.search)
   if (params.has('clip') || params.has('text') || params.has('open')) return
   void setOnboardingOpen(true)
@@ -1881,6 +1925,8 @@ async function loadReview(options = {}) {
     renderReview(data)
   } catch (error) {
     toast(error.message, true)
+    if (els.reviewSummary) els.reviewSummary.textContent = '加载失败'
+    renderPanelRetry(els.reviewList, error.message || '加载失败，请重试', loadReview)
   }
 }
 
@@ -2462,6 +2508,7 @@ function renderDetail() {
     : ''
   const fetching = item.fetching === true
   const fetchError = typeof item.fetchError === 'string' ? item.fetchError.trim() : ''
+  const bodyMissing = item.bodyMissing === true
   const bookmarkNote = item.bookmark
     ? (fetching
         ? '<p class="article-note bookmark-note" role="status" aria-live="polite">正在后台抓取正文…</p>'
@@ -2469,8 +2516,14 @@ function renderDetail() {
             ? `<p class="article-note bookmark-note" role="alert">正文抓取失败：${escapeHtml(fetchError)}</p>`
             : '<p class="article-note bookmark-note">这是占位条目，正文尚未抓取。稍等片刻，或点“抓取正文”重试。</p>'))
     : ''
-  const fetchButton = item.bookmark && item.url
-    ? `<button type="button" class="button primary" data-action="fetch"${fetching ? ' aria-busy="true"' : ''}>${fetching ? '抓取中…' : (fetchError !== '' ? '重试抓取' : '抓取正文')}</button>`
+  const bodyMissingNote = bodyMissing
+    ? '<p class="article-note body-missing-note" role="alert">正文文件缺失，可能被同步工具或手动清理删除。可点“重新抓取正文”（有原文链接时）或删除这篇文章。</p>'
+    : ''
+  const fetchButton = (item.bookmark || bodyMissing) && item.url
+    ? `<button type="button" class="button primary" data-action="fetch"${fetching ? ' aria-busy="true"' : ''}>${fetching ? '抓取中…' : (bodyMissing ? '重新抓取正文' : (fetchError !== '' ? '重试抓取' : '抓取正文'))}</button>`
+    : ''
+  const copyButton = typeof item.url === 'string' && item.url !== ''
+    ? '<button type="button" class="button" data-action="copy">复制链接</button>'
     : ''
   const itemCollectionIds = Array.isArray(item.collectionIds) ? item.collectionIds : []
   const itemCollections = state.collections.filter(collection => itemCollectionIds.includes(collection.id))
@@ -2528,7 +2581,7 @@ function renderDetail() {
         ${hasProgress ? '<button type="button" class="button" data-action="reset-progress">重置进度</button>' : ''}
         <button type="button" class="button" data-action="archive" aria-keyshortcuts="a">${item.status === 'archived' ? '移出归档' : '归档'}</button>
         <button type="button" class="button" data-action="pin" aria-keyshortcuts="p">${item.pinned ? '取消置顶' : '置顶'}</button>
-        <button type="button" class="button" data-action="copy">复制链接</button>
+        ${copyButton}
         <button type="button" class="button" data-action="copy-markdown">复制 Markdown</button>
         ${enrichButton}
         ${translationButton}
@@ -2598,6 +2651,7 @@ function renderDetail() {
       </div>
     </div>
     ${bookmarkNote}
+    ${bodyMissingNote}
     ${summaryBlock}
     ${translationNote}
     <article class="article">${showingTranslation ? translationHtml : item.html}${truncated}</article>
@@ -3145,8 +3199,22 @@ async function select(id, options = {}) {
     }
     const data = await api(`/items/${encodeURIComponent(id)}`)
     const changed = previousId !== data.item.id
+    // Re-rendering the same article (mark read/archive/pin, list click, mobile
+    // reopen) must not discard an unsaved note draft. Capture it only for the
+    // same article, right before state.selected is replaced; switching to a
+    // different article already confirmed above and never restores.
+    const draftEditor = els.detail?.querySelector('#article-note')
+    const keepDraft = previousId === id && noteIsDirty()
+      ? draftEditor?.value ?? null
+      : null
     state.selected = data.item
     renderDetail()
+    if (keepDraft !== null) {
+      const editor = els.detail.querySelector('#article-note')
+      if (editor !== null) editor.value = keepDraft
+      const status = els.detail.querySelector('#note-status')
+      if (status !== null) status.textContent = '未保存'
+    }
     updateSelectedInList()
     els.layout.classList.add('detail-open')
     void loadRelated(data.item.id)
@@ -3992,12 +4060,18 @@ function hideBookmarkletPanel() {
   if (els.bookmarkletPanel) els.bookmarkletPanel.hidden = true
 }
 
+// Set when a ?clip= deep link is being consumed. consumeClipParam strips the
+// query string before the async onboarding check runs, so maybeShowOnboarding
+// needs this flag to know a clip is still in flight.
+let clipDeepLinkPending = false
+
 function consumeClipParam() {
   const params = new URLSearchParams(location.search)
   const clip = params.get('clip')
   if (clip === null || clip.trim() === '') return
   const title = params.get('title') ?? ''
   const selection = params.get('selection') ?? ''
+  clipDeepLinkPending = true
   history.replaceState({}, '', location.pathname)
   if (selection.trim() !== '') {
     showTextPanel()
@@ -4113,7 +4187,9 @@ async function backupNow() {
       method: 'POST',
       body: JSON.stringify({ includeOriginal: false }),
     })
-    toast(`已备份 ${data.clips} 篇到 ${data.relativePath}`)
+    const skipped = Number(data.skippedCount) || 0
+    const incomplete = skipped > 0 ? `，但 ${skipped} 篇正文读取失败，备份不完整` : ''
+    toast(`已备份 ${data.clips} 篇到 ${data.relativePath}${incomplete}`)
     if (state.backupOpen) await loadBackups()
   } catch (error) {
     toast(error.message, true)
@@ -4157,6 +4233,8 @@ async function loadBackups() {
     renderBackups()
   } catch (error) {
     toast(error.message, true)
+    if (els.backupSummary) els.backupSummary.textContent = '加载失败'
+    renderPanelRetry(els.backupList, error.message || '加载失败，请重试', loadBackups)
   }
 }
 
@@ -4352,7 +4430,12 @@ if (els.importToggle && els.importFile) {
       if (isBookmarks) {
         const data = await api('/import-bookmarks', { method: 'POST', body: JSON.stringify({ html: text }) })
         const errors = Array.isArray(data.errors) && data.errors.length > 0 ? `，${data.errors.length} 条错误` : ''
-        toast(`导入 ${data.imported} 个书签，跳过 ${data.skipped} 个${errors}`)
+        // Older servers send no truncated metadata; only show the cap note when
+        // the field is present and truthy.
+        const limit = Number(data.limit) || (Number(data.imported) || 0) + (Number(data.skipped) || 0)
+          + (Array.isArray(data.errors) ? data.errors.length : 0)
+        const truncated = data.truncated ? `（共 ${data.total ?? limit} 条，只导入前 ${limit} 条）` : ''
+        toast(`导入 ${data.imported} 个书签，跳过 ${data.skipped} 个${errors}${truncated}`)
         await loadStats()
         await loadList()
         await loadViews()
@@ -4748,6 +4831,10 @@ els.detail.addEventListener('click', async event => {
     return
   }
   if (action === 'copy') {
+    if (typeof item.url !== 'string' || item.url === '') {
+      toast('该文章没有原文链接', true)
+      return
+    }
     try {
       await navigator.clipboard.writeText(item.url)
       toast('已复制链接')
@@ -4775,25 +4862,32 @@ ${item.content ?? ''}`.trim())
       button.textContent = '抓取中…'
     }
     try {
+      // A missing article body needs the synchronous force path: the
+      // background/deferred path only fetches bookmark placeholders, so it
+      // would report success without restoring the body.
+      const body = { url: item.url, force: true }
+      if (item.bodyMissing !== true) body.background = true
       const data = await api('/clip', {
         method: 'POST',
-        body: JSON.stringify({ url: item.url, force: true, background: true }),
+        body: JSON.stringify(body),
       })
       if (data.clip?.pending === true) {
         toast('正在抓取正文…')
-        await select(item.id)
+        if (state.selected?.id === item.id) await select(item.id)
         pollDeferredClip(item.id)
       } else {
         toast('正文已抓取')
         await loadStats()
         await loadList()
-        await select(item.id)
+        // The refetch can take a while; if the user moved to another article,
+        // do not pull the reader back or trigger its unsaved-note confirm.
+        if (state.selected?.id === item.id) await select(item.id)
       }
     } catch (error) {
       toast(error.message, true)
       if (button !== null) {
         button.disabled = false
-        button.textContent = '抓取正文'
+        button.textContent = item.bodyMissing === true ? '重新抓取正文' : '抓取正文'
       }
     }
     return
@@ -4858,14 +4952,24 @@ ${item.content ?? ''}`.trim())
     const status = $('#note-status')
     const button = event.target.closest('[data-action="save-note"]')
     if (editor === null) return
+    const submitted = editor.value
     if (button !== null) button.disabled = true
     try {
       const data = await api(`/items/${encodeURIComponent(item.id)}/note`, {
         method: 'PATCH',
-        body: JSON.stringify({ note: editor.value }),
+        body: JSON.stringify({ note: submitted }),
       })
       item.note = data.note ?? ''
-      if (status !== null) status.textContent = '已保存'
+      if (editor.value === submitted) {
+        // The server trims the note; write the normalized value back so the
+        // editor is no longer "dirty" and a later refresh does not restore it
+        // as an unsaved draft.
+        editor.value = item.note
+        if (status !== null) status.textContent = '已保存'
+      } else if (status !== null) {
+        // The user typed while the request was in flight; keep their draft.
+        status.textContent = '未保存'
+      }
       toast(item.note === '' ? '笔记已清空' : '笔记已保存')
       await loadStats()
       await loadList()
@@ -5000,12 +5104,31 @@ els.detail.addEventListener('keydown', event => {
 document.addEventListener('keydown', event => {
   const target = event.target
   const typing = target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)
-  if (event.key === '?' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+  // Escape in the global search clears the query first, even though the search
+  // box counts as a typing target.
+  if (event.key === 'Escape' && document.activeElement === els.search) {
+    els.search.value = ''
+    state.q = ''
+    loadList()
+    return
+  }
+  // Two transient editors used to be dismissed by the global Escape block.
+  // Keep that behavior now that Escape no longer runs while typing.
+  if (event.key === 'Escape' && target instanceof HTMLElement
+    && (target.id === 'selection-note' || target.id === 'view-name')) {
+    hideSelectionToolbar()
+    hideViewForm()
+    return
+  }
+  // Everything else waits while typing so Esc in the note editor, article find,
+  // highlight search or answer textarea stays with the editor.
+  if (typing) return
+  if (event.key === '?' && !event.ctrlKey && !event.metaKey && !event.altKey) {
     event.preventDefault()
     setShortcutsOpen(!state.shortcutsOpen)
     return
   }
-  if (event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) {
+  if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey) {
     event.preventDefault()
     els.search.focus()
     return
@@ -5049,18 +5172,11 @@ document.addEventListener('keydown', event => {
       setBulkMode(false)
       return
     }
-    if (document.activeElement === els.search) {
-      els.search.value = ''
-      state.q = ''
-      loadList()
-    } else {
-      stopDeferredPoll()
-      stopTts(true)
-      els.layout.classList.remove('detail-open')
-    }
+    stopDeferredPoll()
+    stopTts(true)
+    els.layout.classList.remove('detail-open')
     return
   }
-  if (typing) return
   if (event.ctrlKey || event.metaKey || event.altKey) return
   if (event.key === 'j') {
     event.preventDefault()

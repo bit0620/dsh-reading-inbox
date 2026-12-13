@@ -64,12 +64,21 @@ async function selectedClipIds(inbox, view) {
 
 export async function exportInbox(inbox, options = {}) {
   const format = options.format === 'markdown' ? 'markdown' : 'json'
+  // Markdown exports never contain original.html snapshots, so do not claim
+  // they do even when the caller passes includeOriginal.
+  const includeOriginal = format === 'json' && options.includeOriginal === true
   const requestedIds = Array.isArray(options.ids) ? options.ids.filter(value => typeof value === 'string' && value.trim() !== '') : []
   const idFilter = requestedIds.length > 0
     ? new Set(requestedIds)
     : await selectedClipIds(inbox, options.view)
-  const bundle = await inbox.exportBundle({ includeOriginal: options.includeOriginal === true })
+  const bundle = await inbox.exportBundle({ includeOriginal })
   if (idFilter !== null) bundle.clips = bundle.clips.filter(item => idFilter.has(item.meta.id))
+  const skippedSource = Array.isArray(bundle.skipped) ? bundle.skipped : []
+  const skippedId = item => String(item?.id ?? item?.clipId ?? item?.meta?.id ?? '')
+  const skipped = idFilter === null
+    ? skippedSource.slice()
+    : skippedSource.filter(item => idFilter.has(skippedId(item)))
+  if (Array.isArray(bundle.skipped)) bundle.skipped = skipped
 
   let content
   if (format === 'markdown') {
@@ -114,6 +123,9 @@ export async function exportInbox(inbox, options = {}) {
     clips: bundle.clips.length,
     views: bundle.views.length,
     collections: bundle.collections.length,
+    skippedCount: skipped.length,
+    skipped,
+    includeOriginal,
   }
 }
 

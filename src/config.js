@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -9,22 +9,60 @@ export const LEGACY_DEFAULT_DIR = join(homedir(), '.dsh-reading-inbox')
  * New installs live under ~/.dsh/reading-inbox. Existing users keep their
  * ~/.dsh-reading-inbox data automatically; an explicitly configured
  * DSH_READING_INBOX_DIR always wins.
+ *
+ * A directory only counts as populated when it actually holds data
+ * (index.json or a clips/ directory). An empty directory left behind by an
+ * earlier probe must not hide a populated legacy library.
  */
-export function resolveDefaultDir({ home = homedir(), exists = existsSync } = {}) {
-  const standard = join(home, '.dsh', 'reading-inbox')
-  const legacy = join(home, '.dsh-reading-inbox')
-  const has = path => {
-    try {
-      return exists(path)
-    } catch {
-      return false
-    }
+function dirLayout(home) {
+  return {
+    standard: join(home, '.dsh', 'reading-inbox'),
+    legacy: join(home, '.dsh-reading-inbox'),
   }
-  if (has(join(standard, 'index.json'))) return standard
-  if (has(join(legacy, 'index.json'))) return legacy
-  if (has(standard)) return standard
-  if (has(legacy)) return legacy
+}
+
+function safeExists(exists, path) {
+  try {
+    return exists(path)
+  } catch {
+    return false
+  }
+}
+
+function isPopulated(dir, exists, readdir) {
+  if (safeExists(exists, join(dir, 'index.json'))) return true
+  const clips = join(dir, 'clips')
+  if (!safeExists(exists, clips)) return false
+  // The plugin itself creates clips/ and trash/ on first start, so an empty
+  // clips/ directory is a leftover, not a library with data.
+  try {
+    return readdir(clips).length > 0
+  } catch {
+    return false
+  }
+}
+
+export function resolveDefaultDir({ home = homedir(), exists = existsSync, readdir = readdirSync } = {}) {
+  const { standard, legacy } = dirLayout(home)
+  const standardPopulated = isPopulated(standard, exists, readdir)
+  const legacyPopulated = isPopulated(legacy, exists, readdir)
+  if (standardPopulated) return standard
+  if (legacyPopulated) return legacy
+  if (safeExists(exists, standard)) return standard
+  if (safeExists(exists, legacy)) return legacy
   return standard
+}
+
+/**
+ * Report when both the standard and the legacy data directories hold data.
+ * resolveDefaultDir prefers the standard directory in that case; the caller
+ * can surface the choice to the user instead of silently ignoring the old
+ * library.
+ */
+export function detectDirCollision({ home = homedir(), exists = existsSync, readdir = readdirSync } = {}) {
+  const { standard, legacy } = dirLayout(home)
+  if (!isPopulated(standard, exists, readdir) || !isPopulated(legacy, exists, readdir)) return null
+  return { standard, legacy }
 }
 
 function positiveInt(value, fallback) {
@@ -46,9 +84,11 @@ function expandHome(path) {
 }
 
 export function loadConfig(env = process.env) {
-  const dir = resolve(expandHome(env.DSH_READING_INBOX_DIR || resolveDefaultDir()))
+  const envDir = env.DSH_READING_INBOX_DIR
+  const dir = resolve(expandHome(envDir || resolveDefaultDir()))
   return {
     dir,
+    dirCollision: envDir ? null : (detectDirCollision() || null),
     timeoutMs: positiveInt(env.DSH_READING_INBOX_TIMEOUT_MS, 20_000),
     maxBytes: positiveInt(env.DSH_READING_INBOX_MAX_BYTES, 5 * 1024 * 1024),
     maxMarkdownChars: positiveInt(env.DSH_READING_INBOX_MAX_MARKDOWN_CHARS, 400_000),
@@ -78,7 +118,7 @@ export function loadConfig(env = process.env) {
       env.DSH_READING_INBOX_BLOCK_FAKE_IP === '1' || env.DSH_READING_INBOX_BLOCK_FAKE_IP === 'true',
     userAgent:
       env.DSH_READING_INBOX_USER_AGENT ||
-      'dsh-reading-inbox/0.148.0 (+https://github.com/Bit0620/dsh-reading-inbox)',
+      'dsh-reading-inbox/0.149.0 (+https://github.com/Bit0620/dsh-reading-inbox)',
     proxy:
       env.DSH_READING_INBOX_PROXY ||
       env.HTTPS_PROXY ||

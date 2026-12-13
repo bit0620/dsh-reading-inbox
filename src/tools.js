@@ -752,7 +752,9 @@ export function registerTools(ctx, { inbox }) {
     timeoutMs: 15_000,
     isConcurrencySafe: () => true,
     async execute() {
-      return { ok: true, ...await inbox.stats() }
+      // warnings are a UI concern and are not part of this tool's schema.
+      const { warnings, ...stats } = await inbox.stats()
+      return { ok: true, ...stats }
     },
   })
 
@@ -918,8 +920,9 @@ export function registerTools(ctx, { inbox }) {
     name: 'reading_export',
     description:
       'Export the read-later library to a backup file under the plugin data directory (exports/). ' +
-      'JSON contains clips, annotations, views, collections and provenance; Markdown is a single readable file. ' +
-      'By default exports everything; pass ids or a saved view to export a subset. Returns a manifest with the ' +
+      'JSON contains clips, annotations, views, collections and provenance; Markdown is a single readable file and never contains original.html snapshots. ' +
+      'By default JSON exports all clips but omits original.html snapshots; pass includeOriginal:true for full backups or migration. ' +
+      'Pass ids or a saved view to export a subset. Returns a manifest with the ' +
       'file path, byte size and sha256 instead of putting the whole archive into model context.',
     parameters: {
       type: 'object',
@@ -949,12 +952,35 @@ export function registerTools(ctx, { inbox }) {
           clips: { type: 'integer' },
           views: { type: 'integer' },
           collections: { type: 'integer' },
+          skippedCount: { type: 'integer' },
+          skipped: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: true,
+              properties: {
+                id: { type: 'string' },
+                title: { type: 'string' },
+                message: { type: 'string' },
+              },
+            },
+          },
+          includeOriginal: { type: 'boolean' },
         },
-        required: ['ok', 'path', 'relativePath', 'bytes', 'sha256', 'format', 'clips', 'views', 'collections'],
+        required: ['ok', 'path', 'relativePath', 'bytes', 'sha256', 'format', 'clips', 'views', 'collections', 'skippedCount', 'skipped', 'includeOriginal'],
       },
-      render: (_args, value) => text(
-        `导出完成：${value.relativePath}（${value.clips} 篇，${value.bytes} 字节）\nsha256: ${value.sha256}\npath: ${value.path}`,
-      ),
+      render: (_args, value) => {
+        const lines = [`导出完成：${value.relativePath}（${value.clips} 篇，${value.bytes} 字节）`]
+        if (value.format === 'markdown') {
+          lines.push('原文存档：Markdown 格式不包含 original.html；完整备份请用 format:"json" 并传 includeOriginal:true')
+        } else {
+          lines.push(value.includeOriginal ? '原文存档：已包含' : '原文存档：未包含（完整备份/迁移请加 includeOriginal:true）')
+        }
+        if (value.skippedCount > 0) lines.push(`注意：${value.skippedCount} 篇正文读取失败，未写入备份`)
+        lines.push(`sha256: ${value.sha256}`)
+        lines.push(`path: ${value.path}`)
+        return text(lines.join('\n'))
+      },
     },
     timeoutMs: 120_000,
     isConcurrencySafe: () => false,
@@ -1421,14 +1447,21 @@ export function registerTools(ctx, { inbox }) {
   ctx.tools.register({
     name: 'reading_note',
     description:
-      'Save or clear the per-article note (up to 20,000 characters) for a clip. Pass an empty string to clear it. ' +
-      'Notes are indexed for full-text search and included in Markdown/EPUB exports.',
+      'Save, replace, append to, or clear the per-article note (up to 20,000 characters) for a clip. ' +
+      'A non-empty note REPLACES the whole existing note by default; pass mode:"append" to append it on a new line. ' +
+      'An empty string clears the note. Notes are indexed for full-text search and included in Markdown/EPUB exports.',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
         id: { type: 'string', description: 'Clip id.' },
-        note: { type: 'string', description: 'Note text; empty string clears the note.' },
+        note: { type: 'string', description: 'Note text; a non-empty note replaces the existing note by default; empty string clears the note.' },
+        mode: {
+          type: 'string',
+          enum: ['replace', 'append'],
+          default: 'replace',
+          description: 'replace (default) rewrites the whole note; append adds the text on a new line.',
+        },
       },
       required: ['id', 'note'],
     },
@@ -1440,17 +1473,52 @@ export function registerTools(ctx, { inbox }) {
           ok: { type: 'boolean' },
           id: { type: 'string' },
           note: { type: 'string' },
+          previousLength: { type: 'integer' },
         },
-        required: ['ok', 'id', 'note'],
+        required: ['ok', 'id', 'note', 'previousLength'],
       },
-      render: (_args, value) => text(value.note === '' ? '已清空文章笔记' : `已保存文章笔记（${value.note.length} 字）`),
+      render: (args, value) => {
+        if (value.note === '') return text('已清空文章笔记')
+        const previous = Number(value.previousLength) || 0
+        const next = value.note.length
+        if (args?.mode === 'append') return text(`已追加笔记（原 ${previous} 字 → 新 ${next} 字）`)
+        if (previous > 0) return text(`已替换原笔记（原 ${previous} 字 → 新 ${next} 字）`)
+        return text(`已保存文章笔记（${next} 字）`)
+      },
     },
     timeoutMs: 15_000,
     isConcurrencySafe: () => false,
     async execute(args) {
       if (typeof args?.id !== 'string' || args.id.trim() === '') throw new Error('reading_note requires `id`')
       if (typeof args.note !== 'string') throw new Error('reading_note requires `note`')
-      return { ok: true, ...await inbox.saveNote(args.id, args.note) }
+      if (args.mode !== undefined && args.mode !== 'replace' && args.mode !== 'append') {
+        throw new Error('mode 只能是 replace 或 append')
+      }
+      const mode = args.mode === 'append' ? 'append' : 'replace'
+      const raw = String(args.note)
+      const input = raw.trim()
+      if (raw !== '' && input === '') throw new Error('笔记内容不能只有空白')
+      const current = String((await inbox.getNote(args.id))?.note ?? '')
+      let note
+      if (raw === '') {
+        note = ''
+      } else if (mode === 'append') {
+        const existing = current.trim()
+        note = existing === '' ? input : `${existing}\n${input}`
+      } else {
+        note = input
+      }
+      // Measure after the same CRLF normalization saveNote applies, otherwise
+      // a CRLF-heavy note is rejected even though the stored form fits.
+      const normalized = note.replace(/\r\n?/g, '\n')
+      // saveNote truncates at 20,000 characters; refuse instead of silently
+      // dropping the tail of an append the user asked for.
+      if (normalized.length > 20_000) {
+        throw new Error('笔记超过 20000 字上限，未保存；请缩短内容或先精简原笔记')
+      }
+      const saved = await inbox.saveNote(args.id, normalized)
+      const previousLength = current.trim().replace(/\r\n?/g, '\n').length
+      return { ok: true, ...saved, previousLength }
     },
   })
 

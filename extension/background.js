@@ -1,5 +1,9 @@
 import { buildClipUrl, buildImportHtmlUrl, normalizeBaseUrl, shouldUseRenderedDom } from './urls.js'
 
+const DEFAULT_ACTION_TITLE = '保存当前页面到阅读箱'
+const UNREACHABLE_TITLE = '阅读箱未连接，请确认 DSH 正在运行'
+const UNSUPPORTED_PAGE_TITLE = '这个页面不支持剪藏；请复制正文后用“粘贴文本”保存'
+
 function createMenus() {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
@@ -38,6 +42,19 @@ async function flashBadge(text) {
   setTimeout(() => { void chrome.action.setBadgeText({ text: '' }) }, 3_000)
 }
 
+async function resetActionTitle() {
+  await chrome.action.setTitle({ title: DEFAULT_ACTION_TITLE })
+}
+
+async function flashError(title) {
+  await chrome.action.setBadgeText({ text: '!' })
+  await chrome.action.setTitle({ title })
+  setTimeout(() => {
+    void chrome.action.setBadgeText({ text: '' })
+    void chrome.action.setTitle({ title: DEFAULT_ACTION_TITLE })
+  }, 6_000)
+}
+
 /**
  * Read the DOM as the browser rendered it (including SPA/lazy content) and
  * POST it to the local inbox. This avoids a second server-side fetch that may
@@ -60,7 +77,7 @@ async function saveRenderedPage(tab) {
   }
   const base = await inboxBaseUrl()
   if (base === '') throw new Error('还没有设置阅读箱地址')
-  const response = await fetch(buildImportHtmlUrl(base), {
+  const options = {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -68,7 +85,28 @@ async function saveRenderedPage(tab) {
       title: snapshot.title,
       html: snapshot.html,
     }),
-  })
+  }
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    // saveText queues behind other store mutations (imports, repairs, local
+    // image downloads), which can legitimately take longer than a ping. A
+    // timeout is not proof that the inbox is down.
+    options.signal = AbortSignal.timeout(30_000)
+  }
+  let response
+  try {
+    response = await fetch(buildImportHtmlUrl(base), options)
+  } catch (error) {
+    // AbortSignal.timeout() rejects with a TimeoutError DOMException. The
+    // server may still commit the queued save, so use the URL fallback rather
+    // than claiming the inbox is unreachable.
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+      throw new Error('阅读箱响应超时')
+    }
+    if (error?.name !== 'TypeError') throw error
+    const failure = new Error('阅读箱未连接')
+    failure.code = 'INBOX_UNREACHABLE'
+    throw failure
+  }
   if (!response.ok) throw new Error(`阅读箱返回 HTTP ${response.status}`)
   return response.json()
 }
@@ -87,19 +125,27 @@ async function clipCurrentTab(tab) {
   }
   try {
     await saveRenderedPage(tab)
+    await resetActionTitle()
     await flashBadge('✓')
-  } catch {
-    const target = buildClipUrl(base, {
-      url: tab?.url ?? '',
-      title: tab?.title ?? '',
-    })
-    if (target === '') {
-      await flashBadge('!')
+    return
+  } catch (error) {
+    if (error?.code === 'INBOX_UNREACHABLE') {
+      // The inbox itself is down; opening the URL flow would hit the same
+      // server, so tell the user instead of creating a tab.
+      await flashError(UNREACHABLE_TITLE)
       return
     }
-    await flashBadge('↗')
-    await chrome.tabs.create({ url: target })
   }
+  const target = buildClipUrl(base, {
+    url: tab?.url ?? '',
+    title: tab?.title ?? '',
+  })
+  if (target === '') {
+    await flashError(UNSUPPORTED_PAGE_TITLE)
+    return
+  }
+  await flashBadge('↗')
+  await chrome.tabs.create({ url: target })
 }
 
 chrome.action.onClicked.addListener(tab => {
@@ -119,9 +165,14 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId === 'inbox-page') {
     try {
       await saveRenderedPage(tab)
+      await resetActionTitle()
       await flashBadge('✓')
       return
-    } catch {
+    } catch (error) {
+      if (error?.code === 'INBOX_UNREACHABLE') {
+        await flashError(UNREACHABLE_TITLE)
+        return
+      }
       // Restricted pages (chrome://, PDF viewer, …) fall back to the URL flow.
     }
   }
@@ -132,6 +183,9 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     title: tab?.title ?? '',
     selection,
   })
-  if (target === '') return
+  if (target === '') {
+    await flashError(UNSUPPORTED_PAGE_TITLE)
+    return
+  }
   await chrome.tabs.create({ url: target })
 })
