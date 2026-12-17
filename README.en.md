@@ -5,7 +5,7 @@
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
 [![node](https://img.shields.io/badge/node-%3E%3D22.12-339933)](package.json)
-[![dsh](https://img.shields.io/badge/dsh-%3E%3D0.2.0%20%3C0.3.0-1f6feb)](package.json)
+[![dsh](https://img.shields.io/badge/dsh-0.2.x%20%7C%200.3.0--rc.3%2B-1f6feb)](package.json)
 
 [中文](README.md) | English
 
@@ -91,7 +91,7 @@ This plugin is the local implementation of those three things. Everything stays 
 
 ## Install
 
-Requires **DSH >= 0.2.0 < 0.3.0** and **Node.js >= 22.12**. DSH 0.2.2 itself requires Node.js >= 24.9, so the DSH runtime is the effective floor.
+Requires **DSH 0.2.x or 0.3.0-rc.3+ (< 0.4.0)** and **Node.js >= 22.12**. DSH 0.2.2 itself requires Node.js >= 24.9 and DSH 0.3 requires Node.js >= 24.22.3, so the DSH runtime is the effective floor.
 
 From npm:
 
@@ -99,7 +99,7 @@ From npm:
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.149.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.150.0`.
 
 From GitHub:
 
@@ -234,6 +234,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_TIMEOUT_MS` | `20000` | Per-fetch timeout |
 | `DSH_READING_INBOX_MAX_BYTES` | `5242880` | Max page size (5 MB) |
 | `DSH_READING_INBOX_MAX_MARKDOWN_CHARS` | `400000` | Max Markdown chars per article; longer content is truncated and flagged |
+| `DSH_READING_INBOX_BACKUP_MAX_BYTES` | `104857600` | Per-file limit for creating and restoring JSON backups (100 MB); use views or selected clips to export larger libraries in batches |
 | `DSH_READING_INBOX_PDF_MAX_PAGES` | `200` | Max PDF pages extracted during clipping |
 | `DSH_READING_INBOX_MAX_REDIRECTS` | `5` | Max redirects |
 | `DSH_READING_INBOX_ASSETS` | `remote` | Set to `local` to download article images into the clip `assets/`; can also be set per clip with the `assets` tool argument or the UI checkbox |
@@ -325,7 +326,7 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 293 tests (4 real-browser tests are skipped unless DSH_READING_INBOX_TEST_BROWSER=1): extraction, rendering, SSRF/DNS checks, browser fallback with redirect/worker guards, annotation anchoring, store races, search (including annotations), search-cache/corrupt-index recovery, data-directory compatibility and collision notices, evidence splitting/ranking/budget, deep links and citation rendering, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import with truncation notices, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export with skipped-body reports, auto-backup completion, archive versions and repair, corrupt-trash recovery, bulk actions, selected export, note append and replacement messages, reading annotations in read tool, extension manifest/one-click clip/icons/health/unreachable and restricted-page notices, client bundle, copy-citation UI, panel retry and Escape-in-input protection
+npm test               # 297 tests (5 real-browser tests are skipped unless DSH_READING_INBOX_TEST_BROWSER=1): extraction, rendering, SSRF/DNS checks, browser fallback with redirect/worker guards, annotation anchoring, store races, search (including annotations), search-cache/corrupt-index recovery, data-directory compatibility and collision notices, evidence splitting/ranking/budget, deep links and citation rendering, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import with truncation notices, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export with skipped-body reports and size limits, auto-backup completion, archive versions and repair, corrupt-trash recovery, bulk actions, selected export, note append and replacement messages, TTS survival across same-article renders, reading annotations in read tool, extension manifest/one-click clip/icons/health/unreachable and restricted-page notices, client bundle, copy-citation UI, panel retry and Escape-in-input protection
 npm run verify         # end-to-end self-check
 npm run demo:gif       # regenerate docs/demo.gif
 npm run store:assets   # regenerate extension icons, store screenshots and promo tiles
@@ -345,7 +346,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.149.0 is deliberately small:
+0.150.0 is deliberately small:
 
 - [x] Persisted search index: `search-index.json` loads on startup and only changed clips are reindexed; a corrupt `index.json` is rebuilt from `clips/*/meta.json`.
 - [x] Extension toolbar one-click clipping and `Ctrl+Shift+Y` shortcut; settings remain reachable from the toolbar context menu.

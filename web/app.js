@@ -2453,11 +2453,20 @@ async function copySelectionCitation() {
   }
 }
 
-function renderDetail() {
-  stopTts(true)
+function renderDetail(options = {}) {
+  // Re-rendering the same article (mark read/pin/archive, tag or collection
+  // changes, saving a highlight) must not cancel playback. The utterance lives
+  // outside the replaced DOM, so only the bar and the sentence highlight need
+  // to be reattached afterwards.
+  const preserveTts = options.preserveTts === true
+    && tts.clipId !== ''
+    && (tts.playing || tts.paused)
+  if (preserveTts) clearTtsHighlight()
+  else stopTts(true)
   hideSelectionToolbar()
   const item = state.selected
   if (item === null) {
+    if (preserveTts) stopTts(true)
     els.detail.innerHTML = `
       <div class="empty-state">
         <div class="empty-icon" aria-hidden="true">📄</div>
@@ -2719,6 +2728,42 @@ function renderDetail() {
       applyReaderSettings()
     })
   }
+  if (preserveTts) restoreTtsAfterRender()
+}
+
+/**
+ * Reattach the TTS bar and sentence highlight after the detail DOM was rebuilt
+ * for the same article. The active utterance is intentionally left running;
+ * segments are recollected from the new DOM and re-anchored by text.
+ */
+function restoreTtsAfterRender() {
+  if (tts.clipId === '' || (!tts.playing && !tts.paused)) {
+    stopTts(true)
+    return
+  }
+  const article = els.detail.querySelector('.article')
+  if (article === null) {
+    stopTts(true)
+    return
+  }
+  const segments = collectTtsSegments(article)
+  if (segments.length === 0) {
+    stopTts(true)
+    return
+  }
+  const previousText = tts.segments[tts.index]?.text ?? ''
+  let index = Math.min(tts.index, segments.length - 1)
+  if (previousText !== '') {
+    const from = Math.max(0, index - 10)
+    const found = segments.findIndex((segment, i) => i >= from && segment.text === previousText)
+    if (found >= 0) index = found
+  }
+  tts.segments = segments
+  tts.index = index
+  showTtsBar(true)
+  refreshTtsVoices()
+  renderTtsControls()
+  highlightTtsBlock(segments[index]?.block)
 }
 
 function clearArticleFind() {
@@ -3208,7 +3253,7 @@ async function select(id, options = {}) {
       ? draftEditor?.value ?? null
       : null
     state.selected = data.item
-    renderDetail()
+    renderDetail({ preserveTts: previousId !== undefined && previousId === data.item.id })
     if (keepDraft !== null) {
       const editor = els.detail.querySelector('#article-note')
       if (editor !== null) editor.value = keepDraft
@@ -4214,14 +4259,17 @@ function renderBackups() {
     els.backupList.innerHTML = '<div class="backup-empty">没有找到 `exports/*.json` 备份。</div>'
     return
   }
-  els.backupList.innerHTML = state.backups.map(backup => `
+  els.backupList.innerHTML = state.backups.map(backup => {
+    const tooLarge = backup.tooLarge === true
+    return `
     <div class="backup-item">
       <span class="backup-name" title="${escapeAttr(backup.name)}">${escapeHtml(backup.name)}</span>
-      <span class="backup-meta">${fmtBytes(backup.bytes)} · ${fmtDate(backup.modifiedAt)}</span>
+      <span class="backup-meta">${fmtBytes(backup.bytes)} · ${fmtDate(backup.modifiedAt)}${tooLarge ? ' · 超过恢复上限' : ''}</span>
       <a class="button small" href="./api/backups/${encodeURIComponent(backup.name)}" download="${escapeAttr(backup.name)}">下载</a>
-      <button type="button" class="button small" data-backup-restore="${escapeAttr(backup.name)}">恢复</button>
+      <button type="button" class="button small" data-backup-restore="${escapeAttr(backup.name)}"${tooLarge ? ' disabled title="备份超过恢复上限，请按视图或选中文章分批导出"' : ''}>恢复</button>
       <button type="button" class="button small danger" data-backup-delete="${escapeAttr(backup.name)}">删除</button>
-    </div>`).join('')
+    </div>`
+  }).join('')
 }
 
 async function loadBackups() {

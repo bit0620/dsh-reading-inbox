@@ -407,6 +407,22 @@ function publicMeta(meta) {
   }
 }
 
+function backupMaxBytes(config) {
+  const value = Number(config?.backupMaxBytes)
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 100 * 1024 * 1024
+}
+
+function formatBackupBytes(bytes) {
+  const value = Math.max(0, Number(bytes) || 0)
+  if (value >= 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`
+  if (value >= 1024) return `${Math.round(value / 1024)} KB`
+  return `${value} B`
+}
+
+function backupTooLargeMessage(bytes, maxBytes) {
+  return `备份大小 ${formatBackupBytes(bytes)} 超过 ${formatBackupBytes(maxBytes)} 的恢复上限；请用“导出选中”或 reading_export 的 ids/view 分批导出`
+}
+
 function publicTrashItem(item) {
   return {
     id: item.id,
@@ -4514,6 +4530,14 @@ export class ReadingInbox {
     await writeFile(marker, `${JSON.stringify({ startedAt: nowIso() })}\n`, 'utf8')
     const bundle = await this.exportBundle({ includeOriginal: false })
     const text = `${JSON.stringify(bundle, null, 2)}\n`
+    const bytes = Buffer.byteLength(text, 'utf8')
+    const maxBytes = backupMaxBytes(this.config)
+    if (bytes > maxBytes) {
+      // Refuse to create a snapshot the app itself would refuse to restore.
+      const message = `自动备份跳过：${backupTooLargeMessage(bytes, maxBytes)}`
+      if (!this.warnings.some(warning => warning.startsWith('自动备份跳过'))) this.warnings.push(message)
+      return { backedUp: false, reason: 'too-large', path, bytes, maxBytes }
+    }
     await writeJsonAtomic(path, bundle)
     if (bundle.skipped.length > 0) {
       // A snapshot with skipped articles is not final: keep the marker so the
@@ -4535,7 +4559,7 @@ export class ReadingInbox {
       backedUp: true,
       path,
       relativePath: `exports/auto-backup-${stamp}.json`,
-      bytes: Buffer.byteLength(text, 'utf8'),
+      bytes,
       sha256: createHash('sha256').update(text).digest('hex'),
       clips: bundle.clips.length,
       incomplete: bundle.skipped.length > 0,
@@ -4547,17 +4571,20 @@ export class ReadingInbox {
   async backupNow(options = {}) {
     await this.ready()
     const bundle = await this.exportBundle({ includeOriginal: options.includeOriginal === true })
+    const text = `${JSON.stringify(bundle, null, 2)}\n`
+    const bytes = Buffer.byteLength(text, 'utf8')
+    const maxBytes = backupMaxBytes(this.config)
+    if (bytes > maxBytes) throw new Error(backupTooLargeMessage(bytes, maxBytes))
     const exportsDir = join(this.dir, 'exports')
     await mkdir(exportsDir, { recursive: true })
     const filename = `dsh-reading-inbox-${versionStamp(nowIso())}.json`
     const path = join(exportsDir, filename)
-    const text = `${JSON.stringify(bundle, null, 2)}\n`
     await writeJsonAtomic(path, bundle)
     return {
       ok: true,
       path,
       relativePath: `exports/${filename}`,
-      bytes: Buffer.byteLength(text, 'utf8'),
+      bytes,
       sha256: createHash('sha256').update(text).digest('hex'),
       clips: bundle.clips.length,
       skippedCount: bundle.skipped.length,
@@ -4660,6 +4687,7 @@ export class ReadingInbox {
     await this.ready()
     const exportsDir = join(this.dir, 'exports')
     const entries = await readdir(exportsDir, { withFileTypes: true }).catch(() => [])
+    const maxBytes = backupMaxBytes(this.config)
     const backups = []
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith('.json')) continue
@@ -4670,6 +4698,7 @@ export class ReadingInbox {
           relativePath: `exports/${entry.name}`,
           bytes: info.size,
           modifiedAt: info.mtime.toISOString(),
+          tooLarge: info.size > maxBytes,
         })
       } catch {
         // Skip files that disappear between readdir and stat.
@@ -4679,7 +4708,7 @@ export class ReadingInbox {
     return backups
   }
 
-  async readBackup(name) {
+  async readBackup(name, options = {}) {
     await this.ready()
     const safe = basename(String(name ?? ''))
     if (safe !== String(name ?? '') || !safe.endsWith('.json')) {
@@ -4688,6 +4717,12 @@ export class ReadingInbox {
     const path = join(this.dir, 'exports', safe)
     const info = await stat(path).catch(() => null)
     if (info === null || !info.isFile()) throw new Error(`找不到备份：${safe}`)
+    const maxBytes = Number(options.maxBytes)
+    // Check before readFile: an oversized restore must fail without loading the
+    // whole file (and possibly the whole parsed bundle) into memory.
+    if (Number.isFinite(maxBytes) && maxBytes > 0 && info.size > maxBytes) {
+      throw new Error(`备份文件 ${formatBackupBytes(info.size)} 超过 ${formatBackupBytes(maxBytes)} 的恢复上限，无法恢复`)
+    }
     return { name: safe, buffer: await readFile(path) }
   }
 
@@ -4705,8 +4740,12 @@ export class ReadingInbox {
   }
 
   async restoreBackup(name) {
-    const { name: safe, buffer } = await this.readBackup(name)
-    if (buffer.length > 100 * 1024 * 1024) throw new Error('备份文件超过 100 MB')
+    const maxBytes = backupMaxBytes(this.config)
+    const { name: safe, buffer } = await this.readBackup(name, { maxBytes })
+    // Defense in depth if the file grows between stat() and readFile().
+    if (buffer.length > maxBytes) {
+      throw new Error(`备份文件 ${formatBackupBytes(buffer.length)} 超过 ${formatBackupBytes(maxBytes)} 的恢复上限，无法恢复`)
+    }
     const bundle = JSON.parse(buffer.toString('utf8'))
     const result = await this.importBundle(bundle)
     return { backup: safe, ...result }

@@ -70,3 +70,11 @@ test('DSH_READING_INBOX_DIR still overrides the default data directory', () => {
   // An explicit directory means any standard/legacy collision is irrelevant.
   assert.equal(config.dirCollision, null)
 })
+
+test('backup size limit defaults to 100 MB and is configurable', () => {
+  assert.equal(loadConfig({ DSH_READING_INBOX_DIR: '.' }).backupMaxBytes, 100 * 1024 * 1024)
+  assert.equal(
+    loadConfig({ DSH_READING_INBOX_DIR: '.', DSH_READING_INBOX_BACKUP_MAX_BYTES: '4096' }).backupMaxBytes,
+    4096,
+  )
+})

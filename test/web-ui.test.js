@@ -112,6 +112,20 @@ test('0.149.0 fixes: missing article body renders a banner and refetch button', 
   assert.match(app, /if \(state\.selected\?\.id === item\.id\) await select\(item\.id\)/)
 })
 
+test('0.150.0 fixes: TTS survives same-article renders and oversized backups are labelled', async () => {
+  const app = await readFile(new URL('../web/app.js', import.meta.url), 'utf8')
+
+  assert.match(app, /function renderDetail\(options = \{\}\)/)
+  assert.match(app, /const preserveTts = options\.preserveTts === true/)
+  assert.match(app, /renderDetail\(\{ preserveTts: previousId !== undefined && previousId === data\.item\.id \}\)/)
+  assert.match(app, /if \(preserveTts\) restoreTtsAfterRender\(\)/)
+  assert.match(app, /function restoreTtsAfterRender\(\)/)
+  assert.match(app, /tts\.segments = segments/)
+  assert.match(app, /const tooLarge = backup\.tooLarge === true/)
+  assert.match(app, /超过恢复上限/)
+  assert.match(app, /disabled title="备份超过恢复上限/)
+})
+
 test('0.149.0 fixes: saved notes sync the normalized server value', async () => {
   const app = await readFile(new URL('../web/app.js', import.meta.url), 'utf8')
 

@@ -2228,6 +2228,43 @@ test('autoBackupIfDue writes one snapshot per day and can be disabled', async (t
   assert.equal((await disabled.autoBackupIfDue()).reason, 'disabled')
 })
 
+test('backup creation and restore share the same size limit', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-backup-size-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const config = loadConfig({
+    DSH_READING_INBOX_DIR: dir,
+    DSH_READING_INBOX_AUTO_BACKUP_DAYS: '1',
+    DSH_READING_INBOX_BACKUP_MAX_BYTES: '4096',
+  })
+  const inbox = new ReadingInbox(config)
+  await inbox.saveText({ title: '大备份文章', text: 'x'.repeat(8_000) })
+
+  await assert.rejects(() => inbox.backupNow(), /恢复上限/)
+  await assert.rejects(() => stat(join(dir, 'exports')), error => error.code === 'ENOENT')
+
+  const auto = await inbox.autoBackupIfDue()
+  assert.equal(auto.backedUp, false)
+  assert.equal(auto.reason, 'too-large')
+  assert.ok(auto.bytes > 4096)
+  assert.equal(auto.maxBytes, 4096)
+  assert.ok(inbox.warnings.some(message => /自动备份跳过/.test(message)))
+  const autoFiles = (await readdir(join(dir, 'exports')).catch(() => []))
+    .filter(name => name.endsWith('.json'))
+  assert.deepEqual(autoFiles, [])
+
+  // A pre-existing oversized backup can still be downloaded, but restore
+  // refuses before parsing it.
+  const exportsDir = join(dir, 'exports')
+  await mkdir(exportsDir, { recursive: true })
+  const legacy = join(exportsDir, 'legacy-big.json')
+  await writeFile(legacy, 'x'.repeat(5_000), 'utf8')
+  const listed = await inbox.listBackups()
+  assert.equal(listed.find(backup => backup.name === 'legacy-big.json').tooLarge, true)
+  const download = await inbox.readBackup('legacy-big.json')
+  assert.equal(download.buffer.length, 5_000)
+  await assert.rejects(() => inbox.restoreBackup('legacy-big.json'), /恢复上限/)
+})
+
 test('backups report skipped articles and retry incomplete auto backups', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-backup-skip-'))
   t.after(() => rm(dir, { recursive: true, force: true }))

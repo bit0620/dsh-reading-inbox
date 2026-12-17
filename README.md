@@ -6,7 +6,7 @@
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
 [![node](https://img.shields.io/badge/node-%3E%3D22.12-339933)](package.json)
-[![dsh](https://img.shields.io/badge/dsh-%3E%3D0.2.0%20%3C0.3.0-1f6feb)](package.json)
+[![dsh](https://img.shields.io/badge/dsh-0.2.x%20%7C%200.3.0--rc.3%2B-1f6feb)](package.json)
 
 中文 | [English](README.en.md)
 
@@ -16,7 +16,7 @@
 
 ## 60 秒上手
 
-要求 **DSH >= 0.2.0 < 0.3.0**、**Node.js >= 22.12**。
+要求 **DSH 0.2.x 或 0.3.0-rc.3+（< 0.4.0）**、**Node.js >= 22.12**。
 
 ```sh
 dsh plugin --profile web add dsh-reading-inbox
@@ -124,7 +124,7 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 
 ## 安装
 
-要求 **DSH >= 0.2.0 < 0.3.0**、**Node.js >= 22.12**。DSH 0.2.2 自身要求 Node.js >= 24.9，实际以 DSH 的运行时为准。
+要求 **DSH 0.2.x 或 0.3.0-rc.3+（< 0.4.0）**、**Node.js >= 22.12**。DSH 0.2.2 自身要求 Node.js >= 24.9，DSH 0.3 要求 Node.js >= 24.22.3，实际以 DSH 的运行时为准。
 
 从 npm 安装：
 
@@ -132,7 +132,7 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 dsh plugin --profile web add dsh-reading-inbox
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.149.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.150.0`。
 
 直接从 GitHub 安装：
 
@@ -267,6 +267,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 | `DSH_READING_INBOX_TIMEOUT_MS` | `20000` | 单次抓取超时 |
 | `DSH_READING_INBOX_MAX_BYTES` | `5242880` | 单页最大字节数（5 MB） |
 | `DSH_READING_INBOX_MAX_MARKDOWN_CHARS` | `400000` | 单篇 Markdown 最大字符数，超出截断并标记 |
+| `DSH_READING_INBOX_BACKUP_MAX_BYTES` | `104857600` | JSON 备份创建/恢复的单文件上限（100 MB）；超过请按视图或选中文章分批导出 |
 | `DSH_READING_INBOX_PDF_MAX_PAGES` | `200` | PDF 剪藏最多抽取的页数 |
 | `DSH_READING_INBOX_MAX_REDIRECTS` | `5` | 最大重定向次数 |
 | `DSH_READING_INBOX_ASSETS` | `remote` | 设为 `local` 时默认下载正文图片到 clip 的 `assets/`；也可以单次用 `reading_clip` 的 `assets` 参数或界面“本地图片”勾选 |
@@ -358,7 +359,7 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 293 个测试（4 项真实浏览器测试默认跳过，设置 DSH_READING_INBOX_TEST_BROWSER=1 运行）：提取、渲染、SSRF/DNS 校验、浏览器渲染回退与重定向/Worker 防护、批注锚定、存储竞态、检索（含批注检索）、搜索索引缓存/损坏恢复、数据目录兼容与冲突提示、证据段落切分与排序/预算、深链与引用渲染、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入与截断提示、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出与跳过正文报告、自动备份补全、归档版本与修复、回收站损坏恢复、批量操作、选中导出、笔记追加与原笔记替换提示、阅读工具批注返回、扩展清单/一键剪藏/图标/健康检查/断连与受限页提示、客户端 bundle、复制引用 UI、面板失败重试与输入框 Esc 保护
+npm test               # 297 个测试（5 项真实浏览器测试默认跳过，设置 DSH_READING_INBOX_TEST_BROWSER=1 运行）：提取、渲染、SSRF/DNS 校验、浏览器渲染回退与重定向/Worker 防护、批注锚定、存储竞态、检索（含批注检索）、搜索索引缓存/损坏恢复、数据目录兼容与冲突提示、证据段落切分与排序/预算、深链与引用渲染、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入与截断提示、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出与跳过正文报告、备份大小上限、自动备份补全、归档版本与修复、回收站损坏恢复、批量操作、选中导出、笔记追加与原笔记替换提示、朗读跨同篇重渲染保持、阅读工具批注返回、扩展清单/一键剪藏/图标/健康检查/断连与受限页提示、客户端 bundle、复制引用 UI、面板失败重试与输入框 Esc 保护
 npm run verify         # 端到端自检
 npm run demo:gif       # 重新生成 docs/demo.gif
 npm run store:assets   # 重新生成扩展图标、商店截图和宣传图
@@ -378,7 +379,7 @@ npm run package:extension # 生成 dist/dsh-reading-inbox-extension-<version>.zi
 
 ## 限制与 Roadmap
 
-当前版本是 0.149.0，刻意不做大而全：
+当前版本是 0.150.0，刻意不做大而全：
 
 - [x] 检索索引持久化：`search-index.json` 只重建变更文章，启动加载缓存；`index.json` 损坏时从 `clips/*/meta.json` 自动恢复。
 - [x] 扩展工具栏一键剪藏与 `Ctrl+Shift+Y` 快捷键；设置仍可从工具栏右键菜单进入。
