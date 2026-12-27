@@ -116,7 +116,35 @@ function collectTools() {
         return { checked: 2, broken: 1, results: [{ id: 'clip-1', title: '坏链接', url: 'https://example.com', ok: false, status: 404, error: 'HTTP 404' }] }
       },
       async enrich(id) {
-        return { id, summary: '摘要', aiTags: ['AI标签'], provider: 'fake', model: 'fake-1' }
+        return {
+          id,
+          title: '文章',
+          url: 'https://example.com/article',
+          site: 'example.com',
+          author: '',
+          published: '',
+          clippedAt: '2026-12-07T00:00:00.000Z',
+          tags: [],
+          status: 'unread',
+          excerpt: '摘要',
+          wordCount: 10,
+          charCount: 10,
+          lang: 'zh',
+          images: 0,
+          truncated: false,
+          annotationCount: 0,
+          summary: '摘要',
+          aiTags: ['AI标签'],
+          progress: { percent: 0, offset: 0, anchor: '', updatedAt: '' },
+          bookmark: false,
+          pinned: false,
+          collectionIds: [],
+          originalBytes: 10,
+          originalSha256: '',
+          originalVersions: 0,
+          provider: 'fake',
+          model: 'fake-1',
+        }
       },
       async translate(id) {
         return {
@@ -128,7 +156,7 @@ function collectTools() {
         }
       },
       async digest(options) {
-        return { markdown: '# 简报', articles: [{ id: 'clip-1', title: '文章' }], provider: 'fake', model: 'fake-1', options }
+        return { markdown: '# 简报', articles: [{ id: 'clip-1', title: '文章' }], provider: 'fake', model: 'fake-1' }
       },
       async repairClip(id, options) {
         return {
@@ -323,6 +351,7 @@ test('reading_clip forwards the browser render policy', async () => {
     { url: 'https://example.com/article', render: 'browser' },
     { signal: new AbortController().signal },
   )
+  assertMatchesSchema(tool.output.schema, result)
   assert.equal(result.id, 'clip-1')
   assert.equal(tools.clipCalls.length, 1)
   assert.equal(tools.clipCalls[0].options.render, 'browser')
@@ -337,6 +366,7 @@ test('reading_enrich requires an id and forwards the execution signal', async ()
   assert.ok(tool.output.schema.required.includes('aiTags'))
 
   const result = await tool.execute({ id: 'clip' }, { signal: new AbortController().signal })
+  assertMatchesSchema(tool.output.schema, result)
   assert.equal(result.summary, '摘要')
   assert.deepEqual(result.aiTags, ['AI标签'])
   await assert.rejects(() => tool.execute({}, {}), /requires `id`/)
@@ -348,6 +378,7 @@ test('reading_translate forwards id and renders translated Markdown', async () =
   assert.ok(tool)
   assert.deepEqual(tool.parameters.required, ['id'])
   const result = await tool.execute({ id: 'clip-1' }, { signal: new AbortController().signal })
+  assertMatchesSchema(tool.output.schema, result)
   assert.equal(result.markdown, '# 译文 clip-1')
   assert.equal(result.provider, 'fake')
   assert.match(tool.output.render({}, result)[0].text, /译文 clip-1/)
@@ -372,6 +403,7 @@ test('reading_links reports broken saved links', async () => {
   const tool = tools.get('reading_links')
   assert.ok(tool)
   const result = await tool.execute({})
+  assertMatchesSchema(tool.output.schema, result)
   assert.equal(result.checked, 2)
   assert.equal(result.broken, 1)
   assert.match(tool.output.render({}, result)[0].text, /坏链接/)
@@ -382,6 +414,7 @@ test('reading_digest exposes AI digest generation', async () => {
   const tool = tools.get('reading_digest')
   assert.ok(tool)
   const result = await tool.execute({ limit: 5 })
+  assertMatchesSchema(tool.output.schema, result)
   assert.equal(result.markdown, '# 简报')
   assert.equal(result.articles.length, 1)
   assert.equal(result.provider, 'fake')
@@ -673,6 +706,7 @@ test('reading_import_feed imports a feed and reports counts', async () => {
   const tool = collectTools().get('reading_import_feed')
   assert.ok(tool)
   const result = await tool.execute({ url: 'https://example.com/feed.xml', limit: 5, tags: ['订阅'] }, {})
+  assertMatchesSchema(tool.output.schema, result)
   assert.equal(result.ok, true)
   assert.equal(result.feed.title, '测试订阅')
   assert.equal(result.imported, 2)
@@ -680,6 +714,7 @@ test('reading_import_feed imports a feed and reports counts', async () => {
   assert.match(tool.output.render({}, result)[0].text, /导入 2 条/)
 
   const withFullText = await tool.execute({ url: 'https://example.com/feed.xml', fullText: true }, {})
+  assertMatchesSchema(tool.output.schema, withFullText)
   assert.equal(withFullText.fullTextFetched, 2)
   assert.match(tool.output.render({}, withFullText)[0].text, /自动抓取正文：成功 2 条/)
 })
@@ -918,7 +953,9 @@ test('read/search outputs carry inbox deep links and quoted answer citations', a
   assert.match(searched, /inbox: \/dsh-reading-inbox\/\?open=clip-1/)
 
   const answer = tools.get('reading_answer')
-  const answered = answer.output.render({}, await answer.execute({ question: '证据？' }, {}))[0].text
+  const answeredValue = await answer.execute({ question: '证据？' }, {})
+  assertMatchesSchema(answer.output.schema, answeredValue)
+  const answered = answer.output.render({}, answeredValue)[0].text
   assert.match(answered, /《文章》 — 证据小节/)
   assert.match(answered, /> 证据原句/)
   assert.match(answered, /\/dsh-reading-inbox\/\?open=clip-1&quote=evidence/)
