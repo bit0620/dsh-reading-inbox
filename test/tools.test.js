@@ -19,6 +19,45 @@ const annotation = {
   updatedAt: '2026-11-29T00:00:00.000Z',
 }
 
+function assertMatchesSchema(schema, value, path = 'value') {
+  if (schema === null || typeof schema !== 'object') return
+  if (schema.type === 'object') {
+    assert.ok(value !== null && typeof value === 'object' && !Array.isArray(value), `${path} must be an object`)
+    for (const key of schema.required ?? []) {
+      assert.ok(Object.hasOwn(value, key) && value[key] !== undefined, `${path}.${key} is required by the output schema`)
+    }
+    for (const [key, child] of Object.entries(schema.properties ?? {})) {
+      if (value[key] !== undefined) assertMatchesSchema(child, value[key], `${path}.${key}`)
+    }
+    if (schema.additionalProperties === false) {
+      for (const key of Object.keys(value)) {
+        assert.ok(Object.hasOwn(schema.properties ?? {}, key), `${path}.${key} is not declared in the output schema`)
+      }
+    }
+    return
+  }
+  if (schema.type === 'array') {
+    assert.ok(Array.isArray(value), `${path} must be an array`)
+    if (schema.items !== undefined) {
+      value.forEach((entry, index) => assertMatchesSchema(schema.items, entry, `${path}[${index}]`))
+    }
+    return
+  }
+  if (schema.type === 'integer') {
+    assert.ok(Number.isInteger(value), `${path} must be an integer`)
+    return
+  }
+  if (schema.type === 'number') {
+    assert.ok(typeof value === 'number' && Number.isFinite(value), `${path} must be a number`)
+    return
+  }
+  if (schema.type === 'boolean') {
+    assert.ok(typeof value === 'boolean', `${path} must be a boolean`)
+    return
+  }
+  if (schema.type === 'string') assert.ok(typeof value === 'string', `${path} must be a string`)
+}
+
 function collectTools() {
   const tools = new Map()
   const clipCalls = []
@@ -173,7 +212,11 @@ function collectTools() {
           tags: [],
           fullText: feedFullText,
           refreshMinutes: 30,
+          includeKeywords: [],
+          excludeKeywords: [],
           count: 2,
+          unread: 1,
+          addedAt: '2026-01-01T00:00:00.000Z',
           lastFetchedAt: '',
           lastImportedAt: '',
           lastImported: 0,
@@ -243,6 +286,12 @@ function collectTools() {
           archived: 0,
           words: 120,
           annotations: 3,
+          notes: 1,
+          activity: [{ date: '2026-12-01', count: 2 }],
+          readActivity: [{ date: '2026-12-01', count: 1 }],
+          readToday: 0,
+          readStreak: 0,
+          dailyGoal: 3,
           collections: 1,
           trash: 0,
           tags: [{ name: '标签', count: 2 }],
@@ -476,7 +525,7 @@ test('reading_export and reading_import expose file-first backup tools', async (
     async export(id) { return { markdown: `# ${id}` } },
     async list() { return { total: 1, offset: 0, limit: 200, items: [{ id: 'clip-1' }] } },
     async importBundle() {
-      return { imported: 1, skipped: 0, viewsImported: 0, collectionsImported: 0, errors: [] }
+      return { imported: 1, skipped: 0, viewsImported: 0, collectionsImported: 0, feedsImported: 0, rulesImported: 0, errors: [] }
     },
   }
   registerTools({
@@ -525,6 +574,7 @@ test('reading_export and reading_import expose file-first backup tools', async (
   await mkdir(imports, { recursive: true })
   await writeFile(join(imports, 'bundle.json'), '{"version":1,"clips":[]}', 'utf8')
   const imported = await importTool.execute({ path: 'imports/bundle.json' }, {})
+  assertMatchesSchema(importTool.output.schema, imported)
   assert.equal(imported.imported, 1)
   await assert.rejects(() => importTool.execute({}, {}), /requires `path`/)
 })
@@ -654,11 +704,13 @@ test('reading_feeds lists, refreshes and removes subscriptions', async () => {
   const tool = collectTools().get('reading_feeds')
   assert.ok(tool)
   const listed = await tool.execute({ action: 'list' }, {})
+  assertMatchesSchema(tool.output.schema, listed)
   assert.equal(listed.feeds[0].title, '测试订阅')
   assert.match(tool.output.render({ action: 'list' }, listed)[0].text, /订阅源：1 个/)
   assert.match(tool.output.render({ action: 'list' }, listed)[0].text, /每 30 分钟刷新/)
 
   const updated = await tool.execute({ action: 'update', id: 'feed-1', fullText: true }, {})
+  assertMatchesSchema(tool.output.schema, updated)
   assert.equal(updated.feeds[0].fullText, true)
   assert.match(tool.output.render({ action: 'update', id: 'feed-1' }, updated)[0].text, /已开启「测试订阅」自动抓取正文/)
   const renamed = await tool.execute({ action: 'update', id: 'feed-1', title: '新订阅名' }, {})
@@ -666,6 +718,7 @@ test('reading_feeds lists, refreshes and removes subscriptions', async () => {
   await assert.rejects(() => tool.execute({ action: 'update', id: 'feed-1' }, {}), /fullText/)
 
   const refreshed = await tool.execute({ action: 'refresh' }, {})
+  assertMatchesSchema(tool.output.schema, refreshed)
   assert.equal(refreshed.imported, 2)
   assert.match(tool.output.render({ action: 'refresh' }, refreshed)[0].text, /刷新完成/)
 
@@ -683,6 +736,7 @@ test('reading_stats summarizes the inbox', async () => {
   const tool = collectTools().get('reading_stats')
   assert.ok(tool)
   const stats = await tool.execute({}, {})
+  assertMatchesSchema(tool.output.schema, stats)
   assert.equal(stats.all, 2)
   assert.equal(stats.words, 120)
   assert.match(tool.output.render({}, stats)[0].text, /共 2 篇/)

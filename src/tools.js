@@ -712,6 +712,24 @@ export function registerTools(ctx, { inbox }) {
           words: { type: 'integer' },
           annotations: { type: 'integer' },
           notes: { type: 'integer' },
+          activity: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: { date: { type: 'string' }, count: { type: 'integer' } },
+              required: ['date', 'count'],
+            },
+          },
+          readActivity: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: { date: { type: 'string' }, count: { type: 'integer' } },
+              required: ['date', 'count'],
+            },
+          },
           readToday: { type: 'integer' },
           readStreak: { type: 'integer' },
           dailyGoal: { type: 'integer' },
@@ -736,7 +754,7 @@ export function registerTools(ctx, { inbox }) {
             },
           },
         },
-        required: ['ok', 'all', 'unread', 'reading', 'read', 'archived', 'words', 'annotations', 'collections', 'trash', 'tags', 'sites'],
+        required: ['ok', 'all', 'unread', 'reading', 'read', 'archived', 'words', 'annotations', 'notes', 'activity', 'readActivity', 'readToday', 'readStreak', 'dailyGoal', 'collections', 'trash', 'tags', 'sites'],
       },
       render: (_args, value) => {
         const lines = [
@@ -1019,6 +1037,8 @@ export function registerTools(ctx, { inbox }) {
           skipped: { type: 'integer' },
           viewsImported: { type: 'integer' },
           collectionsImported: { type: 'integer' },
+          feedsImported: { type: 'integer' },
+          rulesImported: { type: 'integer' },
           errors: {
             type: 'array',
             items: {
@@ -1032,7 +1052,7 @@ export function registerTools(ctx, { inbox }) {
             },
           },
         },
-        required: ['ok', 'path', 'imported', 'skipped', 'viewsImported', 'collectionsImported', 'errors'],
+        required: ['ok', 'path', 'imported', 'skipped', 'viewsImported', 'collectionsImported', 'feedsImported', 'rulesImported', 'errors'],
       },
       render: (_args, value) => {
         const lines = [
@@ -1211,6 +1231,8 @@ export function registerTools(ctx, { inbox }) {
                 includeKeywords: { type: 'array', items: { type: 'string' } },
                 excludeKeywords: { type: 'array', items: { type: 'string' } },
                 count: { type: 'integer' },
+                unread: { type: 'integer' },
+                addedAt: { type: 'string' },
                 lastFetchedAt: { type: 'string' },
                 lastImportedAt: { type: 'string' },
                 lastImported: { type: 'integer' },
