@@ -17,6 +17,7 @@ export function normalizeBaseUrl(value) {
     return ''
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return ''
+  if (url.username || url.password) return ''
   if (!LOOPBACK_HOSTS.has(url.hostname.toLowerCase())) return ''
   const trimmed = url.pathname.replace(/\/+$/, '')
   if (trimmed === '') url.pathname = '/dsh-reading-inbox/'

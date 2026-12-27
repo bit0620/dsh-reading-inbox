@@ -1,7 +1,7 @@
 {
   "name": "dsh-reading-inbox",
-  "version": "0.150.1",
-  "description": "DeepSeek Harness 的阅读箱插件：一键剪藏网页为 Markdown 并保留原文存档，支持全文检索、划线批注、RSS 与 AI 摘要，数据全部保存在本机。",
+  "version": "0.151.0",
+  "description": "本地优先的中文阅读箱，支持独立启动和 DSH 插件、网页剪藏、全文检索、原文引用与可选 AI 问答。",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -12,12 +12,16 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "bin",
     "index.js",
     "src",
     "client",
     "web",
     "extension",
-    "docs",
+    "docs/local-demo.gif",
+    "docs/local-guide.md",
+    "docs/local-verification.md",
+    "docs/demo.gif",
     "cordis.patch.yml",
     "README.md",
     "README.en.md",
@@ -36,7 +40,7 @@
   },
   "engines": {
     "node": ">=22.12.0",
-    "dsh": ">=0.2.0 <0.3.0 || >=0.3.0-rc.3 <0.4.0"
+    "dsh": ">=0.2.0 <0.3.0-0 || >=0.3.0-rc.3 <0.4.0-0"
   },
   "scripts": {
     "pretest": "npm run build:client",
@@ -49,7 +53,10 @@
     "dev": "node scripts/dev-server.mjs",
     "seed": "node scripts/seed-demo.mjs",
     "build:client": "node scripts/build-client.mjs",
-    "prepare": "node scripts/build-client.mjs"
+    "prepare": "node scripts/build-client.mjs",
+    "start": "node bin/reading-inbox.js",
+    "package:local": "node scripts/package-local.mjs",
+    "verify:local": "node scripts/verify-local.mjs"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
@@ -69,7 +76,8 @@
   "devDependencies": {
     "esbuild": "^0.28.2",
     "gifenc": "^1.0.3",
-    "pngjs": "^7.0.0"
+    "pngjs": "^7.0.0",
+    "semver": "7.7.4"
   },
   "keywords": [
     "dsh-plugin",
@@ -95,5 +103,8 @@
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
+  },
+  "bin": {
+    "reading-inbox": "bin/reading-inbox.js"
   }
 }

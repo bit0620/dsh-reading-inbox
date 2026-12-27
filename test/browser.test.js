@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import dns from 'node:dns/promises'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -242,15 +243,23 @@ document.body.textContent = blocked.join(',')
 test('real Chrome blocks a public-page redirect to a private URL', {
   skip: process.env.DSH_READING_INBOX_TEST_BROWSER !== '1',
 }, async (t) => {
+  // Keep both legs on the test server. The preflight sees a documentation
+  // address, while Chrome maps this reserved test host to the fixture.
+  t.mock.method(dns, 'lookup', async name => {
+    if (name !== 'redirect-fixture.invalid') throw new Error('unexpected hostname')
+    return [{ address: '203.0.113.10', family: 4 }]
+  })
+  let startHits = 0
   let privateHits = 0
   let privatePort = 0
   const { config, port } = await setup(t, (req, res) => {
     if (req.url === '/start') {
+      startHits += 1
       res.writeHead(302, { location: `http://127.0.0.1:${privatePort}/private` })
       res.end()
       return
     }
-    privateHits += 1
+    if (req.url === '/private') privateHits += 1
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     res.end('<html><body>PRIVATE SECRET</body></html>')
   }, {
@@ -259,17 +268,18 @@ test('real Chrome blocks a public-page redirect to a private URL', {
   privatePort = port
   let result = null
   try {
-    result = await renderBrowserPage('http://neverssl.com/start', config, {
+    result = await renderBrowserPage(`http://redirect-fixture.invalid:${port}/start`, config, {
       browserArgs: [
         '--no-proxy-server',
         '--disable-features=HttpsUpgrades',
-        '--host-resolver-rules=MAP neverssl.com 127.0.0.1',
+        '--host-resolver-rules=MAP redirect-fixture.invalid 127.0.0.1',
       ],
     })
   } catch {
     // A blocked redirect may surface as a navigation error; the assertion
     // below checks that the private target was never reached.
   }
+  assert.ok(startHits > 0, 'the browser must actually see the fixture redirect')
   assert.equal(privateHits, 0)
   assert.doesNotMatch(result?.html ?? '', /PRIVATE SECRET/)
 })

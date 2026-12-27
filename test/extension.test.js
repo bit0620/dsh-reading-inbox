@@ -24,9 +24,9 @@ test('extension action clips the current tab and keeps settings reachable', asyn
   assert.equal(manifest.commands._execute_action.suggested_key.mac, 'Command+Shift+Y')
 
   const source = await readFile(new URL('../extension/background.js', import.meta.url), 'utf8')
-  assert.match(source, /async function clipCurrentTab\(tab\)/)
+  assert.match(source, /async function clipCurrentTab\(tab, info = \{\}\)/)
   assert.match(source, /chrome\.action\.onClicked\.addListener\(tab =>/)
-  assert.match(source, /await saveRenderedPage\(tab\)/)
+  assert.match(source, /await saveRenderedPage\(tab, base\)/)
   assert.match(source, /id: 'inbox-options'/)
   assert.match(source, /chrome\.runtime\.openOptionsPage\(\)/)
 })

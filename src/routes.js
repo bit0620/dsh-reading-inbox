@@ -121,7 +121,7 @@ async function serveStatic(res, webDir, rest) {
   }
 }
 
-async function handleApi(req, res, url, inbox) {
+async function handleApi(req, res, url, inbox, extensionInstance) {
   const rest = url.pathname.slice(API_PREFIX.length)
   const segments = rest.split('/').filter(Boolean)
   const method = req.method ?? 'GET'
@@ -133,6 +133,7 @@ async function handleApi(req, res, url, inbox) {
 
   if (segments[0] === 'health' && segments.length === 1) {
     if (method !== 'GET') return writeError(res, 405, 'method not allowed')
+    if (extensionInstance) return writeJson(res, 200, { ok: true, name: 'dsh-reading-inbox', extension: true, instance: extensionInstance })
     return writeJson(res, 200, {
       ok: true,
       name: 'dsh-reading-inbox',
@@ -194,6 +195,7 @@ async function handleApi(req, res, url, inbox) {
       title: typeof body.title === 'string' ? body.title : '',
       html,
     })
+    if (extensionInstance) return writeJson(res, 200, { ok: true, duplicate: clip.duplicate === true })
     return writeJson(res, 200, { ok: true, clip })
   }
 
@@ -259,6 +261,13 @@ async function handleApi(req, res, url, inbox) {
     if (method !== 'GET') return writeError(res, 405, 'method not allowed')
     const days = Number(url.searchParams.get('days')) || 7
     return writeJson(res, 200, { ok: true, ...await inbox.weeklyReport({ days }) })
+  }
+
+  if (segments[0] === 'evidence' && segments.length === 1) {
+    if (method !== 'POST') return writeError(res, 405, 'method not allowed')
+    const { query } = await readJsonBody(req)
+    if (typeof query !== 'string' || !query.trim()) return writeError(res, 400, '请输入检索关键词')
+    return writeJson(res, 200, { ok: true, ...await inbox.evidence({ query }) })
   }
 
   if (segments[0] === 'answer' && segments.length === 1) {
@@ -820,7 +829,7 @@ async function handleApi(req, res, url, inbox) {
   writeError(res, 404, 'not found')
 }
 
-export function createRoutes({ inbox, webDir }) {
+export function createRoutes({ inbox, webDir, extensionInstance = '' }) {
   return [{
     kind: 'prefix',
     path: PREFIX,
@@ -829,17 +838,17 @@ export function createRoutes({ inbox, webDir }) {
       const allowExtension =
         (req.method === 'POST' && url.pathname === `${API_PREFIX}/import-html`)
         || (req.method === 'GET' && url.pathname === `${API_PREFIX}/health`)
-      if (!isLoopbackRequest(req, { allowExtension })) {
+      if ((extensionInstance && !allowExtension) || !isLoopbackRequest(req, { allowExtension })) {
         writeError(res, 403, 'forbidden: loopback-only')
         return
       }
 
       if (url.pathname === API_PREFIX || url.pathname.startsWith(`${API_PREFIX}/`)) {
         try {
-          await handleApi(req, res, url, inbox)
+          await handleApi(req, res, url, inbox, extensionInstance)
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error)
-          writeError(res, 500, message)
+          writeError(res, 500, extensionInstance ? '剪藏失败，请检查网页内容' : message)
         }
         return
       }

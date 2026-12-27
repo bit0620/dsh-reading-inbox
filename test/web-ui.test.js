@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { parseHTML } from 'linkedom'
+import { chunkSpeechText } from '../web/tts.js'
 
 test('selection toolbar exposes copy citation and the handler is wired', async () => {
   const html = await readFile(new URL('../web/index.html', import.meta.url), 'utf8')
@@ -133,4 +136,148 @@ test('0.149.0 fixes: saved notes sync the normalized server value', async () => 
   assert.match(app, /const submitted = editor\.value/)
   assert.match(app, /if \(editor\.value === submitted\)/)
   assert.match(app, /editor\.value = item\.note/)
+})
+
+// Run the actual page handlers without opening a port or contacting a model.
+async function openInbox({ search = '', local = true, ai = false } = {}) {
+  const { document, Event } = parseHTML(await readFile(new URL('../web/index.html', import.meta.url), 'utf8'))
+  const app = await readFile(new URL('../web/app.js', import.meta.url), 'utf8')
+  const location = new URL('http://127.0.0.1:4173/dsh-reading-inbox/' + search)
+  const requests = []
+  const objectTypes = []
+  class BrowserURL extends URL {
+    static createObjectURL(blob) {
+      objectTypes.push(blob.type)
+      return URL.createObjectURL(blob)
+    }
+  }
+  const request = via => async (path, options = {}) => {
+    requests.push({ via, path, body: options.body })
+    if (path === './api/items/sample') return Response.json({ ok: true, item: {
+      id: 'sample', title: '示例', tags: [], status: 'unread',
+      html: `<img src="assets/${'a'.repeat(64)}.png"><img src="assets/../api/health"><img src="https://example.invalid/img">`,
+    } })
+    if (path.endsWith('/original')) return new Response('<article>原始内容</article>', { headers: { 'content-type': 'text/html' } })
+    if (path.startsWith('./asset/')) return new Response('fixture', { headers: { 'content-type': 'image/png' } })
+    if (path.endsWith('/save-text')) return Response.json({ ok: true, clip: { id: 'sample', duplicate: true } })
+    if (path.endsWith('/evidence')) return Response.json({ ok: true, items: [{
+      clipId: 'sample', title: '示例', text: '中文检索', quote: '中文检索',
+      deepLink: '/dsh-reading-inbox/?open=sample&quote=中文检索',
+    }] })
+    if (path.endsWith('/answer')) return Response.json({ ok: true, answer: '示例回答', citations: [] })
+    return Response.json({ ok: true, items: [], total: 0, ai, views: [], feeds: [], collections: [] })
+  }
+  const window = {
+    location, addEventListener() {},
+    readingInboxLocal: local ? { fetch: request('session') } : undefined,
+  }
+  const $ = selector => document.querySelector(selector)
+  $('#clip-form').requestSubmit = () => $('#clip-form').dispatchEvent(new Event('submit'))
+  runInNewContext(app.replace(/^import .*from '\.\/tts\.js'/, ''), {
+    document, window, location, history: { replaceState() { location.search = '' } },
+    chunkSpeechText, fetch: request('native'), URL: BrowserURL, URLSearchParams,
+    setTimeout: (callback, delay) => { if (!delay || delay === 1_000) callback() }, clearTimeout() {},
+  })
+  await new Promise(resolve => setImmediate(resolve))
+  async function submit(button) {
+    const event = new Event('submit')
+    event.submitter = $(button)
+    $('#answer-form').dispatchEvent(event)
+    await new Promise(resolve => setImmediate(resolve))
+  }
+  return { $, requests, submit, objectTypes, Event }
+}
+
+test('incoming clip links only prefill, never save or fetch on page load', async () => {
+  const { $, requests } = await openInbox({ search: '?clip=https%3A%2F%2Fexample.invalid%2Farticle' })
+  assert.equal(requests.some(call => call.path === './api/clip'), false)
+  assert.equal($('#clip-url').value, 'https://example.invalid/article')
+  assert.equal($('#onboarding-panel').hidden, true)
+})
+
+test('prefilled text and titles require confirmation before writing', async () => {
+  const params = new URLSearchParams({ clip: 'https://example.invalid', title: '示例标题', selection: '选中文本' })
+  const { $, requests } = await openInbox({ search: '?' + params })
+  assert.equal($('#text-panel').hidden, false)
+  assert.equal($('#text-title').value, '示例标题')
+  assert.equal($('#text-body').value, '选中文本')
+  assert.equal(requests.some(call => call.body !== undefined), false)
+})
+
+test('a duplicate source keeps the user’s new passage editable instead of discarding it', async () => {
+  const params = new URLSearchParams({ clip: 'https://example.invalid', title: '文章', selection: '新的选区' })
+  const { $, requests, Event } = await openInbox({ search: '?' + params })
+  $('#text-form').dispatchEvent(new Event('submit'))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(requests.at(-1).path, './api/save-text')
+  assert.equal($('#text-panel').hidden, false)
+  assert.equal($('#text-body').value, '新的选区')
+  assert.match($('#toast').textContent, /未保存.*清空来源/)
+})
+
+test('standalone search uses the session and can locate evidence without AI', async () => {
+  const { $, requests, submit } = await openInbox()
+  assert.equal($('#onboarding-panel').hidden, false)
+  assert.equal($('#answer-ai')?.disabled, true)
+  assert.equal($('#digest-generate').disabled, true)
+  $('#answer-question').value = '中文检索'
+  await submit('#answer-submit')
+  assert.equal(requests.at(-1).path, './api/evidence')
+  assert.deepEqual(JSON.parse(requests.at(-1).body), { query: '中文检索' })
+  assert.ok(requests.every(call => call.via === 'session'))
+  assert.match($('.answer-citation').textContent, /中文检索/)
+  await submit('#answer-ai')
+  assert.equal(requests.some(call => call.path === './api/answer'), false)
+})
+
+test('DSH uses host fetch and only the explicit generation button asks the model', async () => {
+  const { $, requests, submit } = await openInbox({ local: false, ai: true })
+  $('#answer-question').value = '中文检索'
+  await submit('#answer-submit')
+  assert.equal(requests.at(-1).path, './api/evidence')
+  assert.equal($('#answer-ai').disabled, false)
+  await submit('#answer-ai')
+  assert.equal(requests.at(-1).path, './api/answer')
+  assert.equal($('#answer-text').textContent, '示例回答')
+  assert.ok(requests.every(call => call.via === 'native'))
+})
+
+test('only UI download links receive authenticated bytes, never article links', async () => {
+  const { $, requests, objectTypes } = await openInbox()
+  $('#detail').innerHTML = `<a download="demo.html" href="./api/items/id/original">导出</a>
+    <article class="article">
+      <a download="external" href="https://example.invalid/">外部</a>
+      <a download="internal" href="./api/export">伪装的应用链接</a>
+    </article>`
+  const count = requests.length
+  $('#detail a[download="external"]').click()
+  $('#detail a[download="internal"]').click()
+  assert.equal(requests.length, count)
+  $('#detail a[download="demo.html"]').click()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual(objectTypes, ['application/octet-stream'])
+  assert.equal(requests.at(-1).path, './api/items/id/original')
+  assert.equal(requests.at(-1).via, 'session')
+})
+
+test('first-run paste opens the existing form without losing an in-progress draft', async () => {
+  const { $ } = await openInbox()
+  $('#save-text-toggle').click()
+  assert.equal($('#onboarding-panel').hidden, true)
+  $('#text-body').value = '未保存的笔记'
+  $('#save-text-toggle').click()
+  assert.equal($('#text-body').value, '未保存的笔记')
+})
+
+test('standalone renders only the current clip’s local image using authorized bytes', async () => {
+  const { $, requests } = await openInbox()
+  $('#list').innerHTML = '<article class="item" data-id="sample"></article>'
+  $('#list .item').click()
+  await new Promise(resolve => setImmediate(resolve))
+  const assets = requests.filter(call => call.path.startsWith('./asset/'))
+  assert.deepEqual(assets.map(call => call.path), ['./asset/sample/' + 'a'.repeat(64) + '.png'])
+  assert.equal(assets[0].via, 'session')
+  assert.match($('.article img').src, /^blob:/)
+  assert.equal($('.article img[src^="https:"]'), null)
+  URL.revokeObjectURL($('.article img').src)
 })

@@ -2017,6 +2017,15 @@ export class ReadingInbox {
     return started
   }
 
+  async finishWrites() {
+    await this.waitForDeferredFetches()
+    await this._mutationChain
+    clearTimeout(this._searchPersistTimer)
+    this._searchPersistTimer = null
+    if (this._searchDirty) await this.persistSearchIndex()
+    await Promise.all([this._searchWriteChain, this._writeChain, this._feedsWriteChain])
+  }
+
   async waitForDeferredFetches() {
     while (this._backgroundFetches.size > 0) {
       await Promise.all([...this._backgroundFetches.values()])

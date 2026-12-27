@@ -1,6 +1,6 @@
 # dsh-reading-inbox
 
-> **A local read-later library for DeepSeek Harness.** Clip a web page into clean Markdown, keep the original HTML, tag it, search it, annotate it, and let the agent use it.
+> **Find a passage, then check the original.** Save articles on your machine, search Chinese text, follow citations and export Markdown. The DSH plugin adds optional model-backed answers.
 
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
@@ -11,7 +11,17 @@
 
 [DSH community discussion](https://github.com/deepseek-ai/deepseek-harness/discussions/15157) · [GitHub Issues](https://github.com/bit0620/dsh-reading-inbox/issues)
 
-![Reading inbox demo](docs/demo.gif)
+## Windows standalone preview · v0.151.0
+
+[Windows portable ZIP](https://github.com/bit0620/dsh-reading-inbox/releases/download/v0.151.0/reading-inbox-windows-0.151.0.zip) · [Offline npm archive, clipper and checksums](https://github.com/bit0620/dsh-reading-inbox/releases/tag/v0.151.0)
+
+Use Node.js 22.12 or newer. Extract the local Windows ZIP and run `reading-inbox/start-reading-inbox.cmd`. From a checkout with installed dependencies, run `npm start`. Open the printed loopback address, enter the **Web code**, and keep the terminal open. Use `q` followed by Enter to stop. The standalone library defaults to `~/.reading-inbox` and uses no models or DSH credentials. Codes expire when the service stops.
+
+Load the sample, search for 文献综述, choose 查原文 and click a passage. Export Markdown from the article. For migration, use a complete ZIP backup and import it into an empty library.
+
+Run `npm run package:local` to build the portable ZIP and the offline npm archive. See the [local guide](docs/local-guide.md) and [verification notes](docs/local-verification.md) in Chinese.
+
+![Browser walkthrough using synthetic data](docs/local-demo.gif)
 
 ## Why a read-later library
 
@@ -61,13 +71,13 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Tag management** — rename or delete a tag from the tag filter; renames merge into an existing tag and update every clip, search document and tag source. Tag inputs autocomplete from existing tags. The agent can manage tags with `reading_tags`.
 - **Automation rules** — the “Rules” panel lets you create, edit, enable/disable and delete keyword rules matching title/URL/site/body (any/all) and automatically add tags, set status, pin or add new clips to a collection; preview matches and apply the current rules to existing clips. Rules live in `rules.json` and apply to new clips by default. The agent can manage them with `reading_rules`.
 - **Link health check** — the agent can call `reading_links` to check saved URLs for 404/410/timeouts and surface link rot before it becomes a problem; the Stats panel also has a “Check links” button for the latest 100 clips and lists broken URLs with their status codes.
-- **AI evidence answer** — the top-bar “Ask” panel or the agent’s `reading_answer` retrieves evidence and asks the DSH default model for an answer grounded only in those passages, returning citation deep links; it says so when evidence is missing.
+- **Evidence** returns local excerpts and opens the matching passage. Choose AI 回答 in a configured DSH profile to send the question and evidence to the selected provider.
 - **List sorting** — sort by newest, oldest, publication time, title, word count or reading progress; `reading_list` / `reading_search` also accept a `sort` argument.
 - **Reading overview** — the top bar shows total words, annotation count and today’s reading-goal progress, and the stats panel has a goal progress bar; the `reading_stats` tool returns counts, words, annotations, article notes, collections, tags and top sources.
 - **Reading weekly report** — the stats panel generates a local 7/14/30-day summary of new/read clips, article notes, active days, top tags and sites, with one-click Markdown copy; the agent can call `reading_report`.
 - **Fast-start search cache** — `search-index.json` persists the MiniSearch inverted index and only reindexes added/changed clips on startup; a 3,000-clip cold start drops from about 9 s to about 0.4 s in the local benchmark. A corrupt cache rebuilds automatically; a corrupt `index.json` is recovered from `clips/*/meta.json` instead of showing an empty library. All search results carry an inbox deep link.
-- **Browser bookmarklet** — the “Bookmark” panel provides two drag-to-bookmarks-bar buttons: clip the current page automatically, or fill the paste-text panel with the current selection, without a browser extension.
-- **Browser extension (optional)** — `extension/` is a Manifest V3 extension: click the toolbar icon or press `Ctrl+Shift+Y` (`Command+Shift+Y` on macOS) to save the current page directly, reading the browser-rendered DOM first so SPA/login/anti-bot pages work better than a server-side fetch; right-click a page, link or selection to open the inbox with the content prefilled, and restricted/PDF pages fall back to URL fetching. Right-click the toolbar icon to reopen settings; the options page accepts only `127.0.0.1` / `localhost` and has a “Test connection” button. Load it via `chrome://extensions` → developer mode → “Load unpacked” → select the `extension/` directory. `store/` contains Chrome Web Store / Edge Add-ons copy, a privacy policy, screenshots and promo images; `npm run package:extension` builds the uploadable zip.
+- **Bookmarklet** prefills a URL or a selection. Review it before saving.
+- **Browser extension** supports standalone pairing with the Extension code for the current browser session, or the original DSH mode. The standalone clipper saves rendered pages and selected text. Paste PDF addresses and links in the inbox.
 - **Reader settings** — adjust font size (A−/A/A+), line height and theme (system/light/sepia/dark) in the detail view; preferences persist in localStorage.
 - **Article outline** — long articles get an automatic H1–H3 table of contents; click an entry to jump to that section.
 - **In-article find** — type a keyword in the detail view to highlight every match, show the match count and jump to the first hit.
@@ -86,20 +96,22 @@ This plugin is the local implementation of those three things. Everything stays 
 - **Slash command** — `/inbox <url> [tag1,tag2]` without leaving the conversation.
 - **Chinese-web friendly** — detects GBK / GB2312 / UTF-8 / Big5 so pages do not turn into mojibake.
 - **Safe defaults** — http/https only; every redirect hop is re-validated; DNS answers are checked again at connect time (DNS rebinding defense); loopback, private networks, CGNAT, link-local and cloud metadata addresses are rejected; hard caps of 5 MB, 20 seconds and 5 redirects. Browser rendering is off by default and only starts when you tick “Browser render” or set `DSH_READING_INBOX_BROWSER_FALLBACK=1`; browser requests pass the same private-network checks.
-- **Local-first** — no telemetry, no account, no third-party service.
+- **Local storage** keeps the library on your machine. Search requires no account, telemetry or model.
 - **Exportable** — Markdown with YAML frontmatter, ready for Obsidian / Logseq / any notes folder.
 
-## Install
+## Install the DSH plugin
 
-Requires **DSH 0.2.x or 0.3.0-rc.3+ (< 0.4.0)** and **Node.js >= 22.12**. DSH 0.2.2 itself requires Node.js >= 24.9 and DSH 0.3 requires Node.js >= 24.22.3, so the DSH runtime is the effective floor.
+The DSH range is `>=0.2.0 <0.3.0-0 || >=0.3.0-rc.3 <0.4.0-0`. Local integration tests use simulated host services.
+
+Requires **DSH 0.2.x or 0.3.x (0.3.0 candidates from rc.3, excluding all 0.4 previews and releases)** and **Node.js >= 22.12**. DSH 0.2.2 itself requires Node.js >= 24.9 and DSH 0.3 requires Node.js >= 24.22.3, so the DSH runtime is the effective floor.
 
 From npm:
 
 ```sh
-dsh plugin --profile web add dsh-reading-inbox
+dsh plugin --profile web add dsh-reading-inbox@0.151.0
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.150.1`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.151.0`.
 
 From GitHub:
 
@@ -134,7 +146,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 11. “Delete” in the detail view moves a clip to the trash; the “Trash” button in the top bar lets you restore it, delete it permanently, or empty the trash. Original snapshots and annotations come back after restore.
 12. “Bulk” in the top bar switches the list to multi-select: check several clips or select all to change status, add tags, add them to or remove them from a collection, or move them to the trash together. Press Esc to leave bulk mode.
 13. “RSS” in the top bar accepts an RSS/Atom feed URL, imports its latest entries and saves the subscription; the left panel shows feed chips, each can be refreshed individually, its “Full text” toggle enables automatic full-text fetching for that feed, “Refresh feeds” refreshes all, × unsubscribes while keeping imported clips, “Import” also accepts `.opml`, and “OPML” exports the subscription list.
-14. “Bookmark” opens the bookmarklet tool; drag its button to your bookmarks bar and click it on any page to open the inbox and clip the current URL.
+14. Drag the bookmarklet to your bookmarks bar. Click it to prefill the current address, then review and submit.
 15. Use the reader settings in the detail view to change font size, line height, body font (system/宋体/黑体/楷体), page width, paragraph spacing and first-line indent; the choices are stored in the browser.
 16. Articles with multiple headings get an automatic “Contents” outline; click an entry to jump to that section.
 17. Use “Find in article” in the detail view to highlight every match and show the match count.
@@ -145,7 +157,7 @@ Restart `dsh web`. A **Read-later library** row appears in the sidebar, and `/in
 22. “Today” in the top bar picks five clips from the unread/reading pool, favouring older saves, short reads and articles already in progress; “Another batch” reshuffles and clicking an entry opens it.
 23. An empty library on first open shows the “Welcome” guide with a sample article, the bookmarklet and an import path; “Guide” in the top bar reopens it later.
 24. Importing Pocket CSV, Instapaper CSV or Wallabag JSON keeps title, URL, tags, saved time and archived state, creating placeholders that can be fetched on demand.
-25. (Optional) Load the `extension/` directory via `chrome://extensions` and open the options page to set the inbox address. Click the toolbar icon (or press `Ctrl+Shift+Y`) to save the current page immediately, reading the browser-rendered DOM first; right-clicking a link or selection still opens the inbox with the content prefilled, and right-clicking the toolbar icon returns to settings.
+25. Choose the DSH or standalone mode in extension settings. For standalone, use the printed address and Extension code. Pair again after a restart.
 26. Outside input fields, press `?` for the shortcut panel; `/` searches, `j`/`k` move between articles, `m` toggles read/unread, `a` archives, `p` pins and `t` starts or pauses listening. Esc closes panels or returns to the list, and shortcuts are ignored while typing.
 27. Ask the agent “what do my saved articles say about X?” and it can call `reading_evidence` for cited passages. Deep links (`?open=<id>&quote=<text>` or `?annotation=<id>`) open the reader, highlight the quote or jump to the annotation.
 28. In “Highlights”, click “Today’s review” to see up to five older highlights. “Got it” records a review, “Skip” moves to the next one, and “Open article” returns to the source passage. Review counts are stored in the local annotation file.
@@ -224,7 +236,7 @@ Command output is shown in the UI only; the full article is not pushed into mode
 | `reading_answer` | Retrieve evidence and ask the DSH default model for a grounded answer with citation deep links. |
 | `reading_digest` | Generate a Chinese Markdown reading digest for unread clips or explicit `ids` with the DSH default model, up to 20 per call. |
 
-## Configuration
+## DSH configuration
 
 Set these in the shell that starts DSH, or in the profile's `.env`, then restart.
 
@@ -259,7 +271,7 @@ Set these in the shell that starts DSH, or in the profile's `.env`, then restart
 | `DSH_READING_INBOX_BROWSER_LAUNCH_TIMEOUT_MS` | `15000` | Browser launch timeout |
 | `DSH_READING_INBOX_BROWSER_SETTLE_MS` | `800` | Wait after page load for dynamic rendering, in milliseconds |
 
-## Data layout
+## DSH data layout
 
 ```text
 ~/.dsh/reading-inbox/
@@ -288,15 +300,15 @@ New installs use `~/.dsh/reading-inbox`. As long as the new directory has no dat
 
 ## Security and boundaries
 
-- **Loopback only** — every route accepts `127.0.0.1` / `::1` only, and checks Host, Origin and `Sec-Fetch-Site`; cross-site requests get 403.
+- **Loopback restrictions** apply in both modes. The standalone service binds to 127.0.0.1 and requires separate bearer credentials for the web app and extension.
 - **DSH host admission** — routes declare `auth: 'required'` and support both DSH 0.2.2 `connection.requestRejection` and 0.2.3 `connection.admit`; requests rejected by the host never reach plugin routes.
 - **SSRF fence** — each redirect hop is re-resolved and re-validated; the DNS answer is checked again when the socket connects, closing the DNS rebinding window; loopback, private networks, CGNAT, link-local, multicast and cloud metadata addresses are rejected.
-- **Clash/Mihomo TUN exception** — fake-IPs in `198.18.0.0/15` are allowed by default, because blocking them would break clipping for many Chinese networks. In fake-IP mode the local pre-check only sees the fake address and cannot learn the real destination, so SSRF protection then depends on the proxy's routing rules. Set `DSH_READING_INBOX_BLOCK_FAKE_IP=1` to reject the range. With an HTTP proxy the destination is resolved by the proxy; use a trusted proxy.
+- **Clash/Mihomo TUN exception** — fake-IPs in `198.18.0.0/15` are rejected in standalone mode and allowed by default in DSH, because blocking them would break clipping for many Chinese networks. In fake-IP mode the local pre-check only sees the fake address and cannot learn the real destination, so SSRF protection then depends on the proxy's routing rules. Set `DSH_READING_INBOX_BLOCK_FAKE_IP=1` to reject the range. With an HTTP proxy the destination is resolved by the proxy; use a trusted proxy.
 - **Bounded fetches** — hard limits of 5 MB, 20 seconds and 5 redirects.
 - **Raw HTML is never rendered** — `original.html` is an archive; the UI renders Turndown Markdown through a `sanitize-html` allowlist.
-- **No credentials** — the plugin does not read, store or print account passwords, and does not reuse page login sessions.
-- **AI is opt-in egress** — only when you press “AI 摘要” (including bulk), “AI 翻译”, or call `reading_enrich` / `reading_translate` / `reading_digest` is article text sent to the model provider configured in your DSH profile. Without AI there are no model requests; clipping, search and annotations stay local.
-- **No telemetry** — the only network requests are the URLs you explicitly clip.
+- **Credentials** belong in the intended pairing forms only. Keep terminal output and downloaded archives private.
+- **Optional AI** in DSH can send questions, excerpts, article text or tool results to the configured model. The standalone service runs without a model.
+- **No telemetry**. Fetching pages, feeds, remote resources and link status contacts the selected sites. Voice services depend on your platform.
 - **Copyright** — keep a personal reading copy only; do not use this to redistribute copyrighted content.
 
 ## Verify (source checkout)
@@ -326,7 +338,9 @@ See [VERIFY.md](VERIFY.md) for the end-to-end check inside a real DSH.
 
 ```sh
 npm run build:client   # rebuild client/client.js with esbuild
-npm test               # 297 tests (5 real-browser tests are skipped unless DSH_READING_INBOX_TEST_BROWSER=1): extraction, rendering, SSRF/DNS checks, browser fallback with redirect/worker guards, annotation anchoring, store races, search (including annotations), search-cache/corrupt-index recovery, data-directory compatibility and collision notices, evidence splitting/ranking/budget, deep links and citation rendering, routes, DSH host admission, assets, AI parsing/enrichment, reading progress and sorting, tag sources and tag management, bookmark import with truncation notices, RSS/Atom import, subscription management, auto full text (cap and backfill), OPML, Chinese-site containers, lazy images and Referer, stats, audit, agent views, collections, backup import/export with skipped-body reports and size limits, auto-backup completion, archive versions and repair, corrupt-trash recovery, bulk actions, selected export, note append and replacement messages, TTS survival across same-article renders, reading annotations in read tool, extension manifest/one-click clip/icons/health/unreachable and restricted-page notices, client bundle, copy-citation UI, panel retry and Escape-in-input protection
+npm test               # Offline tests. See docs/local-verification.md for browser flags.
+npm run package:local
+npm run verify:local -- --browser --demo
 npm run verify         # end-to-end self-check
 npm run demo:gif       # regenerate docs/demo.gif
 npm run store:assets   # regenerate extension icons, store screenshots and promo tiles
@@ -346,7 +360,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.150.1 is deliberately small:
+0.151.0 is deliberately small:
 
 - [x] Persisted search index: `search-index.json` loads on startup and only changed clips are reindexed; a corrupt `index.json` is rebuilt from `clips/*/meta.json`.
 - [x] Extension toolbar one-click clipping and `Ctrl+Shift+Y` shortcut; settings remain reachable from the toolbar context menu.
