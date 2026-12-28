@@ -28,25 +28,27 @@
         <button type="submit" class="primary" id="clip-submit">保存</button>
       </form>
       <button type="button" id="save-text-toggle" class="button">粘贴文本</button>
-      <button type="button" id="bulk-url-toggle" class="button">批量 URL</button>
-      <button type="button" id="export-all" class="button">导出</button>
-      <button type="button" id="export-epub" class="button">EPUB</button>
-      <button type="button" id="export-obsidian" class="button">Obsidian</button>
-      <button type="button" id="backup-now" class="button">备份</button>
-      <button type="button" id="backup-zip" class="button">完整备份</button>
-      <button type="button" id="backup-restore" class="button">恢复备份</button>
-      <button type="button" id="import-toggle" class="button">导入</button>
-      <button type="button" id="bookmarklet-toggle" class="button">书签</button>
-      <button type="button" id="feed-toggle" class="button">RSS</button>
-      <button type="button" id="rules-toggle" class="button">规则</button>
-      <button type="button" id="bulk-toggle" class="button">批量</button>
-      <button type="button" id="highlights-toggle" class="button">高亮</button>
-      <button type="button" id="review-toggle" class="button">今日</button>
-      <button type="button" id="stats-toggle" class="button">统计</button>
-      <button type="button" id="answer-toggle" class="button">问答</button>
-      <button type="button" id="trash-toggle" class="button">回收站</button>
-      <button type="button" id="onboarding-toggle" class="button">引导</button>
-      <button type="button" id="shortcuts-toggle" class="button" title="键盘快捷键（?）" aria-label="键盘快捷键">?</button>
+      <button type="button" id="answer-toggle" class="button">查原文 / 问答</button>
+      <nav class="inbox-tools" aria-label="阅读箱工具">
+        <button type="button" id="export-all" class="button">导出</button>
+        <button type="button" id="backup-now" class="button">备份</button>
+        <button type="button" id="backup-zip" class="button">完整备份</button>
+        <button type="button" id="backup-restore" class="button">恢复备份</button>
+        <button type="button" id="import-toggle" class="button">导入</button>
+        <button type="button" id="bulk-url-toggle" class="button">批量 URL</button>
+        <button type="button" id="export-epub" class="button">EPUB</button>
+        <button type="button" id="export-obsidian" class="button">Obsidian</button>
+        <button type="button" id="bookmarklet-toggle" class="button">书签</button>
+        <button type="button" id="feed-toggle" class="button">RSS</button>
+        <button type="button" id="rules-toggle" class="button">规则</button>
+        <button type="button" id="bulk-toggle" class="button">批量</button>
+        <button type="button" id="highlights-toggle" class="button">高亮</button>
+        <button type="button" id="review-toggle" class="button">今日</button>
+        <button type="button" id="stats-toggle" class="button">统计</button>
+        <button type="button" id="trash-toggle" class="button">回收站</button>
+        <button type="button" id="onboarding-toggle" class="button">引导</button>
+        <button type="button" id="shortcuts-toggle" class="button" title="键盘快捷键（?）" aria-label="键盘快捷键">?</button>
+      </nav>
       <input id="import-file" type="file" multiple accept="application/json,.json,.html,.htm,.opml,.md,.markdown,.zip,.csv,application/zip,text/markdown,text/html,text/x-opml,application/xml,text/xml,text/csv" hidden>
     </header>
 
@@ -54,7 +56,7 @@
       <div class="bookmarklet-card">
         <div>
           <h3>浏览器书签工具</h3>
-          <p>把下面的按钮拖到浏览器书签栏：第一个自动剪藏当前链接，第二个把选中文字填入粘贴文本面板，确认后保存。</p>
+          <p>把下面的按钮拖到浏览器书签栏：分别预填当前链接或选中文字。请在阅读箱检查内容，点“保存”后才会抓取或写入。</p>
         </div>
         <div class="text-form-actions">
           <a id="bookmarklet-link" class="button primary" href="javascript:void(0)">保存到阅读箱</a>
@@ -85,7 +87,7 @@
         <div class="stats-head">
           <div>
             <h3>欢迎使用阅读箱</h3>
-            <p>三步开始：保存第一个链接、装好书签工具、导入旧收藏。</p>
+            <p>从一段文字开始，试试搜到原文、核对引用和导出。全程不需要模型。</p>
           </div>
           <button type="button" id="onboarding-close" class="button ghost">跳过</button>
         </div>
@@ -93,27 +95,32 @@
           <div class="onboarding-step">
             <span class="onboarding-number">1</span>
             <div class="onboarding-body">
-              <strong>先看看示例文章</strong>
-              <p>加载一篇本地示例，试试阅读、划线批注、搜索和“听文章”。</p>
+              <strong>保存第一篇文章</strong>
+              <p>粘贴一段正文，或加载一篇本地示例。保存网页链接时会联网抓取。</p>
             </div>
+            <button type="button" id="onboarding-text" class="button small primary">粘贴文本</button>
             <button type="button" id="onboarding-sample" class="button small">加载示例</button>
           </div>
           <div class="onboarding-step">
             <span class="onboarding-number">2</span>
             <div class="onboarding-body">
-              <strong>把书签按钮拖到浏览器</strong>
-              <p>在任意网页一键保存当前链接或选中文字，不需要安装扩展。</p>
+              <strong>检索并回到原文</strong>
+              <p>在搜索框输入正文里的词。点“查原文 / 问答”再查原文，点击结果定位段落。示例可搜“文献综述”。</p>
             </div>
-            <button type="button" id="onboarding-bookmarklet" class="button small">打开书签工具</button>
+            <button type="button" id="onboarding-evidence" class="button small">查原文</button>
           </div>
           <div class="onboarding-step">
             <span class="onboarding-number">3</span>
             <div class="onboarding-body">
-              <strong>导入以前的收藏</strong>
-              <p>支持 JSON 备份、浏览器书签 HTML、RSS OPML 和 Markdown 文件。</p>
+              <strong>导出与备份</strong>
+              <p>打开文章点“导出 Markdown”。顶栏“备份”在库内保存快照，“完整备份”下载含原文与本地图片的 ZIP。</p>
             </div>
-            <button type="button" id="onboarding-import" class="button small">选择文件</button>
           </div>
+        </div>
+        <div class="text-form-actions">
+          <span>已有收藏？</span>
+          <button type="button" id="onboarding-import" class="button small">导入书签 HTML 或备份</button>
+          <button type="button" id="onboarding-bookmarklet" class="button small">打开书签工具</button>
         </div>
       </div>
     </section>
@@ -231,7 +238,7 @@
           </div>
           <div class="stats-head-actions">
             <button type="button" id="link-check" class="button small">检查链接</button>
-            <button type="button" id="digest-generate" class="button small">AI 阅读简报</button>
+            <button type="button" id="digest-generate" class="button small" disabled>AI 阅读简报</button>
             <button type="button" id="digest-copy" class="button small" disabled>复制简报</button>
             <button type="button" id="weekly-report" class="button small">本周报告</button>
             <select id="weekly-report-days" aria-label="周报统计天数">
@@ -265,15 +272,17 @@
       <div class="answer-card">
         <div class="stats-head">
           <div>
-            <h3>AI 问答</h3>
-            <p>从已收藏文章里检索证据并用默认模型回答；引用可点击打开原文。</p>
+            <h3>查原文 / 问答</h3>
+            <p>查原文只检索本机收藏。点击匹配的段落或批注即可定位。</p>
+            <p id="answer-privacy">未连接模型。使用 DSH 插件并设置默认模型后，可选用 AI 回答、摘要、翻译和简报。</p>
           </div>
           <button type="button" id="answer-close" class="button ghost">关闭</button>
         </div>
         <form id="answer-form" class="answer-form">
-          <textarea id="answer-question" rows="3" aria-label="向阅读箱提问" placeholder="问阅读箱：例如「本地优先软件有哪些优点？」"></textarea>
+          <textarea id="answer-question" rows="2" aria-label="检索关键词或问题" placeholder="输入关键词或问题，例如「文献综述」"></textarea>
           <div class="answer-form-actions">
-            <button type="submit" id="answer-submit" class="button primary">提问</button>
+            <button type="submit" id="answer-submit" class="button primary">查原文</button>
+            <button type="submit" id="answer-ai" class="button" aria-describedby="answer-privacy" disabled>AI 回答</button>
             <span id="answer-status" class="answer-status" aria-live="polite"></span>
           </div>
         </form>
@@ -365,7 +374,7 @@
               <option value="">加入合集…</option>
             </select>
             <button type="button" id="bulk-apply" class="button small primary">应用</button>
-            <button type="button" id="bulk-enrich" class="button small">AI 摘要</button>
+            <button type="button" id="bulk-enrich" class="button small" disabled>AI 摘要</button>
             <button type="button" id="bulk-remove-collection" class="button small">移出</button>
             <select id="bulk-export-format" aria-label="批量导出格式">
               <option value="json">JSON</option>
@@ -432,7 +441,7 @@
         <div class="empty-state">
           <div class="empty-icon" aria-hidden="true">📄</div>
           <h2>选择一篇文章</h2>
-          <p>从左侧打开，或把网页链接粘贴到上方保存。</p>
+          <p>粘贴文本或加载示例，再搜索正文中的词。</p>
         </div>
       </section>
     </main>

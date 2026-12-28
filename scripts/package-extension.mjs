@@ -10,6 +10,7 @@ const manifest = JSON.parse(await readFile(join(extensionDir, 'manifest.json'), 
 const files = [
   'manifest.json',
   'background.js',
+  'connection.js',
   'options.html',
   'options.js',
   'urls.js',

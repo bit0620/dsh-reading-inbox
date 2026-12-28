@@ -1,7 +1,7 @@
 # 阅读箱（dsh-reading-inbox）
 
-> **把网页存进本机阅读箱，让 DSH Agent 能搜索、引用、总结你读过的文章。**
-> 不用账号，不上传正文；链接失效后，原文还在。
+> **搜到一句话，点回原段。** 把论文摘录、网页和技术文档保存在本机，按中文正文检索，核对引用，再导出 Markdown。
+> 独立版无需账号、DSH、模型或 API key。DSH 插件可选用模型生成带出处的回答，相关证据会发给配置的模型服务。
 
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
@@ -12,14 +12,28 @@
 
 [DSH 社区讨论与反馈](https://github.com/deepseek-ai/deepseek-harness/discussions/15157) · [GitHub Issues](https://github.com/bit0620/dsh-reading-inbox/issues)
 
-![阅读箱演示](docs/demo.gif)
+## Windows 独立预览版 · v0.151.0
 
-## 60 秒上手
+从 [GitHub Release](https://github.com/bit0620/dsh-reading-inbox/releases/tag/v0.151.0) 选择 Windows 便携包、离线 npm 包或浏览器扩展。需要 DSH 的用户可直接使用下方插件安装命令。
 
-要求 **DSH 0.2.x 或 0.3.0-rc.3+（< 0.4.0）**、**Node.js >= 22.12**。
+**Windows**　先确认有 Node.js 22.12+。完整解压 [reading-inbox-windows-0.151.0.zip](https://github.com/bit0620/dsh-reading-inbox/releases/download/v0.151.0/reading-inbox-windows-0.151.0.zip)，双击 `reading-inbox/start-reading-inbox.cmd`。保留终端，打开其中的地址，粘贴 **Web code**。终端输入 `q` 回车即可停止。
+
+**源码**　已安装依赖时运行 `npm start`。首次构建可运行 `npm ci`、`npm run package:local`。默认独立库在 `~/.reading-inbox`，不自动迁移现有插件资料。
+
+**试一篇**　点「加载示例」，搜「文献综述」，打开「查原文 / 问答」并选择「查原文」。点结果核对高亮段落，在详情页导出 Markdown。想换电脑，用「完整备份」和空库的「导入」。
+
+[安装、扩展配对、隐私和卸载](docs/local-guide.md) · [30 秒演示与实测记录](docs/local-verification.md) · [提交脱敏反馈](https://github.com/bit0620/dsh-reading-inbox/issues)
+
+![独立版真实浏览器演示，依次展示首启、保存、搜索、证据、定位、备份](docs/local-demo.gif)
+
+## DSH 插件快速开始
+
+版本约束为 `>=0.2.0 <0.3.0-0 || >=0.3.0-rc.3 <0.4.0-0`。本次采用模拟宿主回归，尚未验证真实 DSH 安装。宿主验收步骤见 [VERIFY.md](VERIFY.md)。
+
+支持 **DSH 0.2.x 和 0.3.x（0.3.0 候选版从 rc.3 起）**，不含 0.4 的预发布版或正式版。需要 **Node.js >= 22.12**。
 
 ```sh
-dsh plugin --profile web add dsh-reading-inbox
+dsh plugin --profile web add dsh-reading-inbox@0.151.0
 ```
 
 重启 `dsh web`，侧栏会出现 **阅读箱**；也可以直接输入：
@@ -46,7 +60,7 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 
 ### 3. 把阅读沉淀成自己的资料
 
-选中文字划线批注，写文章笔记；AI 摘要、自动标签、翻译和阅读简报都可选；支持 Markdown、EPUB、CSV、Obsidian 和完整 ZIP 备份。所有数据默认在 `~/.dsh/reading-inbox`，换机器可以直接迁移。
+选中文字划线批注，写文章笔记。AI 摘要、自动标签、翻译和阅读简报可在配置模型的 DSH 中主动调用。支持 Markdown、EPUB、CSV、Obsidian 和完整 ZIP 备份。插件库默认为 `~/.dsh/reading-inbox`。
 
 ## 它和 web_fetch / 浏览器书签有什么不同
 
@@ -76,7 +90,7 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 - **听文章（TTS）**：详情页“听文章”用系统语音朗读正文，按句推进并高亮当前段落；支持暂停/继续、上一句/下一句、0.8–2× 语速和系统中文音色，并按文章记住上次听到的句子；没有系统语音时按钮不显示。
 - **今日回顾**：顶栏“今日”从待读（未读/在读）里挑 5 篇，优先收藏较久、短篇和读到一半的文章；可“换一批”或直接打开。占位、已读和归档文章不会出现。
 - **中文排版**：阅读设置可切换正文字体（系统/宋体/黑体/楷体）、页宽（窄/标准/宽）、段距（紧凑/标准/宽松）和首行缩进；字号、行距、主题和这些排版设置都保存在当前浏览器。
-- **首启引导**：第一次打开且阅读箱为空时显示三步引导：加载示例文章、打开书签工具、导入旧收藏；顶栏“引导”可随时重开，跳过或完成后会记住。
+- **首启引导**支持粘贴、加载示例、检索核对、导出和迁移。可从「引导」重新打开。
 - **旧收藏迁移**：导入文件支持 Pocket CSV、Instapaper CSV 和 Wallabag JSON；保留标题、URL、标签、收藏时间和归档状态，先保存为占位条目，之后可按需抓取正文。
 - **键盘与无障碍**：按 `?` 查看快捷键；`/` 聚焦搜索，`j`/`k` 切换文章，`m` 已读/未读，`a` 归档，`p` 置顶，`t` 朗读/暂停。打开文章后焦点移到正文，错误提示使用 `role="alert"`，并遵循系统的“减少动态效果”设置。
 - **证据检索**：Agent 调用 `reading_evidence` 回答“我收藏的文章里怎么说…”时，会把问题拆成中英文词项，在已保存文章和批注里跨篇挑出最相关的段落，按字符预算返回原文、标题与小节、出处、Markdown 引用和深链；点击深链会打开原文并定位、高亮引文。纯本地检索，不调用模型。
@@ -94,12 +108,12 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 - **标签管理**：标签筛选中可直接重命名或删除标签，重命名会合并到已有标签并同步所有文章、检索索引和来源记录；标签输入框会根据现有标签自动补全；Agent 可用 `reading_tags` 查看/重命名/删除标签。
 - **自动整理规则**：顶栏“规则”面板可新建/编辑/启停/删除关键词规则，按标题/URL/站点/正文匹配（any/all），自动加标签、设置状态、置顶或加入合集；支持预览匹配数量和把当前规则应用到现有文章。规则保存在 `rules.json`，对新剪藏默认生效，Agent 也可用 `reading_rules` 管理。
 - **链接健康检查**：Agent 可用 `reading_links` 批量检查已保存文章的 URL 状态，找出 404/410/超时等失效链接，提前发现链接腐烂；统计面板的“检查链接”按钮可一键检查最近 100 篇，并列出异常链接和状态码。
-- **AI 证据问答**：网页顶栏「问答」面板或 Agent `reading_answer` 先检索证据，再让 DSH 默认模型基于证据回答，返回可直接打开的引用深链；证据不足时明确说没找到。
+- **证据问答**在「查原文 / 问答」中默认查本机段落。只有选择「AI 回答」或调用 `reading_answer` 才让 DSH 默认模型按证据生成回答。
 - **列表排序**：支持按最新收藏、最早收藏、发布时间、标题、字数或阅读进度排序；Agent 的 `reading_list` / `reading_search` 也支持 `sort` 参数。
 - **阅读概览**：顶栏统计条显示总字数、批注数和今日阅读目标进度；统计面板有今日目标进度条；`reading_stats` 工具可向 Agent 返回篇数、字数、批注、文章笔记数、合集、标签和主要来源。
 - **阅读周报**：统计面板按 7/14/30 天生成新增收藏、字数、读完文章、文章笔记、活跃天数和常用标签/来源，可一键复制 Markdown；纯本地计算，Agent 可用 `reading_report`。
-- **浏览器书签工具**：顶栏“书签”面板提供“保存到阅读箱”和“保存选中文字”两个书签按钮；拖到书签栏后，在任意页面一键剪藏当前链接或把选中文字填入粘贴文本面板，不需要安装浏览器扩展。
-- **浏览器扩展（可选）**：`extension/` 提供 Manifest V3 扩展；点击工具栏图标或按 `Ctrl+Shift+Y`（macOS `Command+Shift+Y`）会直接保存当前页面，优先读取浏览器渲染后的 DOM，SPA、登录页或反爬页也比服务端重新抓取更容易成功；右键网页、链接或选中文字仍可打开阅读箱并自动填入，受限页面和 PDF 页面自动回退到链接抓取。右键工具栏图标可回到设置页，设置页只接受 `127.0.0.1` / `localhost` 地址，并提供“测试连接”按钮。在 Chrome / Edge 的 `chrome://extensions` 开启开发者模式，选择“加载已解压的扩展程序”，指向 `extension/` 目录即可。`store/` 里已准备 Chrome Web Store / Edge Add-ons 文案、隐私政策、截图和宣传图；`npm run package:extension` 生成可直接上传的 zip。
+- **浏览器书签工具**可预填链接或选区，确认并点保存才会抓取或写入。
+- **浏览器扩展**复用 `extension/` 和现有 Manifest V3 权限。独立版用 Extension code 配对，支持工具栏、快捷键和右键选区，PDF 与链接请手动粘贴。DSH 模式保留宿主认证及链接预填。`npm run package:extension` 仅在 `dist/` 打包。
 - **阅读器设置**：详情页可调字号（A−/A/A+）、行距和阅读主题（跟随系统/浅色/护眼/深色），设置保存在浏览器 localStorage，下次打开继续生效。
 - **文章目录**：长文详情自动生成 H1–H3 目录，点击条目跳到对应小节。
 - **文内查找**：详情页输入关键词即可在当前文章中高亮所有命中并显示命中数，自动滚动到第一处。
@@ -119,20 +133,20 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 - **斜杠命令**：`/inbox <url> [tag1,tag2]`，不离开对话就能收藏。
 - **中文网页友好**：自动识别 GBK / GB2312 / UTF-8 / Big5 编码，避免乱码。
 - **安全默认**：只允许 http/https；逐跳校验重定向；DNS 解析结果在连接时再校验一次（防 DNS rebinding）；拒绝本机/内网/云元数据地址；5 MB、20 秒、5 次重定向的硬上限。浏览器渲染默认关闭，只有勾选“浏览器渲染”或设置 `DSH_READING_INBOX_BROWSER_FALLBACK=1` 才启动本机浏览器；渲染请求也经过同一套私网校验。
-- **本地优先**：没有遥测，没有账号，不把正文发到任何服务器。
+- **本地优先**。无需账号，无遥测。基础检索不请求模型。联网和模型使用范围见下文。
 - **可导出**：带 YAML frontmatter 的 Markdown，直接放进 Obsidian / Logseq / 任何笔记库。
 
-## 安装
+## 安装 DSH 插件
 
-要求 **DSH 0.2.x 或 0.3.0-rc.3+（< 0.4.0）**、**Node.js >= 22.12**。DSH 0.2.2 自身要求 Node.js >= 24.9，DSH 0.3 要求 Node.js >= 24.22.3，实际以 DSH 的运行时为准。
+支持 **DSH 0.2.x 和 0.3.x（0.3.0 候选版从 rc.3 起）**，不含 0.4 的预发布版或正式版。需要 **Node.js >= 22.12**。DSH 0.2.2 自身要求 Node.js >= 24.9，DSH 0.3 要求 Node.js >= 24.22.3，实际以 DSH 的运行时为准。
 
 从 npm 安装：
 
 ```sh
-dsh plugin --profile web add dsh-reading-inbox
+dsh plugin --profile web add dsh-reading-inbox@0.151.0
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.150.1`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.151.0`。
 
 直接从 GitHub 安装：
 
@@ -167,7 +181,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 11. 详情页“删除”会把文章移入回收站；顶栏“回收站”里可以恢复文章，或彻底删除、清空回收站。删除不会影响原文快照和批注，恢复后两者都会回来。
 12. 顶栏“批量”进入多选模式：勾选多篇文章或一键全选后，可以统一改状态、加标签、加入或移出合集，或一次移入回收站；按 Esc 退出批量模式。
 13. 顶栏“RSS”输入 RSS/Atom 订阅地址，会把最新条目导入阅读箱并保存订阅；左侧订阅源 chip 可单独刷新，chip 上的“全文”可开启该订阅自动抓取正文，旁边“刷新订阅”刷新全部，× 退订但保留已导入文章；“导入”也接受 `.opml`，订阅栏的“OPML”可导出订阅列表。
-14. 顶栏“书签”打开书签工具，把按钮拖到浏览器书签栏；在任意网页点击即可打开阅读箱并自动剪藏当前 URL。
+14. 顶栏「书签」可把当前网址或选区预填到阅读箱。检查内容后点保存。
 15. 详情页“阅读设置”可调整字号 A−/A/A+、行距、正文字体（系统/宋体/黑体/楷体）、页宽、段距和首行缩进；设置会保存在当前浏览器。
 16. 文章包含多个标题时会自动生成“目录”，点击条目跳转到对应小节。
 17. 详情页“文内查找”输入关键词会高亮当前文章中的所有命中，并显示命中数量。
@@ -178,7 +192,7 @@ dsh plugin --profile web add file:C:/path/to/dsh-reading-inbox
 22. 顶栏“今日”会从待读文章里挑 5 篇，优先较早收藏、短篇和读到一半的文章；点“换一批”换一组，点条目直接打开。
 23. 第一次打开且阅读箱为空时会显示“欢迎使用阅读箱”引导，可加载示例文章、打开书签工具或导入旧收藏；之后可点顶栏“引导”重新打开。
 24. 导入 Pocket CSV、Instapaper CSV 或 Wallabag JSON 时，会保留标题、URL、标签、收藏时间和归档状态，先存为占位条目，再按需抓正文。
-25. （可选）在 Chrome / Edge 的 `chrome://extensions` 加载 `extension/` 目录，点扩展图标填写阅读箱地址；之后点工具栏图标（或 `Ctrl+Shift+Y`）会立即保存当前页并优先读取浏览器渲染后的正文；右键链接或选中文字仍打开阅读箱并自动填入，右键工具栏图标可回到设置。
+25. 浏览器扩展的两种连接方式及断线恢复见[配对说明](docs/local-guide.md)。
 26. 不在输入框时按 `?` 打开快捷键帮助；`/` 搜索、`j`/`k` 切换文章、`m` 已读/未读、`a` 归档、`p` 置顶、`t` 朗读/暂停，Esc 关闭面板或返回列表。输入框里的按键不会被当成快捷键。
 27. 问 Agent “我收藏的文章里关于 X 是怎么说的”时，Agent 可以调用 `reading_evidence` 得到带出处和 Markdown 引用的原文段落；引用里的深链 `?open=<id>&quote=<引文>` 会打开阅读箱并定位高亮该句，批注命中的深链会直接定位到批注。
 28. 顶栏“高亮”→“今日回顾”会每天挑最多 5 条旧高亮；点“已掌握”记一次回顾，点“跳过”换下一条，点“打开原文”回到出处。回顾记录保存在本地批注文件里。
@@ -257,7 +271,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 | `reading_digest` | 用 DSH 默认模型为未读文章或指定 `ids` 生成中文阅读简报（Markdown），单次最多 20 篇。 |
 | `reading_save_text` | 把粘贴的正文 / Markdown / HTML 保存成 clip；没有可抓取 URL 的登录页、付费墙、选中文字用它。`text` / `markdown` / `html` 至少一个。 |
 
-## 配置
+## 配置 DSH 插件
 
 在启动 DSH 的 shell 或 profile 的 `.env` 里设置，然后重启。
 
@@ -292,7 +306,7 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 | `DSH_READING_INBOX_BROWSER_LAUNCH_TIMEOUT_MS` | `15000` | 启动浏览器超时 |
 | `DSH_READING_INBOX_BROWSER_SETTLE_MS` | `800` | 页面加载后等待动态渲染的毫秒数 |
 
-## 数据目录
+## DSH 插件的数据目录
 
 ```text
 ~/.dsh/reading-inbox/
@@ -321,15 +335,15 @@ Agent 会调用 `reading_evidence` 返回带出处、Markdown 引用和深链的
 
 ## 安全与边界
 
-- **只监听回环**：所有路由只接受 `127.0.0.1` / `::1`，并校验 Host、Origin 和 `Sec-Fetch-Site`，跨站请求返回 403。
+- **回环限制**。独立版绑定 `127.0.0.1`，私有读写和附件要求有效的专用码。DSH 插件沿用宿主认证与回环校验。
 - **DSH 主机准入**：路由声明 `auth: 'required'`，并兼容 DSH 0.2.2 的 `connection.requestRejection` 与 0.2.3 的 `connection.admit`；主机拒绝的请求不会进入插件路由。
 - **SSRF 防护**：每一跳重定向都重新解析并校验目标；连接时的 DNS 结果会再校验一次，防止校验与连接之间被 DNS rebinding 换地址；拒绝 loopback、私有网段、CGNAT、link-local、组播、云元数据地址。
-- **Clash/Mihomo TUN 例外**：`198.18.0.0/15` fake-IP 默认放行，否则大量中文网络环境下无法剪藏。fake-IP 模式下，本地预检只能看到假地址，无法得知真实目的地，此时 SSRF 防护依赖代理的路由规则；需要严格拦截时设置 `DSH_READING_INBOX_BLOCK_FAKE_IP=1`。使用 HTTP 代理时同理，目标由代理解析，请使用可信代理。
+- **Clash/Mihomo TUN 例外**：`198.18.0.0/15` fake-IP 在 DSH 插件中默认放行，独立版严格拒绝，否则大量中文网络环境下无法剪藏。fake-IP 模式下，本地预检只能看到假地址，无法得知真实目的地，此时 SSRF 防护依赖代理的路由规则；需要严格拦截时设置 `DSH_READING_INBOX_BLOCK_FAKE_IP=1`。使用 HTTP 代理时同理，目标由代理解析，请使用可信代理。
 - **有界抓取**：5 MB、20 秒、5 次重定向的硬上限；超限直接失败，不会无限下载。
 - **不渲染原始 HTML**：`original.html` 只作为存档；界面渲染的是 Turndown 生成的 Markdown，再经过 `sanitize-html` 白名单。
-- **不碰凭据**：插件不读取、不保存、不打印任何账号密码；页面里的登录态不会被复用。
-- **AI 是可选外发**：只有你点“AI 摘要”（含批量）、点“AI 翻译”或调用 `reading_enrich` / `reading_translate` / `reading_digest` 时，才会把正文发给 DSH profile 里配置的模型提供方；不启用 AI 时没有任何模型请求。剪藏、检索、批注本身仍然全本地。
-- **无遥测**：没有统计、没有上报、没有第三方请求（除了你主动剪藏的 URL 本身）。
+- **保护凭据**。只在相应的网页或扩展输入终端连接码。请勿分享终端、配对码、原始 HTML 或带私密选区的链接。
+- **可选模型**。DSH 问答发送问题和匹配段落，摘要、翻译、简报会发送相应的文章信息。Agent 工具返回的数据可能进入模型上下文。独立版不调用模型。
+- **网络边界**。不收集使用统计。剪藏网址、远程资源、订阅、链接检查等功能会访问对应站点，朗读依赖系统或浏览器语音服务。
 - **版权**：只保存你个人阅读所需的副本；不要用插件批量转发或再分发受版权保护的内容。
 
 ## 验证（源码仓库）
@@ -346,7 +360,7 @@ npm run verify
 
 `npm run bench:hasnote` 对比 `has:note` 的两条实现路径：旧版逐篇读取并解析 `annotations.json`，新版直接读索引里的 `annotationNoteCount`。默认 2000 篇、每 10 篇一条批注笔记，可传参改规模：`node bench/hasnote.mjs 5000 10`。
 
-本地看界面：
+仅对测试资料使用以下开发服务。它没有独立版的连接码校验，正式使用请运行 `npm start`。
 
 ```sh
 npm run seed     # 写入 4 篇演示文章到 .dev-inbox
@@ -359,7 +373,9 @@ npm run dev      # http://127.0.0.1:4173/dsh-reading-inbox/
 
 ```sh
 npm run build:client   # 重新构建 client/client.js（esbuild）
-npm test               # 297 个测试（5 项真实浏览器测试默认跳过，设置 DSH_READING_INBOX_TEST_BROWSER=1 运行）：提取、渲染、SSRF/DNS 校验、浏览器渲染回退与重定向/Worker 防护、批注锚定、存储竞态、检索（含批注检索）、搜索索引缓存/损坏恢复、数据目录兼容与冲突提示、证据段落切分与排序/预算、深链与引用渲染、路由、DSH 主机准入、图片本地化、AI 解析与富化、阅读进度与排序、标签来源与标签管理、书签导入与截断提示、RSS/Atom 导入与订阅管理/自动正文（每轮上限与补抓）/OPML、中文站点容器与懒加载图片/Referer、统计、审计、Agent 视图、合集、备份导入导出与跳过正文报告、备份大小上限、自动备份补全、归档版本与修复、回收站损坏恢复、批量操作、选中导出、笔记追加与原笔记替换提示、朗读跨同篇重渲染保持、阅读工具批注返回、扩展清单/一键剪藏/图标/健康检查/断连与受限页提示、客户端 bundle、复制引用 UI、面板失败重试与输入框 Esc 保护
+npm test               # 离线回归，浏览器与扩展的可选开关见 docs/local-verification.md
+npm run package:local  # Windows 便携 ZIP 与离线 npm 包
+npm run verify:local -- --browser --demo  # 隔离安装、浏览器验收、生成 30 秒演示
 npm run verify         # 端到端自检
 npm run demo:gif       # 重新生成 docs/demo.gif
 npm run store:assets   # 重新生成扩展图标、商店截图和宣传图
@@ -379,7 +395,7 @@ npm run package:extension # 生成 dist/dsh-reading-inbox-extension-<version>.zi
 
 ## 限制与 Roadmap
 
-当前版本是 0.150.1，刻意不做大而全：
+当前版本是 0.151.0，刻意不做大而全：
 
 - [x] 检索索引持久化：`search-index.json` 只重建变更文章，启动加载缓存；`index.json` 损坏时从 `clips/*/meta.json` 自动恢复。
 - [x] 扩展工具栏一键剪藏与 `Ctrl+Shift+Y` 快捷键；设置仍可从工具栏右键菜单进入。
@@ -439,7 +455,7 @@ npm run package:extension # 生成 dist/dsh-reading-inbox-extension-<version>.zi
 - [x] 列表排序（最新/最早/发布时间/标题/字数/阅读进度，Agent `sort` 参数）。
 - [x] 阅读概览（顶栏字数/批注统计，`reading_stats` 工具汇总标签与来源）。
 - [x] OPML 订阅导入/导出（配合 RSS 订阅管理迁移订阅列表）。
-- [x] 浏览器书签工具（书签栏一键剪藏链接或填充选中文字）。
+- [x] 浏览器书签工具预填链接或选区，确认后保存。
 - [x] 阅读器设置（字号/行距/主题，localStorage 记忆）。
 - [x] AI 阅读简报（统计面板按未读文章生成主题分组简报）。
 - [x] 阅读导航（详情页上一篇/下一篇，按当前列表顺序）。

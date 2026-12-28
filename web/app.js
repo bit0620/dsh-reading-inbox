@@ -266,6 +266,8 @@ const els = {
   answerForm: $('#answer-form'),
   answerQuestion: $('#answer-question'),
   answerSubmit: $('#answer-submit'),
+  answerAi: $('#answer-ai'),
+  answerPrivacy: $('#answer-privacy'),
   answerStatus: $('#answer-status'),
   answerResult: $('#answer-result'),
   answerText: $('#answer-text'),
@@ -374,8 +376,50 @@ function toast(message, isError = false) {
   toastTimer = setTimeout(() => { els.toast.hidden = true }, 2800)
 }
 
+const localSession = window.readingInboxLocal
+
+function inboxFetch(path, options) {
+  return localSession ? localSession.fetch(path, options) : fetch(path, options)
+}
+
+async function downloadFile(path, filename) {
+  const response = await inboxFetch(path)
+  if (!response.ok) throw new Error(`下载失败：HTTP ${response.status}`)
+  // Original HTML is untrusted. Never give a navigable HTML Blob our origin.
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob.slice(0, blob.size, 'application/octet-stream'))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.append(link)
+  try {
+    link.click()
+  } finally {
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1_000)
+  }
+}
+
+// A normal download link cannot attach the standalone session header.
+// Restrict this handler to application controls outside imported articles.
+async function downloadLocalLink(event) {
+  const link = event.target.closest('a[download][href^="./api/"]')
+  if (!link || link.closest('.article')) return
+  event.preventDefault()
+  try {
+    await downloadFile(link.getAttribute('href'), link.getAttribute('download'))
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+if (localSession) {
+  els.detail.addEventListener('click', downloadLocalLink)
+  els.backupList.addEventListener('click', downloadLocalLink)
+}
+
 async function api(path, options = {}) {
-  const response = await fetch(`./api${path}`, {
+  const response = await inboxFetch(`./api${path}`, {
     ...options,
     headers: {
       ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
@@ -464,6 +508,13 @@ async function loadHealth() {
     state.aiEnabled = data.ai === true
   } catch {
     state.aiEnabled = false
+  }
+  els.answerAi.disabled = !state.aiEnabled
+  els.digestGenerate.disabled = !state.aiEnabled
+  if (state.aiEnabled) {
+    els.answerPrivacy.textContent = '点“AI 回答”会将问题、相关标题、来源与命中的正文或批注发送给 DSH 默认模型，可能由外部服务处理。'
+  } else {
+    els.digestGenerate.title = els.bulkEnrich.title = els.answerPrivacy.textContent
   }
 }
 
@@ -997,7 +1048,7 @@ function emptyListMessage() {
   if (state.status === 'unread') return '阅读箱是空的。把网页链接粘贴到上方开始收藏。'
   if (state.status === 'reading') return '没有正在读的文章。'
   if (state.status === 'archived') return '还没有归档的文章。'
-  return '还没有文章。粘贴一个网页链接开始。'
+  return '还没有文章。点“粘贴文本”保存第一篇，或从“引导”加载示例。'
 }
 
 function renderList() {
@@ -1372,7 +1423,7 @@ async function bulkEnrichArticles() {
     toast('AI 摘要不可用：当前 DSH profile 没有默认模型', true)
     return
   }
-  if (!window.confirm(`为选中的 ${ids.length} 篇文章生成 AI 摘要？会调用当前 DSH 默认模型。`)) return
+  if (!window.confirm(`为选中的 ${ids.length} 篇文章生成 AI 摘要？所选文章的标题、来源和正文片段会发送给 DSH 默认模型。`)) return
   try {
     const data = await api('/items/bulk-enrich', {
       method: 'POST',
@@ -1423,17 +1474,7 @@ async function bulkExport() {
   const format = els.bulkExportFormat.value || 'json'
   const extension = format === 'markdown' ? 'md' : (format === 'zip' ? 'zip' : format)
   try {
-    const response = await fetch(`./api/export?format=${encodeURIComponent(format)}&ids=${encodeURIComponent(ids.join(','))}`)
-    if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
-    const blob = await response.blob()
-    const link = document.createElement('a')
-    const url = URL.createObjectURL(blob)
-    link.href = url
-    link.download = `dsh-reading-inbox-selection.${extension}`
-    document.body.append(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1_000)
+    await downloadFile(`./api/export?format=${encodeURIComponent(format)}&ids=${encodeURIComponent(ids.join(','))}`, `dsh-reading-inbox-selection.${extension}`)
     toast(`已导出选中 ${ids.length} 篇（${format}）`)
   } catch (error) {
     toast(error.message, true)
@@ -1856,7 +1897,7 @@ function setShortcutsOpen(open) {
 }
 
 function maybeShowOnboarding() {
-  if (onboardingDismissed() || state.items.length > 0) return
+  if (onboardingDismissed() || state.items.length > 0 || !els.textPanel.hidden) return
   if (state.selected !== null || deepLinkPending || clipDeepLinkPending) return
   const params = new URLSearchParams(window.location.search)
   if (params.has('clip') || params.has('text') || params.has('open')) return
@@ -1876,7 +1917,9 @@ async function loadOnboardingSample() {
         tags: ['示例'],
         markdown: `## 欢迎使用阅读箱
 
-这是为你准备的示例文章。阅读箱把网页正文保存为本机 Markdown，原文快照也会留在数据目录里。
+写文献综述时，可以先保存参考资料，再按研究主题检索。引用一段话之前，回到原文核对上下文，避免断章取义。
+
+试一试：在搜索框输入“文献综述”，打开“查原文 / 问答”，点“查原文”，再点击段落回到这里。需要带走笔记时，点“导出 Markdown”。
 
 你可以选中任意一句话添加高亮，或在详情页点“听文章”让系统语音读出来。
 
@@ -1891,9 +1934,10 @@ async function loadOnboardingSample() {
     await loadStats()
     await loadList()
     if (data.clip?.id) await select(data.clip.id)
-    toast('示例文章已加入')
+    toast('示例已保存，试试搜索“文献综述”')
   } catch (error) {
     toast(error.message, true)
+  } finally {
     if (els.onboardingSample !== null) {
       els.onboardingSample.disabled = false
       els.onboardingSample.textContent = '加载示例'
@@ -2094,6 +2138,7 @@ function setAnswerOpen(open) {
     void setReviewOpen(false)
     void setOnboardingOpen(false)
     setShortcutsOpen(false)
+    if (!els.answerQuestion.value.trim()) els.answerQuestion.value = els.search.value.trim()
     setTimeout(() => els.answerQuestion?.focus(), 0)
   }
 }
@@ -2114,6 +2159,20 @@ async function setStatsOpen(open) {
   }
 }
 
+async function openCitation(citation) {
+  // Keep quotes out of the address bar and preserve unsaved notes in this tab.
+  const id = citation.clipId
+  if (!id) return
+  state.showTranslation = false
+  await select(id, { focus: false, skipRestore: true })
+  if (state.selected?.id !== id) return
+  setAnswerOpen(false)
+  const annotation = citation.annotationId || new URLSearchParams(citation.deepLink?.split('?')[1]).get('annotation')
+  if (annotation) scrollToAnnotation(annotation)
+  else if (citation.quote) flashQuote(citation.quote)
+  els.detail.focus({ preventScroll: true })
+}
+
 async function askLibrary(event) {
   event.preventDefault()
   if (!els.answerQuestion || !els.answerText || !els.answerCitations) return
@@ -2122,47 +2181,53 @@ async function askLibrary(event) {
     els.answerQuestion.focus()
     return
   }
-  if (els.answerSubmit) els.answerSubmit.disabled = true
+  const generate = event.submitter === els.answerAi
+  if ((generate && !state.aiEnabled) || els.answerSubmit.disabled) return
+  els.answerSubmit.disabled = true
+  els.answerAi.disabled = true
   if (els.answerResult) {
     els.answerResult.hidden = true
     if (els.answerText) els.answerText.textContent = ''
     if (els.answerCitations) els.answerCitations.replaceChildren()
   }
-  if (els.answerStatus) els.answerStatus.textContent = '检索证据并请求模型…'
+  els.answerStatus.textContent = generate ? '检索证据并请求模型…' : '正在查找原文…'
   try {
-    const data = await api('/answer', {
+    const data = await api(generate ? '/answer' : '/evidence', {
       method: 'POST',
-      body: JSON.stringify({ question }),
+      body: JSON.stringify(generate ? { question } : { query: question }),
     })
-    els.answerText.textContent = data.answer || '（模型返回为空）'
-    els.answerCitations.replaceChildren()
-    for (const citation of Array.isArray(data.citations) ? data.citations : []) {
-      const link = document.createElement('a')
+    const citations = (generate ? data.citations : data.items) ?? []
+    els.answerText.textContent = generate
+      ? data.answer || '（模型返回为空）'
+      : citations.length ? '点击下方内容，核对原文上下文。' : '没找到相关段落，请换用正文中出现的关键词。'
+    for (const [index, citation] of citations.entries()) {
+      const link = document.createElement('button')
+      link.type = 'button'
       link.className = 'answer-citation'
-      link.href = citation.deepLink || '#'
+      link.addEventListener('click', () => { void openCitation(citation) })
       const title = document.createElement('strong')
-      title.textContent = `[${citation.number}] 《${citation.title}》`
+      title.textContent = `[${citation.number ?? index + 1}] 《${citation.title}》${citation.kind === 'annotation' ? ' · 批注' : ''}`
       const excerpt = document.createElement('span')
       excerpt.textContent = citation.text || ''
       link.append(title, excerpt)
       els.answerCitations.append(link)
     }
     els.answerResult.hidden = false
-    if (els.answerStatus) {
-      els.answerStatus.textContent = data.evidenceCount > 0
-        ? `引用证据 ${data.evidenceCount} 条${data.provider ? ` · ${data.provider}/${data.model}` : ''}`
-        : '没有找到相关段落'
-    }
+    els.answerStatus.textContent = generate
+      ? `引用 ${citations.length} 条${data.provider ? ` · ${data.provider}/${data.model}` : ''}`
+      : `本机检索 · ${citations.length} 条`
   } catch (error) {
     toast(error.message, true)
     if (els.answerStatus) els.answerStatus.textContent = ''
   } finally {
-    if (els.answerSubmit) els.answerSubmit.disabled = false
+    els.answerSubmit.disabled = false
+    els.answerAi.disabled = !state.aiEnabled
   }
 }
 
 async function generateDigest() {
-  if (!els.digestOutput || !els.digestGenerate) return
+  if (!state.aiEnabled || !els.digestOutput || !els.digestGenerate) return
+  if (!window.confirm('将最多 10 篇未读文章的标题、来源、摘要或正文片段发送给 DSH 默认模型，生成简报？')) return
   els.digestGenerate.disabled = true
   els.digestGenerate.textContent = '生成中…'
   try {
@@ -2453,7 +2518,58 @@ async function copySelectionCitation() {
   }
 }
 
+const imageUrls = new Set()
+
+async function loadLocalImage(image, path) {
+  try {
+    const response = await inboxFetch(path)
+    if (!response.ok) throw new Error('图片不可用')
+    const blob = await response.blob()
+    if (!image.isConnected) return
+    const type = blob.type.split(';')[0]
+    if (type === 'image/svg+xml') {
+      // SVG must not become a navigable, same-origin Blob document.
+      const reader = new FileReader()
+      reader.onload = () => { if (image.isConnected) image.src = reader.result }
+      reader.readAsDataURL(blob)
+      return
+    }
+    if (!/^image\/(png|jpeg|gif|webp|avif|bmp|x-icon|vnd\.microsoft\.icon|tiff)$/.test(type)) {
+      throw new Error('不支持的图片格式')
+    }
+    const url = URL.createObjectURL(blob)
+    imageUrls.add(url)
+    image.src = url
+  } catch {
+    image.replaceWith(image.alt || '（本地图片不可用）')
+  }
+}
+
+function renderArticleBody(id, html) {
+  // Keep image sources inert until validated. The standalone reader should
+  // never contact a remote image host merely because a saved clip was opened.
+  const template = document.createElement('template')
+  template.innerHTML = html
+  for (const image of template.content.querySelectorAll('img')) {
+    const source = image.getAttribute('src') ?? ''
+    if (!/^assets\/[a-f0-9]{64}\.[a-z0-9]+$/.test(source)) {
+      if (localSession) image.replaceWith(image.alt || '（未下载图片）')
+      continue
+    }
+    const path = `./asset/${encodeURIComponent(id)}/${source.slice('assets/'.length)}`
+    if (localSession) {
+      image.removeAttribute('src')
+      void loadLocalImage(image, path)
+    } else {
+      image.src = path
+    }
+  }
+  els.detail.querySelector('.article').append(template.content)
+}
+
 function renderDetail(options = {}) {
+  for (const url of imageUrls) URL.revokeObjectURL(url)
+  imageUrls.clear()
   // Re-rendering the same article (mark read/pin/archive, tag or collection
   // changes, saving a highlight) must not cancel playback. The utterance lives
   // outside the replaced DOM, so only the bar and the sentence highlight need
@@ -2471,7 +2587,7 @@ function renderDetail(options = {}) {
       <div class="empty-state">
         <div class="empty-icon" aria-hidden="true">📄</div>
         <h2>选择一篇文章</h2>
-        <p>从左侧打开，或把网页链接粘贴到上方保存。</p>
+        <p>粘贴文本或加载示例，再搜索正文中的词。</p>
       </div>
     `
     return
@@ -2663,17 +2779,12 @@ function renderDetail(options = {}) {
     ${bodyMissingNote}
     ${summaryBlock}
     ${translationNote}
-    <article class="article">${showingTranslation ? translationHtml : item.html}${truncated}</article>
+    <article class="article"></article>
     ${renderAnnotationSection(annotations)}
     <section id="related-section" class="related-section" hidden></section>
   `
 
-  for (const image of els.detail.querySelectorAll('.article img')) {
-    const source = image.getAttribute('src') ?? ''
-    if (source.startsWith('assets/')) {
-      image.src = `./asset/${encodeURIComponent(item.id)}/${source.slice('assets/'.length)}`
-    }
-  }
+  renderArticleBody(item.id, (showingTranslation ? translationHtml : item.html) + truncated)
 
   if (!showingTranslation) applyHighlights(els.detail.querySelector('.article'), annotations)
   renderArticleToc()
@@ -3718,6 +3829,7 @@ els.clipForm.addEventListener('submit', async event => {
     } else {
       toast(clip.duplicate ? '这个链接已经在阅读箱里了' : '已保存到阅读箱')
     }
+    setOnboardingOpen(false)
     els.clipUrl.value = ''
     els.clipTags.value = ''
     await loadStats()
@@ -3780,6 +3892,8 @@ async function bulkImportUrls() {
 
 function showTextPanel() {
   if (!els.textPanel) return
+  setOnboardingOpen(false)
+  if (!els.textPanel.hidden) return els.textBody.focus()
   els.textPanel.hidden = false
   els.textTitle.value = ''
   els.textUrl.value = ''
@@ -3949,6 +4063,8 @@ if (els.shortcutsToggle) {
   els.shortcutsToggle.addEventListener('click', () => setShortcutsOpen(!state.shortcutsOpen))
 }
 if (els.shortcutsClose) els.shortcutsClose.addEventListener('click', () => setShortcutsOpen(false))
+$('#onboarding-text').addEventListener('click', showTextPanel)
+$('#onboarding-evidence').addEventListener('click', () => setAnswerOpen(true))
 if (els.onboardingSample) els.onboardingSample.addEventListener('click', () => { void loadOnboardingSample() })
 if (els.onboardingBookmarklet) {
   els.onboardingBookmarklet.addEventListener('click', () => {
@@ -4073,8 +4189,13 @@ if (els.textForm) {
         }),
       })
       const clip = data.clip
+      if (clip.duplicate) {
+        toast('来源链接已存在，新文本未保存。可清空来源链接，另存为笔记。', true)
+        els.textUrl.focus()
+        return
+      }
       hideTextPanel()
-      toast(clip.duplicate ? '这个链接已经在阅读箱里了' : '已保存到阅读箱')
+      toast('已保存到阅读箱')
       await loadStats()
       await loadList()
       await select(clip.id)
@@ -4128,8 +4249,10 @@ function consumeClipParam() {
     toast('已填入选中文字，确认后保存')
     return
   }
-  els.clipUrl.value = clip
-  els.clipForm.requestSubmit()
+  // Link parameters are untrusted. Only an explicit submit may trigger a fetch.
+  els.clipUrl.value = clip.trim()
+  els.clipUrl.focus()
+  toast('请检查链接，点“保存”后联网抓取')
 }
 
 let deepLinkPending = false
@@ -4190,17 +4313,7 @@ async function importFeed() {
 
 async function exportEpub() {
   try {
-    const response = await fetch('./api/export?format=epub')
-    if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
-    const blob = await response.blob()
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'dsh-reading-inbox.epub'
-    document.body.append(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1_000)
+    await downloadFile('./api/export?format=epub', 'dsh-reading-inbox.epub')
     toast('已导出 EPUB')
   } catch (error) {
     toast(error.message, true)
@@ -4209,17 +4322,7 @@ async function exportEpub() {
 
 async function exportObsidian() {
   try {
-    const response = await fetch('./api/export?format=obsidian')
-    if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
-    const blob = await response.blob()
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'dsh-reading-inbox-obsidian.zip'
-    document.body.append(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1_000)
+    await downloadFile('./api/export?format=obsidian', 'dsh-reading-inbox-obsidian.zip')
     toast('已导出 Obsidian 库 ZIP')
   } catch (error) {
     toast(error.message, true)
@@ -4328,17 +4431,7 @@ async function deleteBackup(name) {
 
 async function exportBackupZip() {
   try {
-    const response = await fetch('./api/export?format=zip')
-    if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
-    const blob = await response.blob()
-    const link = document.createElement('a')
-    const url = URL.createObjectURL(blob)
-    link.href = url
-    link.download = 'dsh-reading-inbox-backup.zip'
-    document.body.append(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1_000)
+    await downloadFile('./api/export?format=zip', 'dsh-reading-inbox-backup.zip')
     toast('已导出完整备份（含原文和本地图片）')
   } catch (error) {
     toast(error.message, true)
@@ -4347,17 +4440,7 @@ async function exportBackupZip() {
 
 async function exportAll() {
   try {
-    const response = await fetch('./api/export?format=json')
-    if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
-    const blob = await response.blob()
-    const link = document.createElement('a')
-    const url = URL.createObjectURL(blob)
-    link.href = url
-    link.download = 'dsh-reading-inbox.json'
-    document.body.append(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1_000)
+    await downloadFile('./api/export?format=json', 'dsh-reading-inbox.json')
     toast('已导出全部')
   } catch (error) {
     toast(error.message, true)
@@ -4434,7 +4517,7 @@ if (els.importToggle && els.importFile) {
     const file = files[0]
     try {
       if (/\.zip$/i.test(file.name) || file.type === 'application/zip') {
-        const response = await fetch('./api/import-backup', {
+        const response = await inboxFetch('./api/import-backup', {
           method: 'POST',
           headers: { 'content-type': 'application/zip' },
           body: await file.arrayBuffer(),
@@ -4640,17 +4723,7 @@ if (els.refreshFeeds) els.refreshFeeds.addEventListener('click', () => { void re
 if (els.exportOpml) {
   els.exportOpml.addEventListener('click', async () => {
     try {
-      const response = await fetch('./api/feeds/opml')
-      if (!response.ok) throw new Error(`导出失败：HTTP ${response.status}`)
-      const blob = await response.blob()
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'dsh-reading-inbox-subscriptions.opml'
-      document.body.append(link)
-      link.click()
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 1_000)
+      await downloadFile('./api/feeds/opml', 'dsh-reading-inbox-subscriptions.opml')
       toast('已导出 OPML')
     } catch (error) {
       toast(error.message, true)
@@ -4941,6 +5014,7 @@ ${item.content ?? ''}`.trim())
     return
   }
   if (action === 'enrich') {
+    if (!state.aiEnabled || !window.confirm('将标题、来源和正文片段发送给 DSH 默认模型，生成摘要？')) return
     const button = event.target.closest('[data-action="enrich"]')
     if (button !== null) {
       button.disabled = true
@@ -4967,6 +5041,7 @@ ${item.content ?? ''}`.trim())
       renderDetail()
       return
     }
+    if (!state.aiEnabled || !window.confirm('将文章正文分段发送给 DSH 默认模型进行翻译？')) return
     const button = event.target.closest('[data-action="translate"]')
     if (button !== null) {
       button.disabled = true

@@ -11,8 +11,8 @@
     h1 { font-size: 20px; margin: 0 0 8px; }
     p { color: GrayText; line-height: 1.6; }
     label { display: block; font-size: 13px; font-weight: 600; margin: 18px 0 6px; }
-    input { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid GrayText; border-radius: 7px; background: Field; color: FieldText; font-size: 14px; }
-    .actions { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+    input, select { width: 100%; box-sizing: border-box; padding: 9px 10px; border: 1px solid GrayText; border-radius: 7px; background: Field; color: FieldText; font-size: 14px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; }
     button { padding: 8px 14px; border: 0; border-radius: 7px; background: #2563eb; color: #fff; font-size: 14px; cursor: pointer; }
     button.secondary { background: transparent; color: inherit; border: 1px solid GrayText; }
     #status { font-size: 13px; color: GrayText; }
@@ -22,15 +22,27 @@
 <body>
   <main>
     <h1>阅读箱剪藏</h1>
-    <p>填写本机 DSH 阅读箱的地址。点击工具栏图标或按 <code>Ctrl+Shift+Y</code>（macOS 为 <code>Command+Shift+Y</code>）会立即保存当前页面，并优先读取浏览器渲染后的正文（SPA/登录页更稳）；右键链接或选中文字时，扩展会打开阅读箱并自动填入内容。右键工具栏图标可回到本设置页。只接受 <code>127.0.0.1</code> / <code>localhost</code> 地址。</p>
+    <p>启动阅读箱后，选择运行方式并复制终端显示的本机地址。右键工具栏图标可回到这里。</p>
+    <label for="mode">运行方式</label>
+    <select id="mode">
+      <option value="standalone">独立版</option>
+      <option value="dsh">DSH 插件</option>
+    </select>
     <label for="base-url">阅读箱地址</label>
-    <input id="base-url" type="url" placeholder="http://127.0.0.1:4191/dsh-reading-inbox/" autocomplete="off">
+    <input id="base-url" type="url" placeholder="http://127.0.0.1:4173/dsh-reading-inbox/" autocomplete="off">
+    <div id="pairing">
+      <label for="extension-code">扩展码（Extension code）</label>
+      <input id="extension-code" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴扩展码，请勿填写 Web code">
+      <p>仅本次浏览器会话有效。服务或浏览器重启后，请重新配对。打开阅读箱时需用独立的网页码。</p>
+    </div>
     <div class="actions">
       <button id="save" type="button">保存</button>
       <button id="test" type="button" class="secondary">测试连接</button>
       <button id="open" type="button" class="secondary">打开阅读箱</button>
+      <button id="disconnect" type="button" class="secondary">断开配对</button>
       <span id="status" role="status" aria-live="polite"></span>
     </div>
+    <p>点击工具栏图标或按 <code>Ctrl+Shift+Y</code>（macOS 为 <code>Command+Shift+Y</code>）会将当前网页的地址、标题和渲染后的 HTML 保存到本机。请勿剪藏敏感页面。右键可单独保存选中文字。独立版的链接和 PDF 请复制到阅读箱保存。</p>
     <p>安装：在 Chrome / Edge 打开 <code>chrome://extensions</code>，启用开发者模式，选择“加载已解压的扩展程序”，指向本仓库的 <code>extension/</code> 目录。</p>
   </main>
   <script type="module" src="options.js"></script>

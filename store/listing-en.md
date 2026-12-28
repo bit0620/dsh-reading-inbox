@@ -1,36 +1,43 @@
-# Chrome Web Store listing (English)
+# Reading Inbox Clipper · English store copy
+
+**Local draft for review. No store submission or publication has taken place for this build.** Verify the public privacy policy URL before submission.
 
 ## Basics
 
-- Name: Reading Inbox Clipper
-- Short description: Save the current page, a link, or selected text to your local DSH reading inbox. Nothing is uploaded to the cloud.
-- Category: Productivity
-- Language: Chinese (Simplified) is the primary listing; this English copy is optional.
-- Homepage: https://github.com/bit0620/dsh-reading-inbox
-- Privacy policy: https://github.com/bit0620/dsh-reading-inbox/blob/main/store/privacy-policy.md
+- The extension is named 阅读箱剪藏. Reading Inbox Clipper is the proposed English name.
+- Category is Productivity. The primary listing is in Simplified Chinese.
+- Short description — Save pages and selected text to your local Reading Inbox. Works with the standalone app or the DSH plugin.
+- [Project](https://github.com/bit0620/dsh-reading-inbox) · [Draft privacy policy](privacy-policy.md) · [Support](https://github.com/bit0620/dsh-reading-inbox/issues)
 
 ## Detailed description
 
-Reading Inbox Clipper is the browser entry point for the DeepSeek Harness reading-inbox plugin.
+Save a paper or technical article on your computer. When you need the source again, search Reading Inbox for a phrase you remember. Saving and searching work without a model.
 
-Click the toolbar icon (or press `Ctrl+Shift+Y`; `Command+Shift+Y` on macOS) to read the browser-rendered DOM and save the current page directly to the local inbox. This works better than a second server-side fetch on SPA, lazy-loaded and logged-in pages. Right-click a page for the same flow, right-click a link to open the inbox with the URL prefilled, or right-click selected text to send it to the save panel. Right-click the toolbar icon to reopen settings.
+Start Reading Inbox on your computer. Right-click the extension icon to open settings and choose a mode.
 
-Everything goes only to the `127.0.0.1` / `localhost` inbox address you configure. The extension has no cloud backend, no analytics, and no ads. The reading library, search index, and backups stay on your machine.
+- **Standalone** — Enter the URL printed in the terminal, usually `http://127.0.0.1:4173/dsh-reading-inbox/`. Paste the `Extension code` and click 配对并保存 (pair and save). Use the separate `Web code` in the web app. Pair again after restarting the service or browser.
+- **DSH plugin** — Start DeepSeek Harness with the plugin enabled and follow the host's sign-in requirements. Enter the local plugin URL, for example `http://127.0.0.1:4191/dsh-reading-inbox/`. Click 保存 (save), then 测试连接 (test connection). Direct saving depends on host authorization.
 
-### Requirements
+On a supported page, click the toolbar icon, use the page menu or press `Ctrl+Shift+Y` (`Command+Shift+Y` on macOS). The extension attempts to save the title, URL and browser-rendered HTML directly. Save only content you have permission to keep. Avoid pages containing private data or credentials.
 
-1. Install and start the `dsh-reading-inbox` DeepSeek Harness plugin.
-2. Open the extension options and enter the inbox URL, for example `http://127.0.0.1:4191/dsh-reading-inbox/`.
-3. Click the toolbar icon, use the shortcut, or right-click a page, link, or selection.
+| Action | Standalone | DSH plugin |
+| --- | --- | --- |
+| Save selected text | Saves the selection, title and source URL directly | Opens a prefilled text panel for confirmation |
+| Right-click a link or clip a PDF | Copy the link into Reading Inbox and confirm | Can open a prefilled link. Confirm before fetching it over the network. |
 
-## Permissions
+If a page is restricted, paste text into the app instead. DSH prefills can put URLs, titles or selected text in the local page URL, which may appear in history or logs. Standalone failures do not put page content in a fallback URL.
 
-- `activeTab`: access the current tab only after an explicit right-click or extension click.
-- `scripting`: read the current page's rendered DOM when saving it.
-- `contextMenus`: provide the right-click actions.
-- `storage`: store the inbox URL locally in the browser.
-- `host_permissions` (`127.0.0.1` / `localhost`): send content to the local inbox.
+## Permissions and data flow
+
+| Permission | Purpose |
+| --- | --- |
+| `activeTab`, `scripting` | Access the current tab and read rendered content when you initiate clipping |
+| `contextMenus` | Provide page, link, selection and settings actions |
+| `storage` | Remember the mode and URL in `chrome.storage.local`. Keep standalone pairing details in `chrome.storage.session`. |
+| `host_permissions` | Allow HTTP and HTTPS requests to `127.0.0.1` and `localhost` for connection checks and clipping |
+
+Standalone mode uses HTTP on `127.0.0.1` at the address shown in the terminal. Its extension code allows connection checks and submissions only. The extension has no analytics or ad service. The app may contact external sites when fetching links, refreshing feeds or loading remote resources. DSH model features may send relevant content to the configured provider.
 
 ## Reviewer notes
 
-This extension is a browser front end for a local application. To review it, install the `dsh-reading-inbox` DSH plugin, start the local inbox, and configure `http://127.0.0.1:4191/dsh-reading-inbox/` in the extension options. Page content is never sent to the public internet.
+This extension requires the local `dsh-reading-inbox` service. Use an empty test library, pair with the standalone app, save a test page you control and search the app for a phrase from it. Click 断开配对 (disconnect) to forget pairing details for this browser session. Omit connection codes from review materials and support requests.

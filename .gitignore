@@ -9,6 +9,8 @@ Thumbs.db
 coverage/
 .dsh-eval/
 .dev-inbox/
+/docs/local-mvp-plan.md
+/docs/trial.md
 dist/
 
 clash-verge.yaml

@@ -1,75 +1,61 @@
-# 阅读箱剪藏隐私政策 / Privacy Policy
+# 阅读箱剪藏隐私说明 / Reading Inbox Clipper Privacy Policy
 
-最后更新：2026-12-08
+**本地审阅草案，未发布。Local draft for review, unpublished.**
 
 ## 中文
 
-阅读箱剪藏（Reading Inbox Clipper）是 DeepSeek Harness 阅读箱插件的浏览器扩展。
+本说明覆盖当前版本的阅读箱剪藏扩展，以及它和本机阅读箱交换的数据。独立版与 DeepSeek Harness（DSH）插件的处理方式有所不同。
 
-### 收集什么
+### 什么时候读取数据
 
-- 扩展只在你主动点击工具栏图标、按快捷键，或右键网页/链接/选中文字时读取相关内容。
-- 保存网页时，扩展读取当前标签页的页面 DOM、标题和 URL。
-- 扩展不读取其他标签页，不读取浏览历史，不读取剪贴板，不注入广告。
+- 点击工具栏图标、使用快捷键或选择右键保存网页时，扩展会尝试读取当前标签页的标题、网址和渲染后的 HTML。HTML 可能包含正文以外的信息，包括登录后可见的内容。请避免剪藏敏感页面。
+- 选择右键保存选区时，扩展使用所选文字、标题和来源地址。操作链接时会用到链接地址。扩展没有读取浏览历史或剪贴板的功能。
+- 测试连接、配对及独立版剪藏前的连接检查会向本机服务发送请求。连接检查不附带文章正文。
 
-### 数据发送到哪里
+### 两种模式如何传输
 
-- 页面内容只发送到你填写的本机阅读箱地址（`127.0.0.1` 或 `localhost`）。
-- 扩展不向任何云端、分析服务、广告服务或第三方服务器发送数据。
-- 扩展没有遥测、账号系统或远程配置。
+**独立版**使用你填写的 `http://127.0.0.1` 地址和端口。扩展将 `Extension code` 放在请求的授权头中，仅用于检查连接和提交剪藏，拒绝跟随重定向。扩展码不能用于列出、读取或导出资料库。剪藏前会核对已配对的地址及服务实例。网页的 `Web code` 请只填在网页中。
 
-### 本地保存什么
+保存整页时，独立版会移除部分 HTML 元素，例如脚本、输入框和带有 `hidden` 属性的元素。来源网址会移除片段和部分常见敏感参数。这些处理无法识别所有私密内容。保存选区时只提交选区片段、标题与来源地址。链接和 PDF 请复制到阅读箱后确认保存。
 
-- 扩展使用 `chrome.storage.local` 保存阅读箱地址。
-- 保存的网页由本机阅读箱写入其数据目录；扩展本身不另外保存正文。
+**DSH 插件**使用配置的本机 HTTP 或 HTTPS 地址（`127.0.0.1` 或 `localhost`），由宿主控制访问。直接剪藏会发送渲染后的 HTML、标题和网址。链接、选区或部分无法直接保存的页面会打开预填界面，确认后才保存或抓取链接。预填时，来源网址、标题或选区会作为本机网页的查询参数，可能出现在浏览器历史或本机请求日志中。处理敏感摘录时，请直接在阅读箱内粘贴经检查的文本。
 
-### 权限用途
+扩展本身没有分析、广告或模型服务。阅读箱抓取网页、刷新订阅、请求远程图片等操作可能访问外部网站。DSH 中使用问答、摘要或翻译等模型功能时，问题、文章片段或正文可能发送给配置的模型服务。请先检查所选服务和数据处理条件。
 
-- `activeTab`：只在你主动操作时访问当前标签页。
-- `scripting`：读取当前页面渲染后的 DOM，以便保存正文。
-- `contextMenus`：提供右键菜单。
-- `storage`：保存阅读箱地址。
-- `host_permissions`：只允许与本机 `127.0.0.1` / `localhost` 阅读箱通信。
+### 存储、权限与删除
 
-### 删除数据
+- `activeTab` 和 `scripting` 用于剪藏当前页，`contextMenus` 提供右键操作，`host_permissions` 允许对上述两个回环主机发起 HTTP 和 HTTPS 请求。
+- `storage` 用于在 `chrome.storage.local` 中记住地址和运行模式。独立版配对另将扩展码、地址及服务实例标识保存在 `chrome.storage.session`。扩展不会将正文写入这两个存储区。
+- 在设置中点击「断开配对」可清除本次扩展会话的配对信息。浏览器重启后需重新配对。服务重启会更换连接码，如果担心连接码泄露，请停止旧服务后重新启动。卸载扩展可移除扩展配置。
+- 本机阅读箱管理文章、原文、索引及备份。断开配对或卸载扩展会保留资料库。可在阅读箱中删除条目并按需清空回收站。另存的导出文件、备份及浏览历史需分别处理。
 
-清除扩展存储或卸载扩展即可删除地址配置；阅读箱中的文章请在阅读箱界面或数据目录中删除。
-
-### 联系方式
-
-请通过项目仓库提交 issue：https://github.com/bit0620/dsh-reading-inbox/issues
+[项目反馈](https://github.com/bit0620/dsh-reading-inbox/issues)是公开渠道。请勿提交连接码、含敏感参数的网址、原文或未脱敏截图。
 
 ## English
 
-Reading Inbox Clipper is the browser extension for the DeepSeek Harness `dsh-reading-inbox` plugin.
+This draft covers the current Reading Inbox Clipper extension and the data it exchanges with the local application. The standalone app and the DeepSeek Harness (DSH) plugin handle clips differently.
 
-### What it accesses
+### When the extension accesses data
 
-- It reads the current tab's rendered DOM, title, and URL only after you explicitly click the toolbar icon, use its shortcut, or use a right-click action.
-- It does not read other tabs, browsing history, or clipboard contents, and it does not inject ads.
+- A toolbar click, shortcut or page-saving menu action lets the extension read the current tab's title, URL and rendered HTML. HTML may include content outside the article, including information visible after sign-in. Avoid clipping sensitive pages.
+- Saving a selection uses the selected text, title and source URL. A link action can use the link URL. The extension has no feature for reading browsing history or clipboard contents.
+- Testing a connection, pairing and checking the standalone service before clipping send requests to the local service. Connection checks carry no article body.
 
-### Where data goes
+### Data flow by mode
 
-- Page content is sent only to the local inbox address you configure (`127.0.0.1` or `localhost`).
-- The extension has no cloud backend, analytics, advertising, telemetry, account system, or remote configuration.
+**Standalone mode** uses the configured `http://127.0.0.1` address and port. The extension sends the `Extension code` in the authorization header for connection checks and clip submissions only. It rejects redirects. This code cannot list, read or export the library. The extension checks the paired address and service instance before clipping. Enter the separate `Web code` only in the web app.
 
-### Local storage
+When saving a full page, standalone mode removes some elements, including scripts, input fields and elements marked `hidden`. It removes the fragment and some common sensitive parameters from the source URL. Private data can remain. Saving a selection sends only the selected passage, title and source URL. Copy links and PDF URLs into the app and confirm before saving.
 
-- `chrome.storage.local` stores only the inbox URL.
-- Saved pages are written by the local inbox into its data directory; the extension does not keep a second copy of the article body.
+**DSH mode** uses a configured local HTTP or HTTPS address (`127.0.0.1` or `localhost`). The host controls access. Direct clipping sends rendered HTML, the title and URL. Links, selections and some fallback actions open a prefilled form for confirmation before saving or fetching a link. The source URL, title or selected text may appear as query parameters in the local page URL and may be recorded in browser history or local request logs. For sensitive excerpts, review the text and paste it directly into the app.
 
-### Permissions
+The extension has no analytics, ad or model service. The local application may contact external websites to fetch pages, refresh feeds or load remote images. DSH features such as answering questions, summarizing and translating may send questions, passages or article text to the configured model provider. Review the provider's data practices before using these features.
 
-- `activeTab`: access the current tab only after an explicit action.
-- `scripting`: read the rendered DOM when saving a page.
-- `contextMenus`: show the right-click actions.
-- `storage`: remember the inbox URL locally.
-- `host_permissions`: communicate only with the local `127.0.0.1` / `localhost` inbox.
+### Storage, permissions and removal
 
-### Removal
+- `activeTab` and `scripting` support clipping the current page. `contextMenus` enables right-click actions. `host_permissions` allows HTTP and HTTPS requests to the two loopback hosts listed above.
+- The `storage` permission lets the extension remember the URL and mode in `chrome.storage.local`. Standalone pairing keeps the extension code, URL and service instance identifier in `chrome.storage.session`. The extension writes no article body to either area.
+- Click 断开配对 (disconnect) in settings to clear the extension's current pairing. Pair again after restarting the browser. Restarting the service changes the codes. If a code may have leaked, stop the old service and restart it. Uninstalling the extension removes its configuration.
+- The local application manages articles, original files, indexes and backups. Disconnecting or uninstalling the extension leaves the library intact. Delete entries and empty the trash in the app as needed. Manage separate exports, backups and browsing history individually.
 
-Clear the extension's storage or uninstall it to remove the URL configuration. Delete saved articles from the inbox UI or its data directory.
-
-### Contact
-
-Open an issue at https://github.com/bit0620/dsh-reading-inbox/issues
+[Project issues](https://github.com/bit0620/dsh-reading-inbox/issues) are public. Omit codes, sensitive URLs, article content and unredacted screenshots.
