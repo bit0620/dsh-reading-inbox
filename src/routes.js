@@ -726,6 +726,16 @@ async function handleApi(req, res, url, inbox, extensionInstance) {
       return writeJson(res, 200, { ok: true, ...result })
     }
 
+    if (segments.length === 3 && segments[2] === 'content') {
+      if (method !== 'PATCH') return writeError(res, 405, 'method not allowed')
+      const body = await readJsonBody(req)
+      if (body.markdown === undefined && body.text === undefined && body.html === undefined) {
+        return writeError(res, 400, '缺少 markdown、text 或 html')
+      }
+      const result = await inbox.updateManualContent(id, body)
+      return writeJson(res, 200, { ok: true, ...result })
+    }
+
     if (segments.length === 3 && segments[2] === 'enrich') {
       if (method !== 'POST') return writeError(res, 405, 'method not allowed')
       const item = await inbox.enrich(id)

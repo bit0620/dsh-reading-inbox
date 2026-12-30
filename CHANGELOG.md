@@ -2,6 +2,8 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2026-12-30 · 0.152.0** — editable manual notes (fixes #5): clips saved through “粘贴文本” / `reading_save_text` now have an “编辑正文” action in the detail view. It opens the current Markdown, saves in place, and keeps the original id, tags, collections and “我的笔记”; the excerpt, word count, stored `original.html` and full-text index are rebuilt, while annotations are preserved. Web-page clips keep their archived original untouched; `PATCH /api/items/:id/content` rejects non-manual clips.
+
 - **2026-12-28 · 0.151.0** — Windows standalone preview and DSH plugin update. Run `reading-inbox` without DSH or a model, use separate browser and extension credentials, search passages and jump back to the original quote. Adds a Windows portable ZIP, offline npm archive, versioned clipper, backup round-trip checks and an installed-browser smoke test. Bookmarklet links now require confirmation. The DSH range is `>=0.2.0 <0.3.0-0 || >=0.3.0-rc.3 <0.4.0-0`. DSH 0.4 is outside this release's support range.
 
 - **2026-12-27** — Agent tool output contract fixes: `reading_stats`, `reading_feeds` and `reading_import` now declare every field they return (`activity` / `readActivity`, feed `addedAt` / `unread`, import `feedsImported` / `rulesImported`), so DSH 0.3.0-rc.5's strict output validation no longer rejects successful calls; adds schema regression checks for these tools (0.150.1, fixes #3)

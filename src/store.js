@@ -3930,6 +3930,7 @@ export class ReadingInbox {
     return {
       ...publicMeta(meta),
       note: String(meta.note ?? '').slice(0, 20_000),
+      manual: meta.manual === true,
       tagSources: publicTagSources(meta),
       collections: this._collections
         .filter(collection => collectionIds.includes(collection.id))
@@ -4007,6 +4008,54 @@ export class ReadingInbox {
       await this.indexClip(meta, body, annotations)
       await this.persist()
       return { id: meta.id, note }
+    })
+  }
+
+  async updateManualContent(id, input = {}) {
+    await this.ready()
+    return this._withMutation(async () => {
+      const meta = this._byId.get(String(id))
+      if (meta === undefined) throw new Error(`找不到文章：${id}`)
+      if (meta.manual !== true) throw new Error('只有手动保存的笔记可以编辑正文')
+      const rawMarkdown = String(input.markdown ?? '').trim()
+      const rawHtml = String(input.html ?? '').trim()
+      const rawText = String(input.text ?? '').trim()
+      if (rawMarkdown === '' && rawHtml === '' && rawText === '') {
+        throw new Error('正文不能为空')
+      }
+      const front = rawMarkdown === '' ? { data: {}, body: '' } : parseFrontmatter(rawMarkdown)
+      let markdown = (front.body || (rawHtml !== '' ? htmlToMarkdown(rawHtml, meta.url) : rawText)).trim()
+      if (markdown === '') throw new Error('正文不能为空')
+      let truncated = false
+      if (markdown.length > this.config.maxMarkdownChars) {
+        markdown = `${markdown.slice(0, this.config.maxMarkdownChars)}\n\n> 内容过长，已截断。`
+        truncated = true
+      }
+      const plain = renderedText(markdown)
+      const counts = countWords(plain)
+      const originalHtml = rawHtml || renderMarkdown(markdown)
+      meta.excerpt = plain.replace(/\s+/g, ' ').trim().slice(0, 240)
+      meta.wordCount = counts.wordCount
+      meta.charCount = counts.charCount
+      meta.lang = counts.cjk > 0 ? 'zh' : 'en'
+      meta.images = (markdown.match(/!\[[^\]]*\]\([^)]*\)/g) ?? []).length
+      meta.truncated = truncated
+      meta.contentHash = digest(markdown, 16)
+      meta.updatedAt = nowIso()
+      meta.original = originalInfo(originalHtml, meta.htmlPath, meta.updatedAt, {
+        contentType: 'text/html',
+        charset: 'utf-8',
+      })
+      if (meta.provenance !== undefined && typeof meta.provenance === 'object') {
+        meta.provenance.originalBytes = meta.original.bytes
+      }
+      await writeFile(join(this.dir, meta.articlePath), `${markdown}\n`, 'utf8')
+      await writeFile(join(this.dir, meta.htmlPath), originalHtml, 'utf8')
+      await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
+      const annotations = await this.readAnnotations(meta).catch(() => [])
+      await this.indexClip(meta, markdown, annotations)
+      await this.persist()
+      return { ...publicMeta(meta), manual: true, markdown }
     })
   }
 

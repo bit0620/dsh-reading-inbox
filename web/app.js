@@ -2650,6 +2650,20 @@ function renderDetail(options = {}) {
   const copyButton = typeof item.url === 'string' && item.url !== ''
     ? '<button type="button" class="button" data-action="copy">复制链接</button>'
     : ''
+  const editContentButton = item.manual === true
+    ? '<button type="button" class="button" data-action="edit-content">编辑正文</button>'
+    : ''
+  const contentEditor = item.manual === true
+    ? `<div class="article-content-editor" id="content-editor" hidden>
+        <label for="content-body">编辑正文（支持 Markdown）</label>
+        <textarea id="content-body" rows="12" spellcheck="false"></textarea>
+        <div class="article-note-actions">
+          <button type="button" class="button small" data-action="save-content">保存正文</button>
+          <button type="button" class="button small ghost" data-action="cancel-content">取消</button>
+          <span id="content-status" class="note-status"></span>
+        </div>
+      </div>`
+    : ''
   const itemCollectionIds = Array.isArray(item.collectionIds) ? item.collectionIds : []
   const itemCollections = state.collections.filter(collection => itemCollectionIds.includes(collection.id))
   const availableCollections = state.collections.filter(collection => !itemCollectionIds.includes(collection.id))
@@ -2708,6 +2722,7 @@ function renderDetail(options = {}) {
         <button type="button" class="button" data-action="pin" aria-keyshortcuts="p">${item.pinned ? '取消置顶' : '置顶'}</button>
         ${copyButton}
         <button type="button" class="button" data-action="copy-markdown">复制 Markdown</button>
+        ${editContentButton}
         ${enrichButton}
         ${translationButton}
         <a class="button" href="./api/items/${encodeURIComponent(item.id)}/export" download="${escapeAttr(item.id)}.md">导出 Markdown</a>
@@ -2716,6 +2731,7 @@ function renderDetail(options = {}) {
         <button type="button" class="button" data-action="print">打印</button>
         <button type="button" class="button danger" data-action="delete">删除</button>
       </div>
+      ${contentEditor}
       <div class="article-note-editor">
         <label for="article-note">我的笔记</label>
         <textarea id="article-note" rows="3" maxlength="20000" placeholder="给这篇文章写点笔记，保存后会进入全文检索…">${escapeHtml(item.note || '')}</textarea>
@@ -5068,6 +5084,50 @@ ${item.content ?? ''}`.trim())
     const input = $('#tag-edit')
     const tags = (input?.value ?? '').split(/[,，]/).map(value => value.trim()).filter(Boolean)
     await updateItem(item.id, { tags })
+    return
+  }
+  if (action === 'edit-content') {
+    const panel = $('#content-editor')
+    const editor = $('#content-body')
+    if (panel === null || editor === null) return
+    editor.value = typeof item.content === 'string' ? item.content : ''
+    panel.hidden = false
+    const status = $('#content-status')
+    if (status !== null) status.textContent = ''
+    editor.focus()
+    return
+  }
+  if (action === 'cancel-content') {
+    const panel = $('#content-editor')
+    if (panel !== null) panel.hidden = true
+    return
+  }
+  if (action === 'save-content') {
+    const editor = $('#content-body')
+    const status = $('#content-status')
+    const button = event.target.closest('[data-action="save-content"]')
+    if (editor === null) return
+    const submitted = editor.value
+    if (submitted.trim() === '') {
+      if (status !== null) status.textContent = '正文不能为空'
+      return
+    }
+    if (button !== null) button.disabled = true
+    try {
+      await api(`/items/${encodeURIComponent(item.id)}/content`, {
+        method: 'PATCH',
+        body: JSON.stringify({ markdown: submitted }),
+      })
+      toast('正文已保存')
+      await loadStats()
+      await loadList()
+      await select(item.id)
+    } catch (error) {
+      toast(error.message, true)
+      if (status !== null) status.textContent = '未保存'
+    } finally {
+      if (button !== null && document.contains(button)) button.disabled = false
+    }
     return
   }
   if (action === 'save-note') {

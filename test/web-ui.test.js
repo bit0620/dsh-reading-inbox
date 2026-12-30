@@ -19,6 +19,17 @@ test('selection toolbar exposes copy citation and the handler is wired', async (
   assert.match(app, /navigator\.clipboard\.writeText\(citation\)/)
 })
 
+test('manual notes expose an inline body editor', async () => {
+  const app = await readFile(new URL('../web/app.js', import.meta.url), 'utf8')
+
+  assert.match(app, /const editContentButton = item\.manual === true/)
+  assert.match(app, /data-action="edit-content"/)
+  assert.match(app, /id="content-body"/)
+  assert.match(app, /action === 'save-content'/)
+  assert.match(app, /action === 'cancel-content'/)
+  assert.match(app, /\/content`, \{\s*method: 'PATCH'/)
+})
+
 test('0.149.0 fixes: unsaved note survives same-article re-render', async () => {
   const app = await readFile(new URL('../web/app.js', import.meta.url), 'utf8')
 

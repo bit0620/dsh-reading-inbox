@@ -393,6 +393,34 @@ test('article note API saves plain text and rejects GET', async () => {
   assert.equal(missing.status, 400)
 })
 
+test('manual note content API updates markdown and validates input', async () => {
+  let received
+  const inbox = {
+    async updateManualContent(id, body) {
+      received = { id, body }
+      return { id, markdown: body.markdown }
+    },
+  }
+  const [route] = createRoutes({ inbox, webDir: 'unused' })
+  const saved = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/items/clip-1/content',
+    'PATCH',
+    { markdown: '新的正文' },
+  ))
+  assert.equal(saved.status, 200)
+  assert.deepEqual(received, { id: 'clip-1', body: { markdown: '新的正文' } })
+  assert.equal(JSON.parse(saved.body).markdown, '新的正文')
+
+  const missing = await call(route.handler, jsonRequest(
+    '/dsh-reading-inbox/api/items/clip-1/content',
+    'PATCH',
+    {},
+  ))
+  assert.equal(missing.status, 400)
+  const rejected = await call(route.handler, request('/dsh-reading-inbox/api/items/clip-1/content'))
+  assert.equal(rejected.status, 405)
+})
+
 test('repair API forwards dryRun and returns the report', async () => {
   let received
   const inbox = {

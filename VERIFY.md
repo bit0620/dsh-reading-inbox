@@ -80,6 +80,7 @@ dsh --profile inbox-web --no-open --port 4191
 1. 点顶部“粘贴文本”，填标题和正文（不填 URL）后保存；左侧应出现来源为“手动保存”的条目，详情里不显示“打开原文”。
 2. 点顶部“导出”，应下载 `dsh-reading-inbox.json`；换一个空数据目录后点“导入”选择该文件，文章、批注和视图应恢复。
 3. 直接访问 `http://127.0.0.1:4191/dsh-reading-inbox/api/export?format=markdown`，应下载包含所有文章和批注的 Markdown。
+4. 打开这条手动笔记，点“编辑正文”，修改文字后保存：标题、标签、合集和“我的笔记”应保持，原 ID 不变；搜索新词能命中，旧正文不再显示。对网页剪藏条目调用 `PATCH /api/items/<id>/content` 应返回 400。
 
 ### 3.5 AI 摘要与自动标签
 

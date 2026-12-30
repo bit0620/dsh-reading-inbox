@@ -2551,6 +2551,55 @@ test('getNote returns the stored note and rejects unknown ids', async (t) => {
   await assert.rejects(() => inbox.getNote('missing-id'), /找不到文章/)
 })
 
+test('updateManualContent edits a pasted note in place and reindexes it', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-edit-content-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const config = loadConfig({ DSH_READING_INBOX_DIR: dir })
+  const inbox = new ReadingInbox(config)
+  const clip = await inbox.saveText({
+    title: '读书摘录',
+    markdown: '第一版正文，含独特词：晨雾。',
+    tags: ['读书'],
+  })
+  await inbox.saveNote(clip.id, '我的附注')
+  await inbox.addAnnotation(clip.id, { quote: '第一版正文', note: '重点' })
+
+  const updated = await inbox.updateManualContent(clip.id, {
+    markdown: '第二版正文，含独特词：暮云。\n\n补充一段。',
+  })
+  assert.equal(updated.id, clip.id)
+  assert.equal(updated.title, '读书摘录')
+  assert.deepEqual(updated.tags, ['读书'])
+  assert.equal(updated.manual, true)
+  assert.match(updated.markdown, /第二版正文/)
+
+  const detail = await inbox.get(clip.id)
+  assert.match(detail.content, /补充一段/)
+  assert.doesNotMatch(detail.content, /晨雾/)
+  assert.equal(detail.note, '我的附注')
+  assert.equal((await inbox.list({ q: '暮云' })).total, 1)
+  assert.equal((await inbox.list({ q: '晨雾' })).total, 0)
+  assert.equal((await inbox.listAnnotations(clip.id)).length, 1)
+
+  await inbox.persistSearchIndex()
+  const reopened = new ReadingInbox(config)
+  await reopened.ready()
+  const after = await reopened.get(clip.id)
+  assert.match(after.content, /第二版正文/)
+  assert.equal(after.note, '我的附注')
+  assert.equal((await reopened.list({ q: '暮云' })).total, 1)
+
+  const meta = inbox._byId.get(clip.id)
+  meta.manual = false
+  await assert.rejects(
+    () => inbox.updateManualContent(clip.id, { markdown: '不应保存' }),
+    /只有手动保存的笔记可以编辑正文/,
+  )
+})
+
 test('search cache drops clips moved to the trash', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-search-cache-trash-'))
   t.after(async () => {
