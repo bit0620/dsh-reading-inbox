@@ -12,11 +12,11 @@
 
 [DSH 社区讨论与反馈](https://github.com/deepseek-ai/deepseek-harness/discussions/15157) · [GitHub Issues](https://github.com/bit0620/dsh-reading-inbox/issues)
 
-## Windows 独立预览版 · v0.151.0
+## Windows 独立预览版 · v0.153.0
 
-从 [GitHub Release](https://github.com/bit0620/dsh-reading-inbox/releases/tag/v0.151.0) 选择 Windows 便携包、离线 npm 包或浏览器扩展。需要 DSH 的用户可直接使用下方插件安装命令。
+从 [GitHub Release](https://github.com/bit0620/dsh-reading-inbox/releases/tag/v0.153.0) 选择 Windows 便携包、离线 npm 包或浏览器扩展。需要 DSH 的用户可直接使用下方插件安装命令。
 
-**Windows**　先确认有 Node.js 22.12+。完整解压 [reading-inbox-windows-0.151.0.zip](https://github.com/bit0620/dsh-reading-inbox/releases/download/v0.151.0/reading-inbox-windows-0.151.0.zip)，双击 `reading-inbox/start-reading-inbox.cmd`。保留终端，打开其中的地址，粘贴 **Web code**。终端输入 `q` 回车即可停止。
+**Windows**　先确认有 Node.js 22.12+。完整解压 [reading-inbox-windows-0.153.0.zip](https://github.com/bit0620/dsh-reading-inbox/releases/download/v0.153.0/reading-inbox-windows-0.153.0.zip)，双击 `reading-inbox/start-reading-inbox.cmd`。保留终端，打开其中的地址，粘贴 **Web code**。终端输入 `q` 回车即可停止。
 
 **源码**　已安装依赖时运行 `npm start`。首次构建可运行 `npm ci`、`npm run package:local`。默认独立库在 `~/.reading-inbox`，不自动迁移现有插件资料。
 
@@ -33,7 +33,7 @@
 支持 **DSH 0.2.x 和 0.3.x（0.3.0 候选版从 rc.3 起）**，不含 0.4 的预发布版或正式版。需要 **Node.js >= 22.12**。
 
 ```sh
-dsh plugin --profile web add dsh-reading-inbox@0.151.0
+dsh plugin --profile web add dsh-reading-inbox@0.153.0
 ```
 
 重启 `dsh web`，侧栏会出现 **阅读箱**；也可以直接输入：
@@ -114,13 +114,14 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 - **阅读周报**：统计面板按 7/14/30 天生成新增收藏、字数、读完文章、文章笔记、活跃天数和常用标签/来源，可一键复制 Markdown；纯本地计算，Agent 可用 `reading_report`。
 - **浏览器书签工具**可预填链接或选区，确认并点保存才会抓取或写入。
 - **浏览器扩展**复用 `extension/` 和现有 Manifest V3 权限。独立版用 Extension code 配对，支持工具栏、快捷键和右键选区，PDF 与链接请手动粘贴。DSH 模式保留宿主认证及链接预填。`npm run package:extension` 仅在 `dist/` 打包。
-- **阅读器设置**：详情页可调字号（A−/A/A+）、行距和阅读主题（跟随系统/浅色/护眼/深色），设置保存在浏览器 localStorage，下次打开继续生效。
+- **阅读器设置**：详情页可调字号（A−/A/A+）、行距和阅读主题（跟随系统/浅色/护眼/深色），顶栏主题按钮可全局循环切换；设置保存在浏览器 localStorage，下次打开继续生效。
 - **文章目录**：长文详情自动生成 H1–H3 目录，点击条目跳到对应小节。
 - **文内查找**：详情页输入关键词即可在当前文章中高亮所有命中并显示命中数，自动滚动到第一处。
 - **打印文章**：详情页“打印”按阅读版式输出干净正文，自动隐藏导航、标签、批注和侧栏。
 - **原文 HTML 下载**：详情页可直接下载该条目的 `original.html` 存档（作为附件，不在页面内渲染），适合长期本地归档。
 - **数据完整性审计**：`reading_audit` 检查缺失正文/原文、原文哈希、批注计数、孤儿目录和回收站目录；数据迁移前后可先跑一次。
-- **阅读箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、排序、置顶、列表分页加载、回收站、RSS 导入、书签工具、阅读器设置、文章目录、详情阅读、上一篇/下一篇、图片灯箱、相关阅读推荐、复制链接、复制 Markdown、导出 Markdown；列表与详情显示字数和预计阅读时间。
+- **阅读箱界面**：未读 / 在读 / 已读 / 归档，搜索、标签筛选、合集筛选、批量操作、排序、置顶、列表分页加载、回收站、RSS 导入、书签工具、阅读器设置、文章目录、详情阅读、上一篇/下一篇、图片灯箱、相关阅读推荐、复制链接、复制 Markdown、导出 Markdown；列表与详情显示字数和预计阅读时间，详情顶部有随滚动更新的阅读进度条。
+- **首页阅读仪表盘**：未选中文章时显示今日阅读目标进度环、收藏/未读/在读/批注统计和“继续阅读”卡片；可直接粘贴文本、查原文/问答或导入书签和备份。[查看 UI 前后对比](docs/ui-before-after.png)。
 - **划线与批注**：选中正文文字即可高亮（黄 / 绿 / 蓝 / 红），写笔记；批注按“引文 + 前后文”锚定，文章重新抓取后自动重定位，失败会标为失效而不是错贴。导出 Markdown 时带上有效批注。选区工具条的“复制引用”会生成“引文 + 标题/来源 + 原文 URL + 阅读箱深链”，可直接粘进笔记或文档。
 - **文章笔记**：详情页“我的笔记”可写最多 2 万字的整篇笔记，保存后进入全文检索，并随 Markdown/EPUB 导出和备份一起保留；Agent 可用 `reading_note` 保存或清空。
 - **编辑手动笔记正文**：由“粘贴文本”或 `reading_save_text` 保存的笔记，可在详情页点“编辑正文”直接修改 Markdown 并原地保存；保留原 ID、标签、合集和“我的笔记”，摘要、字数、原文存档与全文索引同步更新，网页剪藏的原文存档不受影响。
@@ -144,10 +145,10 @@ Agent 会调用 `reading_evidence` / `reading_answer`，跨文章返回段落、
 从 npm 安装：
 
 ```sh
-dsh plugin --profile web add dsh-reading-inbox@0.151.0
+dsh plugin --profile web add dsh-reading-inbox@0.153.0
 ```
 
-> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.151.0`。
+> pnpm 的 supply-chain 策略会等新版本发布一段时间才默认采用它。刚发布后如果装到上一版，可显式指定版本：`dsh plugin --profile web add dsh-reading-inbox@0.153.0`。
 
 直接从 GitHub 安装：
 
@@ -396,7 +397,7 @@ npm run package:extension # 生成 dist/dsh-reading-inbox-extension-<version>.zi
 
 ## 限制与 Roadmap
 
-当前版本是 0.151.0，刻意不做大而全：
+当前版本是 0.153.0，刻意不做大而全：
 
 - [x] 检索索引持久化：`search-index.json` 只重建变更文章，启动加载缓存；`index.json` 损坏时从 `clips/*/meta.json` 自动恢复。
 - [x] 扩展工具栏一键剪藏与 `Ctrl+Shift+Y` 快捷键；设置仍可从工具栏右键菜单进入。

@@ -11,9 +11,9 @@
 
 [DSH community discussion](https://github.com/deepseek-ai/deepseek-harness/discussions/15157) · [GitHub Issues](https://github.com/bit0620/dsh-reading-inbox/issues)
 
-## Windows standalone preview · v0.151.0
+## Windows standalone preview · v0.153.0
 
-[Windows portable ZIP](https://github.com/bit0620/dsh-reading-inbox/releases/download/v0.151.0/reading-inbox-windows-0.151.0.zip) · [Offline npm archive, clipper and checksums](https://github.com/bit0620/dsh-reading-inbox/releases/tag/v0.151.0)
+[Windows portable ZIP](https://github.com/bit0620/dsh-reading-inbox/releases/download/v0.153.0/reading-inbox-windows-0.153.0.zip) · [Offline npm archive, clipper and checksums](https://github.com/bit0620/dsh-reading-inbox/releases/tag/v0.153.0)
 
 Use Node.js 22.12 or newer. Extract the local Windows ZIP and run `reading-inbox/start-reading-inbox.cmd`. From a checkout with installed dependencies, run `npm start`. Open the printed loopback address, enter the **Web code**, and keep the terminal open. Use `q` followed by Enter to stop. The standalone library defaults to `~/.reading-inbox` and uses no models or DSH credentials. Codes expire when the service stops.
 
@@ -109,10 +109,10 @@ Requires **DSH 0.2.x or 0.3.x (0.3.0 candidates from rc.3, excluding all 0.4 pre
 From npm:
 
 ```sh
-dsh plugin --profile web add dsh-reading-inbox@0.151.0
+dsh plugin --profile web add dsh-reading-inbox@0.153.0
 ```
 
-> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.151.0`.
+> pnpm's supply-chain policy waits before adopting a freshly published version. If an install right after a release picks the previous version, pin it: `dsh plugin --profile web add dsh-reading-inbox@0.153.0`.
 
 From GitHub:
 
@@ -361,7 +361,7 @@ Layout:
 
 ## Limits and roadmap
 
-0.151.0 is deliberately small:
+0.153.0 is deliberately small:
 
 - [x] Persisted search index: `search-index.json` loads on startup and only changed clips are reindexed; a corrupt `index.json` is rebuilt from `clips/*/meta.json`.
 - [x] Extension toolbar one-click clipping and `Ctrl+Shift+Y` shortcut; settings remain reachable from the toolbar context menu.

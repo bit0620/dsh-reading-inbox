@@ -1,12 +1,12 @@
 # 本机阅读箱 · 安装、使用和卸载
 
-在本机保存一篇文章，之后即便只记得正文里的一个词，也能找回原段。基础功能按 MIT 许可免费使用。[v0.151.0 下载页](https://github.com/bit0620/dsh-reading-inbox/releases/tag/v0.151.0) 提供 Windows 独立预览、离线安装包和可选扩展。浏览器扩展仅提供 ZIP，未提交商店。
+在本机保存一篇文章，之后即便只记得正文里的一个词，也能找回原段。基础功能按 MIT 许可免费使用。[v0.153.0 下载页](https://github.com/bit0620/dsh-reading-inbox/releases/tag/v0.153.0) 提供 Windows 独立预览、离线安装包和可选扩展。浏览器扩展仅提供 ZIP，未提交商店。
 
 ## 第一次打开
 
 需要已安装的 **Node.js 22.12 或更高版本**。在终端运行 `node -v` 查看。便携包内已有运行依赖，未捆绑 Node 或浏览器。
 
-下载后可运行 `Get-FileHash .\reading-inbox-windows-0.151.0.zip -Algorithm SHA256` 对照发布页的 `SHA256SUMS.txt`。命令行用户可运行 `reading-inbox --version`，Windows 包使用 `.\start-reading-inbox.cmd --version`。本版本应显示 `0.151.0`。
+下载后可运行 `Get-FileHash .\reading-inbox-windows-0.153.0.zip -Algorithm SHA256` 对照发布页的 `SHA256SUMS.txt`。命令行用户可运行 `reading-inbox --version`，Windows 包使用 `.\start-reading-inbox.cmd --version`。本版本应显示 `0.153.0`。
 
 | 你手里有 | 操作 |
 | --- | --- |
@@ -15,11 +15,11 @@
 | 离线 npm 包 | 在空目录中按下方命令安装到当前目录，不需管理员权限。 |
 
 ```powershell
-npm.cmd install --offline --no-audit --no-fund --ignore-scripts .\reading-inbox-local-0.151.0.tgz
+npm.cmd install --offline --no-audit --no-fund --ignore-scripts .\reading-inbox-local-0.153.0.tgz
 .\node_modules\.bin\reading-inbox.cmd
 ```
 
-macOS 或 Linux 执行 `npm install --offline --no-audit --no-fund --ignore-scripts ./reading-inbox-local-0.151.0.tgz` 后运行 `./node_modules/.bin/reading-inbox`。在本地源码执行 `npm run package:local` 可在 `dist/` 生成两种包。普通插件仍通过原 DSH 入口安装。
+macOS 或 Linux 执行 `npm install --offline --no-audit --no-fund --ignore-scripts ./reading-inbox-local-0.153.0.tgz` 后运行 `./node_modules/.bin/reading-inbox`。在本地源码执行 `npm run package:local` 可在 `dist/` 生成两种包。普通插件仍通过原 DSH 入口安装。
 
 1. 打开终端显示的地址，默认是 `http://127.0.0.1:4173/dsh-reading-inbox/`。用正在运行的终端里的 **Web code** 连接。无需注册、DSH、模型或 API key。
 2. 点「粘贴文本」，输入标题「实验记录 · 第七组」，正文粘贴「蓝铜矿的光谱数据保存在附录中，可用于校准仪器。」点「保存到阅读箱」。也可选「加载示例」，示例关键词是「文献综述」。
@@ -43,7 +43,7 @@ macOS 或 Linux 执行 `npm install --offline --no-audit --no-fund --ignore-scri
 
 ## 浏览器扩展可选
 
-1. 使用便携包内的 `extension/`，或解压 `dsh-reading-inbox-extension-0.151.0.zip`。仅在允许本地加载扩展的浏览器环境中，打开扩展管理页，选择「加载已解压的扩展程序」，指向包含 `manifest.json` 的目录。组织策略不允许时直接用粘贴方式。
+1. 使用便携包内的 `extension/`，或解压 `dsh-reading-inbox-extension-0.153.0.zip`。仅在允许本地加载扩展的浏览器环境中，打开扩展管理页，选择「加载已解压的扩展程序」，指向包含 `manifest.json` 的目录。组织策略不允许时直接用粘贴方式。
 2. 在扩展设置中选「独立版」，复制完整本机地址，填 **Extension code**，点「配对并保存」。网页码不用于扩展。旧配置保留 DSH 模式，切换到「DSH 插件」时使用既有宿主地址并遵守其登录要求。
 3. 在有权保存的普通网页上点击工具栏图标，或右键保存选区。独立版将当前页面标题、地址与筛选过的渲染 HTML，或选区内容，交给本机服务。看到「已有」表示网址已存在。链接、PDF 和受限页请按提示手动复制链接或可用文本。不要剪藏敏感页面，过滤无法识别所有秘密。
 4. 如果出现「!」，先确认服务、端口和模式，点「测试连接」。服务重启、浏览器会话结束或端口变化后重新配对。选择「断开配对」可清除该扩展会话中的配对信息。要让已经泄露的码失效，请重启服务。

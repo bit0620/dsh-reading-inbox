@@ -106,3 +106,45 @@ test('rules persist across reopen and can target feed placeholders', async (t) =
   const item = await reopened.get(placeholder.id)
   assert.deepEqual(item.tags, ['订阅'])
 })
+
+test('rules preview reads each body once and skips bodies for metadata-only rules', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-rules-reads-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  for (let index = 0; index < 3; index += 1) {
+    await inbox.saveText({ title: `规则文章 ${index}`, text: `第 ${index} 段正文。` })
+  }
+  await inbox.createRule({
+    name: '标题规则一',
+    keywords: ['规则文章'],
+    field: 'title',
+    actions: { addTags: ['标题'] },
+  })
+  await inbox.createRule({
+    name: '标题规则二',
+    keywords: ['规则'],
+    field: 'title',
+    actions: { addTags: ['规则'] },
+  })
+
+  let reads = 0
+  const original = inbox.readBody.bind(inbox)
+  inbox.readBody = (...args) => {
+    reads += 1
+    return original(...args)
+  }
+  const metadataOnly = await inbox.previewRules()
+  assert.equal(metadataOnly.total, 6)
+  assert.equal(reads, 0)
+
+  await inbox.createRule({
+    name: '正文规则',
+    keywords: ['正文'],
+    field: 'content',
+    actions: { addTags: ['正文'] },
+  })
+  reads = 0
+  const withContent = await inbox.previewRules()
+  assert.equal(withContent.total, 9)
+  assert.equal(reads, 3)
+})

@@ -1,6 +1,6 @@
 {
   "name": "dsh-reading-inbox",
-  "version": "0.152.0",
+  "version": "0.153.0",
   "description": "本地优先的中文阅读箱，支持独立启动和 DSH 插件、网页剪藏、全文检索、原文引用与可选 AI 问答。",
   "type": "module",
   "main": "./index.js",

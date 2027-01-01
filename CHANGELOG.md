@@ -2,6 +2,7 @@
 
 All notable changes to dsh-reading-inbox. Versions follow semantic versioning.
 
+- **2027-01-01 · 0.153.0** — 首页阅读仪表盘与阅读体验：未选中文章时展示今日阅读目标进度环、收藏/未读/在读/批注统计、“继续阅读”卡片，以及粘贴文本、查原文/问答、导入书签或备份快捷入口；顶栏增加全局阅读主题切换（跟随系统/浅色/护眼/深色），文章详情顶部增加随滚动更新的阅读进度条。底层同时把搜索摘要、高亮、证据检索、规则预览、备份/EPUB/Obsidian 导出、完整性审计、批量更新和标签重命名等高延迟整库路径改为有界并发或单次遍历，保留原有公开行为。
 - **2026-12-30 · 0.152.0** — editable manual notes (fixes #5): clips saved through “粘贴文本” / `reading_save_text` now have an “编辑正文” action in the detail view. It opens the current Markdown, saves in place, and keeps the original id, tags, collections and “我的笔记”; the excerpt, word count, stored `original.html` and full-text index are rebuilt, while annotations are preserved. Web-page clips keep their archived original untouched; `PATCH /api/items/:id/content` rejects non-manual clips.
 
 - **2026-12-28 · 0.151.0** — Windows standalone preview and DSH plugin update. Run `reading-inbox` without DSH or a model, use separate browser and extension credentials, search passages and jump back to the original quote. Adds a Windows portable ZIP, offline npm archive, versioned clipper, backup round-trip checks and an installed-browser smoke test. Bookmarklet links now require confirmation. The DSH range is `>=0.2.0 <0.3.0-0 || >=0.3.0-rc.3 <0.4.0-0`. DSH 0.4 is outside this release's support range.

@@ -69,6 +69,9 @@ const READER_FONT_STACKS = {
 }
 const READER_WIDTHS = { narrow: 640, normal: 780, wide: 920 }
 const READER_PARAGRAPH_GAPS = { compact: '0.65em', normal: '1em', relaxed: '1.4em' }
+const READER_THEMES = ['auto', 'light', 'sepia', 'dark']
+const READER_THEME_LABELS = { auto: '跟随系统', light: '浅色', sepia: '护眼', dark: '深色' }
+const READER_THEME_ICONS = { auto: '🌓', light: '☀️', sepia: '📜', dark: '🌙' }
 
 const ANNOTATION_COLORS = ['yellow', 'green', 'blue', 'red']
 
@@ -491,6 +494,7 @@ async function loadStats() {
     state.stats = data
     updateTabs()
     renderTagSuggestions()
+    if (state.selected === null) renderDetail()
     // Store warnings arrive once; surface them together as one neutral toast.
     if (Array.isArray(data.warnings) && data.warnings.length > 0) toast(data.warnings.join('；'))
     // A failed load while the panel was open must clear its error state as soon
@@ -1151,6 +1155,7 @@ async function loadList() {
     const visible = new Set(data.items.map(item => item.id))
     state.bulkSelected = new Set([...state.bulkSelected].filter(id => visible.has(id)))
     renderList()
+    if (state.selected === null) renderDetail()
   } catch (error) {
     if (token !== state.listToken) return
     const failed = document.createElement('div')
@@ -2567,6 +2572,92 @@ function renderArticleBody(id, html) {
   els.detail.querySelector('.article').append(template.content)
 }
 
+function dashboardGreeting() {
+  const hour = new Date().getHours()
+  if (hour < 6) return '夜深了，读一点再睡'
+  if (hour < 12) return '早上好，今天读点什么'
+  if (hour < 18) return '下午好，继续读一点'
+  return '晚上好，收个尾'
+}
+
+function dashboardContinueItem() {
+  const items = Array.isArray(state.items) ? state.items : []
+  return items.find(item => item.status === 'reading' && (Number(item.progress?.percent) || 0) > 0)
+    ?? items.find(item => item.status === 'reading')
+    ?? items.find(item => item.status === 'unread')
+    ?? items[0]
+    ?? null
+}
+
+function dashboardHtml() {
+  const stats = state.stats ?? {}
+  const goal = Math.max(1, Number(stats.dailyGoal) || 3)
+  const readToday = Math.max(0, Number(stats.readToday) || 0)
+  const goalPercent = Math.min(100, Math.round(readToday / goal * 100))
+  const item = dashboardContinueItem()
+  const percent = item === null ? 0 : Math.max(0, Math.min(100, Math.round(Number(item.progress?.percent) || 0)))
+  const continueBlock = item === null
+    ? `<div class="dashboard-empty">
+        <span>还没有收藏。粘贴一个网页链接，或导入浏览器书签。</span>
+        <div>
+          <button type="button" class="dashboard-action primary" data-dashboard-action="text">＋ 粘贴文本</button>
+          <button type="button" class="dashboard-action" data-dashboard-action="import">导入书签或备份</button>
+        </div>
+      </div>`
+    : `<button type="button" class="continue-card" data-dashboard-action="continue" data-dashboard-id="${escapeAttr(item.id)}">
+        <span class="continue-mark" aria-hidden="true">${percent > 0 ? `${percent}%` : '读'}</span>
+        <span class="continue-body">
+          <span class="continue-site">${escapeHtml(item.site || item.url || '阅读箱')}</span>
+          <strong>${escapeHtml(item.title || '未命名文章')}</strong>
+          <span class="continue-meta">${statusLabel(item.status)} · ${fmtWords(item.wordCount)} · 约 ${readingMinutes(item.wordCount)} 分钟</span>
+          <span class="continue-progress" aria-hidden="true"><span style="width:${percent}%"></span></span>
+        </span>
+        <span class="continue-arrow" aria-hidden="true">→</span>
+      </button>`
+  return `<div class="dashboard">
+    <section class="dashboard-hero">
+      <div class="dashboard-kicker">阅读箱 · ${escapeHtml(dashboardGreeting())}</div>
+      <h2>今天，读一点真正想留下的。</h2>
+      <p>把网页、文本或灵感存进来，需要时用一句话找回它。</p>
+      <div class="dashboard-goal-row">
+        <div class="goal-ring" style="--goal-progress:${goalPercent}%">
+          <span><strong>${readToday}</strong><small>/${goal}</small></span>
+        </div>
+        <div class="goal-copy">
+          <strong>今日阅读目标</strong>
+          <span>连续 ${Number(stats.readStreak) || 0} 天 · 已读 ${Number(stats.read) || 0} 篇</span>
+        </div>
+      </div>
+      <div class="dashboard-actions">
+        <button type="button" class="dashboard-action primary" data-dashboard-action="text">＋ 粘贴文本</button>
+        <button type="button" class="dashboard-action" data-dashboard-action="answer">查原文 / 问答</button>
+        <button type="button" class="dashboard-action" data-dashboard-action="import">导入书签或备份</button>
+      </div>
+    </section>
+    <div class="dashboard-stat-grid">
+      <div class="dashboard-stat"><strong>${Number(stats.all) || 0}</strong><span>收藏</span></div>
+      <div class="dashboard-stat"><strong>${Number(stats.unread) || 0}</strong><span>未读</span></div>
+      <div class="dashboard-stat"><strong>${Number(stats.reading) || 0}</strong><span>在读</span></div>
+      <div class="dashboard-stat"><strong>${Number(stats.annotations) || 0}</strong><span>批注</span></div>
+    </div>
+    <section class="dashboard-section">
+      <div class="dashboard-section-head">
+        <h3>${item === null ? '从第一篇开始' : '继续阅读'}</h3>
+        <span>${item === null ? '把想留的东西放进来' : '接着上次的位置'}</span>
+      </div>
+      ${continueBlock}
+    </section>
+  </div>`
+}
+
+function updateReadingProgress() {
+  const fill = els.detail.querySelector('#reading-progress > span')
+  if (fill === null) return
+  const max = Math.max(0, els.detail.scrollHeight - els.detail.clientHeight)
+  const percent = max === 0 ? 0 : Math.min(100, Math.max(0, els.detail.scrollTop / max * 100))
+  fill.style.width = `${percent}%`
+}
+
 function renderDetail(options = {}) {
   for (const url of imageUrls) URL.revokeObjectURL(url)
   imageUrls.clear()
@@ -2583,13 +2674,7 @@ function renderDetail(options = {}) {
   const item = state.selected
   if (item === null) {
     if (preserveTts) stopTts(true)
-    els.detail.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-icon" aria-hidden="true">📄</div>
-        <h2>选择一篇文章</h2>
-        <p>粘贴文本或加载示例，再搜索正文中的词。</p>
-      </div>
-    `
+    els.detail.innerHTML = dashboardHtml()
     return
   }
 
@@ -2698,6 +2783,7 @@ function renderDetail(options = {}) {
     : ''
 
   els.detail.innerHTML = `
+    <div class="reading-progress" id="reading-progress" aria-hidden="true"><span></span></div>
     <div class="detail-head">
       <div class="detail-meta">
         <span>${escapeHtml(item.site || '未命名来源')}</span><span>·</span>
@@ -2855,6 +2941,7 @@ function renderDetail(options = {}) {
       applyReaderSettings()
     })
   }
+  requestAnimationFrame(updateReadingProgress)
   if (preserveTts) restoreTtsAfterRender()
 }
 
@@ -2974,6 +3061,20 @@ function applyReaderTheme() {
   const theme = state.readerTheme === 'auto' ? '' : state.readerTheme
   if (theme === '') document.documentElement.removeAttribute('data-theme')
   else document.documentElement.dataset.theme = theme
+  const button = document.querySelector('#theme-toggle')
+  if (button !== null) {
+    const label = READER_THEME_LABELS[state.readerTheme] ?? READER_THEME_LABELS.auto
+    button.textContent = READER_THEME_ICONS[state.readerTheme] ?? READER_THEME_ICONS.auto
+    button.title = `阅读主题：${label}（点击切换）`
+    button.setAttribute('aria-label', `阅读主题：${label}，点击切换`)
+  }
+}
+
+function cycleReaderTheme() {
+  const index = READER_THEMES.indexOf(state.readerTheme)
+  state.readerTheme = READER_THEMES[(index + 1) % READER_THEMES.length]
+  saveReaderSetting('dsh-reader-theme', state.readerTheme)
+  applyReaderTheme()
 }
 
 function applyReaderSettings() {
@@ -4078,6 +4179,8 @@ if (els.onboardingClose) els.onboardingClose.addEventListener('click', () => dis
 if (els.shortcutsToggle) {
   els.shortcutsToggle.addEventListener('click', () => setShortcutsOpen(!state.shortcutsOpen))
 }
+const themeToggle = document.querySelector('#theme-toggle')
+if (themeToggle !== null) themeToggle.addEventListener('click', cycleReaderTheme)
 if (els.shortcutsClose) els.shortcutsClose.addEventListener('click', () => setShortcutsOpen(false))
 $('#onboarding-text').addEventListener('click', showTextPanel)
 $('#onboarding-evidence').addEventListener('click', () => setAnswerOpen(true))
@@ -4865,6 +4968,17 @@ els.detail.addEventListener('click', async event => {
     return
   }
   const action = event.target.closest('[data-action]')?.dataset.action
+  const dashboardAction = event.target.closest('[data-dashboard-action]')?.dataset.dashboardAction
+  if (dashboardAction !== undefined) {
+    if (dashboardAction === 'text') showTextPanel()
+    else if (dashboardAction === 'answer') setAnswerOpen(true)
+    else if (dashboardAction === 'import') els.importFile?.click()
+    else if (dashboardAction === 'continue') {
+      const id = event.target.closest('[data-dashboard-id]')?.dataset.dashboardId
+      if (id) void select(id)
+    }
+    return
+  }
   if (action === undefined) return
   const item = state.selected
   if (item === null) return
@@ -5264,6 +5378,7 @@ els.detail.addEventListener('keyup', event => {
 })
 els.detail.addEventListener('scroll', () => {
   hideSelectionToolbar()
+  updateReadingProgress()
   scheduleSaveProgress()
 }, { passive: true })
 window.addEventListener('resize', hideSelectionToolbar)

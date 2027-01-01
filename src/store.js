@@ -807,10 +807,13 @@ export class ReadingInbox {
   textForClip(meta, markdown) {
     const key = `${meta.id}:${meta.contentHash ?? ''}`
     const cached = this._textCache.get(key)
-    if (cached !== undefined) return cached
+    // Keep the source body alongside the rendered text. A caller can pass a
+    // body that changed on disk without a metadata update (for example after a
+    // manual edit); a key-only hit would then return stale rendered text.
+    if (cached !== undefined && cached.body === markdown) return cached.text
     const text = renderedText(markdown)
-    if (this._textCache.size > 30) this._textCache.clear()
-    this._textCache.set(key, text)
+    if (this._textCache.size > 64) this._textCache.clear()
+    this._textCache.set(key, { body: markdown, text })
     return text
   }
 
@@ -926,8 +929,11 @@ export class ReadingInbox {
     const meta = this._byId.get(String(id))
     if (meta === undefined) throw new Error(`找不到文章：${id}`)
     const markdown = body ?? await this.readBody(meta.id)
-    const text = this.textForClip(meta, markdown)
     const annotations = await this.readAnnotations(meta)
+    // Most clips have no annotations. Do not parse and sanitize the whole
+    // Markdown body just to resolve an empty annotation list.
+    if (annotations.length === 0) return []
+    const text = this.textForClip(meta, markdown)
     return resolveAnnotations(text, annotations)
   }
 
@@ -935,10 +941,13 @@ export class ReadingInbox {
     await this.ready()
     const color = typeof options.color === 'string' ? options.color.trim() : ''
     const query = typeof options.q === 'string' ? options.q.trim().toLowerCase() : ''
+    const annotated = this._clips.filter(meta => (Number(meta.annotationCount) || 0) > 0)
+    const resolved = await mapWithConcurrency(annotated, 8, async meta => ({
+      meta,
+      annotations: await this.listAnnotations(meta.id).catch(() => []),
+    }))
     const highlights = []
-    for (const meta of this._clips) {
-      if ((Number(meta.annotationCount) || 0) === 0) continue
-      const annotations = await this.listAnnotations(meta.id).catch(() => [])
+    for (const { meta, annotations } of resolved) {
       for (const annotation of annotations) {
         if (color !== '' && annotation.color !== color) continue
         if (query !== '') {
@@ -1343,18 +1352,20 @@ export class ReadingInbox {
 
   async previewRules() {
     await this.ready()
-    const matches = []
-    for (const rule of this._rules) {
-      if (rule.enabled !== true) continue
-      const clipIds = []
-      for (const meta of this._clips) {
-        const body = await this.readBody(meta.id).catch(() => '')
-        if (!ruleMatches(rule, ruleHaystack({
-          title: meta.title,
-          url: meta.url,
-          site: meta.site,
-          content: body,
-        }))) continue
+    const enabledRules = this._rules.filter(rule => rule.enabled === true)
+    if (enabledRules.length === 0) return { total: 0, rules: [] }
+    const needsContent = enabledRules.some(rule => rule.field === 'all' || rule.field === 'content')
+    const clipIdsByRule = new Map(enabledRules.map(rule => [rule.id, []]))
+    for (const meta of this._clips) {
+      const body = needsContent ? await this.readBody(meta.id).catch(() => '') : ''
+      const haystack = ruleHaystack({
+        title: meta.title,
+        url: meta.url,
+        site: meta.site,
+        content: body,
+      })
+      for (const rule of enabledRules) {
+        if (!ruleMatches(rule, haystack)) continue
         const target = {
           ...meta,
           tags: [...(meta.tags ?? [])],
@@ -1364,10 +1375,13 @@ export class ReadingInbox {
         const before = JSON.stringify([target.tags, target.status, target.pinned, target.collectionIds])
         this.applyRulesToMeta(target, body, [rule])
         const after = JSON.stringify([target.tags, target.status, target.pinned, target.collectionIds])
-        if (before !== after) clipIds.push(meta.id)
+        if (before !== after) clipIdsByRule.get(rule.id).push(meta.id)
       }
-      matches.push({ id: rule.id, name: rule.name, count: clipIds.length, clipIds: clipIds.slice(0, 100) })
     }
+    const matches = enabledRules.map(rule => {
+      const clipIds = clipIdsByRule.get(rule.id)
+      return { id: rule.id, name: rule.name, count: clipIds.length, clipIds: clipIds.slice(0, 100) }
+    })
     return {
       total: matches.reduce((sum, item) => sum + item.count, 0),
       rules: matches,
@@ -1380,8 +1394,11 @@ export class ReadingInbox {
       const dryRun = options.dryRun === true
       let matched = 0
       let updated = 0
+      const enabledRules = this._rules.filter(rule => rule.enabled === true)
+      if (enabledRules.length === 0) return { matched: 0, updated: 0, dryRun }
+      const needsContent = enabledRules.some(rule => rule.field === 'all' || rule.field === 'content')
       for (const meta of this._clips) {
-        const body = await this.readBody(meta.id).catch(() => '')
+        const body = needsContent ? await this.readBody(meta.id).catch(() => '') : ''
         const target = dryRun
           ? {
               ...meta,
@@ -1391,7 +1408,7 @@ export class ReadingInbox {
             }
           : meta
         const before = JSON.stringify([target.tags, target.status, target.pinned, target.collectionIds])
-        this.applyRulesToMeta(target, body)
+        this.applyRulesToMeta(target, body, enabledRules)
         const after = JSON.stringify([target.tags, target.status, target.pinned, target.collectionIds])
         if (before === after) continue
         matched += 1
@@ -1471,7 +1488,18 @@ export class ReadingInbox {
 
   async listCollections() {
     await this.ready()
-    return this._collections.map(collection => this.publicCollection(collection))
+    // Count all memberships in one pass instead of scanning every clip once
+    // per collection. The UI asks for this list on startup.
+    const counts = new Map()
+    for (const item of this._clips) {
+      for (const id of normalizeCollectionIds(item.collectionIds)) {
+        counts.set(id, (counts.get(id) ?? 0) + 1)
+      }
+    }
+    return this._collections.map(collection => ({
+      ...collection,
+      count: counts.get(collection.id) ?? 0,
+    }))
   }
 
   async createCollection(name, description = '') {
@@ -1652,7 +1680,26 @@ export class ReadingInbox {
 
   async listFeeds() {
     await this.ready()
-    return this._feeds.map(feed => this.publicFeed(feed))
+    // Build count and unread together in one clip pass; per-feed filtering was
+    // O(feeds × clips) on every startup and after each feed refresh.
+    const counts = new Map()
+    for (const meta of this._clips) {
+      if (meta.feedId === undefined || meta.feedId === '') continue
+      const entry = counts.get(meta.feedId) ?? { count: 0, unread: 0 }
+      entry.count += 1
+      if (meta.status === 'unread') entry.unread += 1
+      counts.set(meta.feedId, entry)
+    }
+    return this._feeds.map(feed => {
+      const count = counts.get(feed.id) ?? { count: 0, unread: 0 }
+      return {
+        ...feed,
+        fullText: feed.fullText === true,
+        tags: normalizeTags(feed.tags),
+        count: count.count,
+        unread: count.unread,
+      }
+    })
   }
 
   async upsertFeed(url, title, site, tags = [], options = {}) {
@@ -2262,6 +2309,7 @@ export class ReadingInbox {
       const warnings = []
       let updated = 0
       const now = nowIso()
+      const changedMetas = []
       for (const id of unique) {
         const meta = this._byId.get(id)
         if (meta === undefined) {
@@ -2318,9 +2366,17 @@ export class ReadingInbox {
         }
         if (!changed) continue
         meta.updatedAt = now
+        changedMetas.push(meta)
+      }
+      // Read the bodies and annotations together before the sequential writes.
+      // The write order and the per-item result stay exactly the same.
+      const prepared = await mapWithConcurrency(changedMetas, 8, async meta => ({
+        meta,
+        body: await this.readBody(meta.id).catch(() => ''),
+        annotations: await this.readAnnotations(meta).catch(() => []),
+      }))
+      for (const { meta, body, annotations } of prepared) {
         await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
-        const body = await this.readBody(meta.id).catch(() => '')
-        const annotations = await this.readAnnotations(meta).catch(() => [])
         try {
           this._search.discard(meta.id)
         } catch {
@@ -3670,13 +3726,18 @@ export class ReadingInbox {
       return item
     })
     if (terms.length > 0) {
-      for (const item of items) {
+      // Snippet generation reads a body and an annotations file per result.
+      // Bound the fan-out so a large result page does not open every file at
+      // once, but do not serialize the reads either: search latency should not
+      // grow with the number of results on the page.
+      await mapWithConcurrency(items, 8, async item => {
         const body = await this.readBody(item.id).catch(() => '')
         const meta = this._byId.get(item.id)
         const annotations = meta === undefined ? [] : await this.readAnnotations(meta).catch(() => [])
-        const snippet = makeSnippet(`${item.title}\n${renderedText(body)}\n${annotationsText(annotations)}`, terms)
+        const text = meta === undefined ? renderedText(body) : this.textForClip(meta, body)
+        const snippet = makeSnippet(`${item.title}\n${text}\n${annotationsText(annotations)}`, terms)
         if (snippet !== '') item.snippet = snippet
-      }
+      })
     }
 
     return {
@@ -3818,25 +3879,25 @@ export class ReadingInbox {
 
     const bodyLimit = Math.max(10_000, Math.min(MAX_EVIDENCE_BODY_CHARS, Number(this.config.maxMarkdownChars) || MAX_EVIDENCE_BODY_CHARS))
 
-    const items = []
-    for (const meta of candidates) {
+    const rankedByCandidate = await mapWithConcurrency(candidates, 8, async meta => {
       // Bookmark/feed placeholders carry status text instead of article prose.
-      if (meta.bookmark === true) continue
+      if (meta.bookmark === true) return []
       let body = await this.readBody(meta.id).catch(() => '')
-      if (body.trim() === '') continue
+      if (body.trim() === '') return []
       if (body.length > bodyLimit) body = body.slice(0, bodyLimit)
       const rawAnnotations = (Number(meta.annotationCount) || 0) > 0 ? await this.readAnnotations(meta) : []
+      const text = rawAnnotations.length === 0 ? '' : this.textForClip(meta, body)
       const annotations = rawAnnotations.length === 0
         ? []
-        : resolveAnnotations(renderedText(body), rawAnnotations)
+        : resolveAnnotations(text, rawAnnotations)
           .filter(annotation => annotation.status !== 'stale')
-      if (parsed.hasNote && !annotations.some(annotation => String(annotation.note ?? '').trim() !== '')) continue
+      if (parsed.hasNote && !annotations.some(annotation => String(annotation.note ?? '').trim() !== '')) return []
       const paragraphs = extractParagraphs(body)
-      if (paragraphs.length === 0) continue
+      if (paragraphs.length === 0) return []
       const ranked = rankEvidenceForClip({ meta, paragraphs, annotations, terms })
-      for (const item of ranked.paragraphItems) items.push(item)
-      for (const item of ranked.annotationItems) items.push(item)
-    }
+      return [...ranked.paragraphItems, ...ranked.annotationItems]
+    })
+    const items = rankedByCandidate.flat()
 
     const packed = packEvidence(items, { limit, maxChars })
     const resultItems = packed.items.map(item => {
@@ -4102,6 +4163,7 @@ export class ReadingInbox {
       if (to === '') throw new Error('新标签不能为空')
       let affected = 0
       const now = nowIso()
+      const changedMetas = []
       for (const meta of this._clips) {
         const tags = normalizeTags(meta.tags)
         const index = tags.findIndex(tag => tag.toLowerCase() === from.toLowerCase())
@@ -4118,9 +4180,15 @@ export class ReadingInbox {
         meta.tags = next
         meta.tagSources = nextSources
         meta.updatedAt = now
+        changedMetas.push(meta)
+      }
+      const prepared = await mapWithConcurrency(changedMetas, 8, async meta => ({
+        meta,
+        body: await this.readBody(meta.id).catch(() => ''),
+        annotations: await this.readAnnotations(meta).catch(() => []),
+      }))
+      for (const { meta, body, annotations } of prepared) {
         await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
-        const body = await this.readBody(meta.id).catch(() => '')
-        const annotations = await this.readAnnotations(meta).catch(() => [])
         try {
           this._search.discard(meta.id)
         } catch {
@@ -4141,6 +4209,7 @@ export class ReadingInbox {
       if (tag === '') throw new Error('标签不能为空')
       let affected = 0
       const now = nowIso()
+      const changedMetas = []
       for (const meta of this._clips) {
         const tags = normalizeTags(meta.tags)
         if (!tags.some(value => value.toLowerCase() === tag.toLowerCase())) continue
@@ -4151,9 +4220,15 @@ export class ReadingInbox {
         meta.tags = next
         meta.tagSources = nextSources
         meta.updatedAt = now
+        changedMetas.push(meta)
+      }
+      const prepared = await mapWithConcurrency(changedMetas, 8, async meta => ({
+        meta,
+        body: await this.readBody(meta.id).catch(() => ''),
+        annotations: await this.readAnnotations(meta).catch(() => []),
+      }))
+      for (const { meta, body, annotations } of prepared) {
         await writeFile(join(this.dir, meta.metaPath), `${JSON.stringify(meta, null, 2)}\n`, 'utf8')
-        const body = await this.readBody(meta.id).catch(() => '')
-        const annotations = await this.readAnnotations(meta).catch(() => [])
         try {
           this._search.discard(meta.id)
         } catch {
@@ -4173,43 +4248,46 @@ export class ReadingInbox {
     const add = (type, id, message) => {
       if (issues.length < 200) issues.push({ type, id, message })
     }
-    for (const meta of this._clips) {
+    const clipChecks = await mapWithConcurrency(this._clips, 8, async meta => {
+      const found = []
+      const addLocal = (type, message) => found.push({ type, id: meta.id, message })
       try {
         const article = await stat(join(this.dir, meta.articlePath))
         if (!article.isFile() || article.size === 0) {
-          add('missing-article', meta.id, 'article.md 缺失或为空')
+          addLocal('missing-article', 'article.md 缺失或为空')
         }
       } catch {
-        add('missing-article', meta.id, 'article.md 缺失')
+        addLocal('missing-article', 'article.md 缺失')
       }
       try {
         const html = await readFile(join(this.dir, meta.htmlPath), 'utf8')
         if (typeof meta.original?.sha256 === 'string' && meta.original.sha256 !== '') {
           const sha = createHash('sha256').update(html).digest('hex')
-          if (sha !== meta.original.sha256) add('original-hash-mismatch', meta.id, 'original.html 与 meta.original.sha256 不一致')
+          if (sha !== meta.original.sha256) addLocal('original-hash-mismatch', 'original.html 与 meta.original.sha256 不一致')
         }
       } catch {
-        add('missing-original', meta.id, 'original.html 缺失')
+        addLocal('missing-original', 'original.html 缺失')
       }
       try {
         const annotations = await this.readAnnotations(meta)
         const expected = Number.isInteger(meta.annotationCount) ? meta.annotationCount : 0
         if (annotations.length !== expected) {
-          add('annotation-count-mismatch', meta.id, `meta.annotationCount=${expected}，实际 ${annotations.length}`)
+          addLocal('annotation-count-mismatch', `meta.annotationCount=${expected}，实际 ${annotations.length}`)
         }
         const expectedNotes = Number.isInteger(meta.annotationNoteCount) ? meta.annotationNoteCount : 0
         const actualNotes = countAnnotationNotes(annotations)
         if (actualNotes !== expectedNotes) {
-          add(
+          addLocal(
             'annotation-note-count-mismatch',
-            meta.id,
             `meta.annotationNoteCount=${expectedNotes}，实际 ${actualNotes}（has:note 会漏判）`,
           )
         }
       } catch {
-        add('annotation-read-error', meta.id, 'annotations.json 读取失败')
+        addLocal('annotation-read-error', 'annotations.json 读取失败')
       }
-    }
+      return found
+    })
+    for (const issue of clipChecks.flat()) add(issue.type, issue.id, issue.message)
     let directories = []
     try {
       directories = await readdir(this.clipsDir, { withFileTypes: true })
@@ -4429,25 +4507,33 @@ export class ReadingInbox {
       : null
     const metas = wanted === null ? this._clips : this._clips.filter(meta => wanted.has(meta.id))
     if (metas.length === 0) throw new Error('没有可导出的文章')
-    const items = []
-    const assets = []
-    const assetNames = new Set()
-    for (const meta of metas) {
+    const prepared = await mapWithConcurrency(metas, 8, async meta => {
       const body = await this.readBody(meta.id).catch(() => '')
-      if (body === '') continue
+      if (body === '') return { item: null, assets: [] }
       const note = String(meta.note ?? '').trim()
       const html = renderMarkdown(body) + (note === '' ? '' : `<h2>我的笔记</h2>${renderMarkdown(note)}`)
-      items.push({ title: meta.title, url: meta.url, html })
+      const assets = []
       for (const asset of meta.assets ?? []) {
         const file = basename(String(asset.path ?? ''))
-        if (file === '' || assetNames.has(file)) continue
+        if (file === '') continue
         try {
           const data = await this.readAsset(meta.id, file)
-          assetNames.add(file)
-          assets.push({ path: `assets/${file}`, data: data.buffer, contentType: data.contentType })
+          assets.push({ file, data: data.buffer, contentType: data.contentType })
         } catch {
           // Missing assets should not block an EPUB export.
         }
+      }
+      return { item: { title: meta.title, url: meta.url, html }, assets }
+    })
+    const items = []
+    const assets = []
+    const assetNames = new Set()
+    for (const entry of prepared) {
+      if (entry.item !== null) items.push(entry.item)
+      for (const asset of entry.assets) {
+        if (assetNames.has(asset.file)) continue
+        assetNames.add(asset.file)
+        assets.push({ path: `assets/${asset.file}`, data: asset.data, contentType: asset.contentType })
       }
     }
     if (items.length === 0) throw new Error('没有可导出的正文')
@@ -4463,15 +4549,20 @@ export class ReadingInbox {
     const ids = Array.isArray(options.ids) && options.ids.length > 0
       ? new Set(options.ids.map(value => String(value)))
       : null
+    const targets = ids === null ? this._clips : this._clips.filter(meta => ids.has(meta.id))
+    const prepared = await mapWithConcurrency(targets, 8, async meta => {
+      const body = await this.readBody(meta.id).catch(() => '')
+      if (body === '') return null
+      const annotations = await this.listAnnotations(meta.id, body)
+      return { meta, body, annotations }
+    })
     const zip = new JSZip()
     const used = new Set()
     const entries = []
     let count = 0
-    for (const meta of this._clips) {
-      if (ids !== null && !ids.has(meta.id)) continue
-      const body = await this.readBody(meta.id).catch(() => '')
-      if (body === '') continue
-      const annotations = await this.listAnnotations(meta.id, body)
+    for (const entry of prepared) {
+      if (entry === null) continue
+      const { meta, body, annotations } = entry
       const base = obsidianFileName(meta.title)
       const name = uniqueObsidianName(base, used)
       const markdown = rewriteObsidianAssetPaths(exportMarkdown(meta, body, annotations, meta.note), meta.id)
@@ -4811,13 +4902,11 @@ export class ReadingInbox {
 
   async exportBundle(options = {}) {
     await this.ready()
-    const clips = []
-    const skipped = []
     const ids = Array.isArray(options.ids) && options.ids.length > 0
       ? new Set(options.ids.map(value => String(value)))
       : null
-    for (const meta of this._clips) {
-      if (ids !== null && !ids.has(meta.id)) continue
+    const targets = ids === null ? this._clips : this._clips.filter(meta => ids.has(meta.id))
+    const entries = await mapWithConcurrency(targets, 8, async meta => {
       let article = ''
       let skipMessage = ''
       try {
@@ -4829,8 +4918,9 @@ export class ReadingInbox {
       if (skipMessage !== '') {
         // Surface unreadable articles in the bundle instead of dropping them
         // silently, so a backup reports what it could not save.
-        skipped.push({ id: meta.id, title: String(meta.title ?? '').slice(0, 300), message: skipMessage })
-        continue
+        return {
+          skipped: { id: meta.id, title: String(meta.title ?? '').slice(0, 300), message: skipMessage },
+        }
       }
       const annotations = await this.readAnnotations(meta)
       const item = { meta: exportMeta(meta), article, annotations }
@@ -4839,8 +4929,10 @@ export class ReadingInbox {
       if (options.includeOriginal === true) {
         item.originalHtml = await readFile(join(this.dir, meta.htmlPath), 'utf8').catch(() => '')
       }
-      clips.push(item)
-    }
+      return { item }
+    })
+    const clips = entries.filter(entry => entry.item !== undefined).map(entry => entry.item)
+    const skipped = entries.filter(entry => entry.skipped !== undefined).map(entry => entry.skipped)
     return {
       version: 1,
       exportedAt: nowIso(),
@@ -4861,15 +4953,14 @@ export class ReadingInbox {
     const ids = Array.isArray(options.ids) && options.ids.length > 0
       ? new Set(options.ids.map(value => String(value)))
       : null
-    const parts = []
-    for (const meta of this._clips) {
-      if (ids !== null && !ids.has(meta.id)) continue
+    const targets = ids === null ? this._clips : this._clips.filter(meta => ids.has(meta.id))
+    const parts = await mapWithConcurrency(targets, 8, async meta => {
       const body = await this.readBody(meta.id).catch(() => '')
-      if (body === '') continue
+      if (body === '') return ''
       const annotations = await this.listAnnotations(meta.id, body)
-      parts.push(exportMarkdown(meta, body, annotations, meta.note))
-    }
-    return parts.join('\n\n---\n\n')
+      return exportMarkdown(meta, body, annotations, meta.note)
+    })
+    return parts.filter(part => part !== '').join('\n\n---\n\n')
   }
 
   async exportCsv(options = {}) {

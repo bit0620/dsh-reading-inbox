@@ -292,3 +292,40 @@ test('standalone renders only the current clip’s local image using authorized 
   assert.equal($('.article img[src^="https:"]'), null)
   URL.revokeObjectURL($('.article img').src)
 })
+
+test('empty state shows the reading dashboard with quick actions', async () => {
+  const app = await readFile(new URL('../web/app.js', import.meta.url), 'utf8')
+  const css = await readFile(new URL('../web/style.css', import.meta.url), 'utf8')
+
+  assert.match(app, /function dashboardHtml\(\) \{/)
+  assert.match(app, /data-dashboard-action="text"/)
+  assert.match(app, /data-dashboard-action="answer"/)
+  assert.match(app, /data-dashboard-action="import"/)
+  assert.match(app, /data-dashboard-action="continue"/)
+  assert.match(app, /els\.detail\.innerHTML = dashboardHtml\(\)/)
+  assert.match(app, /if \(state\.selected === null\) renderDetail\(\)/)
+  assert.match(css, /\.dashboard-hero \{/)
+  assert.match(css, /\.dashboard-stat-grid \{/)
+  assert.match(css, /\.continue-card \{/)
+})
+
+test('topbar theme button cycles light, sepia and dark themes', async () => {
+  const html = await readFile(new URL('../web/index.html', import.meta.url), 'utf8')
+  const app = await readFile(new URL('../web/app.js', import.meta.url), 'utf8')
+
+  assert.match(html, /id="theme-toggle"/)
+  assert.match(app, /const READER_THEMES = \['auto', 'light', 'sepia', 'dark'\]/)
+  assert.match(app, /function cycleReaderTheme\(\) \{/)
+  assert.match(app, /document\.querySelector\('#theme-toggle'\)/)
+  assert.match(app, /themeToggle\.addEventListener\('click', cycleReaderTheme\)/)
+})
+
+test('article view exposes a scroll-synced reading progress bar', async () => {
+  const app = await readFile(new URL('../web/app.js', import.meta.url), 'utf8')
+  const css = await readFile(new URL('../web/style.css', import.meta.url), 'utf8')
+
+  assert.match(app, /id="reading-progress"/)
+  assert.match(app, /function updateReadingProgress\(\) \{/)
+  assert.match(app, /els\.detail\.addEventListener\('scroll', \(\) => \{[\s\S]*updateReadingProgress\(\)/)
+  assert.match(css, /\.reading-progress \{/)
+})

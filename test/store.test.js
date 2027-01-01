@@ -169,6 +169,30 @@ test('clip -> list -> search -> read -> update -> export', async (t) => {
   assert.equal(stats.read, 1)
 })
 
+test('listAnnotations skips markdown rendering when a clip has no annotations', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-annotations-empty-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const clip = await inbox.saveText({
+    title: '无批注文章',
+    text: '这是一段没有批注的正文。',
+  })
+
+  let renders = 0
+  const original = inbox.textForClip.bind(inbox)
+  inbox.textForClip = (...args) => {
+    renders += 1
+    return original(...args)
+  }
+  assert.deepEqual(await inbox.listAnnotations(clip.id), [])
+  assert.equal(renders, 0)
+
+  await inbox.addAnnotation(clip.id, { quote: '没有批注的正文' })
+  renders = 0
+  assert.equal((await inbox.listAnnotations(clip.id)).length, 1)
+  assert.equal(renders, 1)
+})
+
 test('listHighlights aggregates annotations across clips with filters', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-highlights-'))
   t.after(async () => rm(dir, { recursive: true, force: true }))
@@ -195,6 +219,28 @@ test('listHighlights aggregates annotations across clips with filters', async (t
   assert.equal(queried.length, 1)
   assert.equal(queried[0].clipId, second.id)
   assert.equal(queried[0].color, 'blue')
+})
+
+test('listHighlights keeps every annotated clip when many are loaded', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-highlights-many-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const ids = []
+  for (let index = 0; index < 12; index += 1) {
+    const clip = await inbox.saveText({
+      title: `高亮文章 ${index}`,
+      text: `第 ${index} 段：并发高亮验证正文。`,
+    })
+    ids.push(clip.id)
+    await inbox.addAnnotation(clip.id, { quote: `第 ${index} 段`, note: `批注 ${index}` })
+  }
+
+  const highlights = await inbox.listHighlights()
+  assert.equal(highlights.length, ids.length)
+  assert.deepEqual(
+    [...new Set(highlights.map(highlight => highlight.clipId))].sort(),
+    [...ids].sort(),
+  )
 })
 
 test('reviewHighlights picks unreviewed highlights and records a review', async (t) => {
@@ -238,6 +284,28 @@ test('list pagination returns offset pages and total', async (t) => {
   assert.equal(second.total, 3)
   assert.equal(second.offset, 2)
   assert.notEqual(second.items[0].id, first.items[0].id)
+})
+
+test('search snippets reuse rendered text for every result on the page', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-snippet-cache-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const clips = []
+  for (let index = 0; index < 12; index += 1) {
+    clips.push(await inbox.saveText({
+      title: `缓存文章 ${index}`,
+      text: `第 ${index} 段：缓存命中用于验证搜索结果摘要。`,
+    }))
+  }
+
+  const result = await inbox.list({ q: '缓存命中', limit: 12 })
+  assert.equal(result.items.length, 12)
+  assert.ok(result.items.every(item => String(item.snippet ?? '').includes('缓存命中')))
+
+  const cachedIds = new Set(
+    [...inbox._textCache.keys()].map(key => key.split(':')[0]),
+  )
+  assert.equal(clips.filter(clip => cachedIds.has(clip.id)).length, clips.length)
 })
 
 test('concurrent clips of the same URL keep a single index entry', async (t) => {
@@ -395,6 +463,27 @@ test('export bundle can limit clips to selected ids', async (t) => {
 
   const all = await inbox.exportBundle()
   assert.equal(all.clips.length, 3)
+})
+
+test('bundle and markdown exports preserve clip order', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-export-order-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  for (let index = 0; index < 12; index += 1) {
+    await inbox.saveText({
+      title: `导出顺序 ${index}`,
+      text: `第 ${index} 段导出顺序验证正文。`,
+    })
+  }
+
+  const expected = inbox._clips.map(meta => meta.title)
+  const bundle = await inbox.exportBundle()
+  assert.deepEqual(bundle.clips.map(clip => clip.meta.title), expected)
+
+  const markdown = await inbox.exportAllMarkdown()
+  const positions = expected.map(title => markdown.indexOf(`# ${title}`))
+  assert.ok(positions.every(position => position >= 0))
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b))
 })
 
 test('related returns clips sharing tags or title terms', async (t) => {
@@ -2104,6 +2193,25 @@ test('audit reports missing files and orphan clip directories', async (t) => {
   assert.ok(audit.issues.some(issue => issue.type === 'orphan-clip' && issue.id === 'orphan-directory'))
 })
 
+test('audit reports every broken article when many are checked', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-audit-many-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  const ids = []
+  for (let index = 0; index < 12; index += 1) {
+    const clip = await inbox.saveText({ title: `审计批量 ${index}`, text: `审计正文 ${index}。` })
+    ids.push(clip.id)
+  }
+  for (const id of ids) {
+    await rm(join(dir, 'clips', id, 'article.md'))
+  }
+
+  const audit = await inbox.audit()
+  const missing = audit.issues.filter(issue => issue.type === 'missing-article')
+  assert.equal(missing.length, ids.length)
+  assert.deepEqual(missing.map(issue => issue.id).sort(), [...ids].sort())
+})
+
 test('a missing article body resolves get with bodyMissing instead of failing', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-missing-body-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
@@ -2419,6 +2527,22 @@ test('evidence returns ranked paragraph quotes with citations and deep links', a
   await assert.rejects(() => inbox.evidence({ query: '' }), /query/)
   await assert.rejects(() => inbox.evidence({ query: '如何' }), /searchable terms/)
   await assert.rejects(() => inbox.evidence({ query: '检索', clipId: 'missing-clip' }), /找不到文章/)
+})
+
+test('evidence collects matches from multiple clips', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-reading-inbox-evidence-many-'))
+  t.after(async () => rm(dir, { recursive: true, force: true }))
+  const inbox = new ReadingInbox(loadConfig({ DSH_READING_INBOX_DIR: dir }))
+  for (let index = 0; index < 8; index += 1) {
+    await inbox.saveText({
+      title: `证据文章 ${index}`,
+      text: `第 ${index} 段：并发证据检索用于验证多篇匹配。`,
+    })
+  }
+
+  const result = await inbox.evidence({ query: '并发证据检索', limit: 8, maxChars: 20_000 })
+  assert.ok(result.items.length >= 4)
+  assert.ok(new Set(result.items.map(item => item.clipId)).size >= 4)
 })
 
 test('evidence skips bookmark placeholders and keeps technical identifiers searchable', async (t) => {
