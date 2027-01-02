@@ -329,3 +329,17 @@ test('article view exposes a scroll-synced reading progress bar', async () => {
   assert.match(app, /els\.detail\.addEventListener\('scroll', \(\) => \{[\s\S]*updateReadingProgress\(\)/)
   assert.match(css, /\.reading-progress \{/)
 })
+
+test('topbar exposes GitHub star and issue entry links', async () => {
+  const html = await readFile(new URL('../web/index.html', import.meta.url), 'utf8')
+  const css = await readFile(new URL('../web/style.css', import.meta.url), 'utf8')
+
+  assert.match(html, /id="github-star"[^>]*href="https:\/\/github\.com\/bit0620\/dsh-reading-inbox"/)
+  assert.match(html, /id="github-issue"[^>]*href="https:\/\/github\.com\/bit0620\/dsh-reading-inbox\/issues\/new"/)
+  assert.match(html, /id="github-star"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/)
+  assert.match(html, /id="github-issue"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/)
+  assert.match(html, /★ Star/)
+  assert.match(html, /✎ 提 Issue/)
+  assert.match(css, /\.github-star \{/)
+  assert.match(css, /\.github-issue \{/)
+})

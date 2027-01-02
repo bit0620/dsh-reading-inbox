@@ -2885,6 +2885,32 @@ dialog.local-login::backdrop {
   font-size: 15px;
 }
 
+.github-entry {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.github-star {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
+.github-star:hover {
+  background: color-mix(in srgb, var(--accent-soft) 72%, var(--panel));
+  border-color: var(--accent);
+}
+
+.github-issue {
+  color: var(--muted);
+}
+
+.github-issue:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
 .reading-progress {
   position: sticky;
   top: 0;

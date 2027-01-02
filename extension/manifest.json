@@ -3,7 +3,7 @@
   "name": "阅读箱剪藏",
   "short_name": "阅读箱",
   "description": "把当前网页或选中文字保存到本机阅读箱，支持独立版和 DSH 插件。",
-  "version": "0.153.0",
+  "version": "0.154.0",
   "homepage_url": "https://github.com/bit0620/dsh-reading-inbox",
   "icons": {
     "16": "icons/icon16.png",
